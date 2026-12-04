@@ -30,6 +30,12 @@ function createDependencies() {
       }
       return publicUser(7);
     },
+    async changePassword(_userId, currentPassword, newPassword) {
+      calls.push(`change-password:${currentPassword}:${newPassword}`);
+      if (currentPassword === "incorrect") {
+        throw new DomainError("INVALID_CREDENTIALS", "Current password is incorrect");
+      }
+    },
     async register(input) {
       calls.push(`register:${input.username}`);
       return publicUser(8);
@@ -152,6 +158,43 @@ test("auth routes return expected client errors for invalid credentials and malf
     body: JSON.stringify({ username: "", password: "" }),
   });
   assert.equal(invalidLogin.status, 400);
+});
+
+test("password changes require authentication and rotate the current session", async (t) => {
+  const { calls, router } = createDependencies();
+  const baseUrl = await startHttpTestServer(t, router, { mountPath: "/api/auth" });
+  const unauthorized = await fetch(`${baseUrl}/api/auth/password`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ currentPassword: "old-password", newPassword: "new-password" }),
+  });
+  assert.equal(unauthorized.status, 401);
+
+  const login = await fetch(`${baseUrl}/api/auth/login`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ username: "member-7", password: "correct-password" }),
+  });
+  const cookie = sessionCookie(login);
+  const changed = await fetch(`${baseUrl}/api/auth/password`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie },
+    body: JSON.stringify({ currentPassword: "correct-password", newPassword: "new-password" }),
+  });
+  assert.equal(changed.status, 200);
+  assert.deepEqual(await changed.json(), { ok: true });
+  assert.deepEqual(calls, ["login:member-7:correct-password", "change-password:correct-password:new-password"]);
+
+  const newCookie = sessionCookie(changed);
+  const me = await fetch(`${baseUrl}/api/auth/me`, { headers: { cookie: newCookie } });
+  assert.equal(me.status, 200);
+
+  const incorrect = await fetch(`${baseUrl}/api/auth/password`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie: newCookie },
+    body: JSON.stringify({ currentPassword: "incorrect", newPassword: "new-password" }),
+  });
+  assert.equal(incorrect.status, 401);
 });
 
 test("magic-link routes validate input and keep the request response generic", async (t) => {

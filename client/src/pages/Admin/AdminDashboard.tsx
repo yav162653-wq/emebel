@@ -1,26 +1,107 @@
 import { useState } from "react";
 import { Link } from "wouter";
+import { useTranslation } from "react-i18next";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Eye, Menu } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
 import { PremiumButton } from "@/shared/components/PremiumButton";
 import { AdminSidebar, type AdminTab } from "@/modules/admin/ui/AdminSidebar";
 import { OverviewTab } from "@/modules/admin/ui/OverviewTab";
 import { ProductsTab } from "@/modules/admin/ui/ProductsTab";
 import { UsersTab } from "@/modules/admin/ui/UsersTab";
 import { OrdersTab } from "@/modules/admin/ui/OrdersTab";
+import { AccountSettingsTab, type AccountSettingsTabProps } from "@/pages/Account/sections/AccountSettingsTab";
+import { changePassword, requestAccountLink, updateProfile } from "@/api/account";
 
-function TabContent({ tab }: { tab: AdminTab }) {
+function TabContent({ tab, settings }: { tab: AdminTab; settings: AccountSettingsTabProps }) {
   if (tab === "overview") return <OverviewTab />;
   if (tab === "products") return <ProductsTab />;
   if (tab === "users")    return <UsersTab />;
   if (tab === "orders")   return <OrdersTab />;
+  if (tab === "settings") {
+    return (
+      <div className="max-w-lg space-y-6">
+        <AccountSettingsTab {...settings} />
+      </div>
+    );
+  }
   return null;
 }
 
 export default function AdminDashboard() {
+  const { t } = useTranslation();
   const { user } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [name, setName] = useState(user?.name || "");
+  const [authEmail, setAuthEmail] = useState(user?.email || "");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  const updateProfileMutation = useMutation({
+    mutationFn: updateProfile,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
+      toast({ title: t("account.saveChanges"), description: `${t("account.fullName")} updated.` });
+    },
+    onError: () => {
+      toast({ variant: "destructive", title: t("common.error"), description: t("common.retry") });
+    },
+  });
+
+  const accountLinkMutation = useMutation({
+    mutationFn: requestAccountLink,
+    onSuccess: () => {
+      toast({
+        title: t("account.emailVerificationSent"),
+        description: t("account.checkEmailToVerify"),
+      });
+    },
+    onError: (error: Error) => {
+      toast({ variant: "destructive", title: t("common.error"), description: error.message });
+    },
+  });
+
+  const changePasswordMutation = useMutation({
+    mutationFn: ({ current, next }: { current: string; next: string }) =>
+      changePassword(current, next),
+    onSuccess: () => {
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      toast({ title: t("account.passwordChanged") });
+    },
+    onError: (error: Error) => {
+      toast({ variant: "destructive", title: t("common.error"), description: error.message });
+    },
+  });
+
+  const settings: AccountSettingsTabProps = {
+    name,
+    fullName: user?.name || "",
+    username: user?.username || "",
+    email: authEmail,
+    emailVerified: !!user?.emailVerified,
+    isSaving: updateProfileMutation.isPending,
+    isSendingVerification: accountLinkMutation.isPending,
+    isChangingPassword: changePasswordMutation.isPending,
+    currentPassword,
+    newPassword,
+    confirmPassword,
+    onNameChange: setName,
+    onEmailChange: setAuthEmail,
+    onSave: () => updateProfileMutation.mutate(name),
+    onSendVerification: () => accountLinkMutation.mutate(authEmail.trim()),
+    onCurrentPasswordChange: setCurrentPassword,
+    onNewPasswordChange: setNewPassword,
+    onConfirmPasswordChange: setConfirmPassword,
+    onChangePassword: () =>
+      changePasswordMutation.mutate({ current: currentPassword, next: newPassword }),
+  };
 
   if (user?.role !== "admin") {
     return (
@@ -99,7 +180,7 @@ export default function AdminDashboard() {
 
         {/* Scrollable content */}
         <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-8">
-          <TabContent tab={activeTab} />
+          <TabContent tab={activeTab} settings={settings} />
         </main>
       </div>
     </div>

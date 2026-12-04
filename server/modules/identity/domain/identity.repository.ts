@@ -46,6 +46,7 @@ export interface IdentityRepository {
   findIdentity(provider: string, providerId: string): Promise<StoredIdentity | null>;
   findIdentityForUser(userId: number, provider: string): Promise<StoredIdentity | null>;
   findLocalPasswordHash(username: string): Promise<string | null>;
+  updateLocalPasswordHash(username: string, passwordHash: string): Promise<void>;
   ensurePersonalWorkspace(userId: number): Promise<void>;
   createLocalAccount(input: {
     username: string;

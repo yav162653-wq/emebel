@@ -30,6 +30,7 @@ class FakeRepository implements IdentityRepository {
     name: string;
     email?: string | null;
     emailVerified?: boolean;
+    role?: IdentityAccount["role"];
   }): IdentityAccount {
     const id = this.nextUserId++;
     const account = this.account({
@@ -38,7 +39,7 @@ class FakeRepository implements IdentityRepository {
       name: input.name,
       email: input.email ?? null,
       emailVerifiedAt: input.emailVerified ? new Date("2026-01-01T00:00:00Z") : null,
-      role: "user",
+      role: input.role ?? "user",
       createdAt: new Date("2026-01-01T00:00:00Z"),
       memberships: [],
     });
@@ -83,6 +84,11 @@ class FakeRepository implements IdentityRepository {
     return this.passwordHashes.get(username) ?? null;
   }
 
+  async updateLocalPasswordHash(username: string, passwordHash: string) {
+    if (!this.passwordHashes.has(username)) throw new Error("Local identity not found");
+    this.passwordHashes.set(username, passwordHash);
+  }
+
   async ensurePersonalWorkspace(userId: number) {
     const account = this.accounts.get(userId);
     if (!account || account.memberships.length > 0) return;
@@ -102,11 +108,13 @@ class FakeRepository implements IdentityRepository {
     name: string;
     email: string | null;
     passwordHash: string;
+    role?: IdentityAccount["role"];
   }) {
     const account = this.seedAccount({
       username: input.username,
       name: input.name,
       email: input.email,
+      role: input.role,
     });
     this.passwordHashes.set(input.username, input.passwordHash);
     this.identities.push({
@@ -336,6 +344,27 @@ test("password login checks the stored credential and returns a stable user", as
   const user = await service.login("MEMBER-1", "strong-password");
   assert.equal(user.username, "member-1");
   assert.equal(user.workspaces.length, 1);
+});
+
+test("password changes verify the current password and replace the local credential", async () => {
+  const { service } = createService();
+  const user = await service.register({
+    username: "member-password",
+    password: "original-password",
+    name: "Member",
+  });
+
+  await assert.rejects(
+    () => service.changePassword(user.id, "incorrect-password", "replacement-password"),
+    (error: unknown) => error instanceof DomainError && error.code === "INVALID_CREDENTIALS",
+  );
+  await service.changePassword(user.id, "original-password", "replacement-password");
+
+  await assert.rejects(
+    () => service.login("member-password", "original-password"),
+    (error: unknown) => error instanceof DomainError && error.code === "INVALID_CREDENTIALS",
+  );
+  assert.equal((await service.login("member-password", "replacement-password")).id, user.id);
 });
 
 test("external sign-in requires explicit linking for an existing account", async () => {

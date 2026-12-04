@@ -50,6 +50,11 @@ export const profileSchema = z.object({
   email: z.string().trim().email().optional(),
 });
 
+export const passwordChangeSchema = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: z.string().min(8),
+});
+
 export const emailSchema = z.object({
   email: z.string().trim().email(),
 });

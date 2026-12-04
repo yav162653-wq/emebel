@@ -27,6 +27,7 @@ import {
   okResponseSchema,
   orderListResponseSchema,
   orderResponseSchema,
+  passwordChangeSchema,
   productListQuerySchema,
   productListResponseSchema,
   productResponseSchema,
@@ -101,6 +102,12 @@ export const apiSpec = {
       path: "/api/auth/profile",
       input: profileSchema,
       responses: { 200: publicUserSchema, 400: apiErrorSchema, 401: apiErrorSchema, 409: apiErrorSchema },
+    },
+    passwordChange: {
+      method: "POST" as const,
+      path: "/api/auth/password",
+      input: passwordChangeSchema,
+      responses: { 200: okResponseSchema, 400: apiErrorSchema, 401: apiErrorSchema },
     },
     identities: {
       method: "GET" as const,

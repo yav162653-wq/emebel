@@ -121,6 +121,13 @@ export class PrismaIdentityRepository implements IdentityRepository {
     return typeof credentials?.hash === "string" ? credentials.hash : null;
   }
 
+  async updateLocalPasswordHash(username: string, passwordHash: string): Promise<void> {
+    await db.identity.update({
+      where: { provider_providerId: { provider: "local", providerId: username } },
+      data: { credentials: { hash: passwordHash } },
+    });
+  }
+
   private async createPersonalWorkspace<T extends { userId: number }>(
     client: Prisma.TransactionClient,
     account: T,
