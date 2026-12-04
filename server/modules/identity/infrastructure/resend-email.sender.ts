@@ -30,6 +30,7 @@ type ResendEmailSenderOptions = {
   sleep?: (milliseconds: number) => Promise<void>;
   apiKey?: string;
   fetcher?: typeof fetch;
+  logger?: Pick<typeof logger, "error">;
 };
 
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -51,6 +52,7 @@ export class ResendEmailSender implements EmailSender {
   private readonly sleep: (milliseconds: number) => Promise<void>;
   private readonly apiKey: string | undefined;
   private readonly fetcher: typeof fetch;
+  private readonly emailLogger: Pick<typeof logger, "error">;
 
   constructor(
     private readonly from: string | undefined,
@@ -63,6 +65,7 @@ export class ResendEmailSender implements EmailSender {
     this.sleep = options.sleep ?? sleep;
     this.apiKey = options.apiKey ?? env.RESEND_API_KEY;
     this.fetcher = options.fetcher ?? fetch;
+    this.emailLogger = options.logger ?? logger;
     if (!Number.isSafeInteger(this.maxAttempts) || this.maxAttempts < 1) {
       throw new RangeError("Resend maxAttempts must be a positive safe integer");
     }
@@ -83,25 +86,26 @@ export class ResendEmailSender implements EmailSender {
   }
 
   private async sendWithRetry(message: EmailMessage): Promise<void> {
-    if (!this.from) {
-      applicationMetrics.recordProviderFailure("resend", "EMAIL_SENDER_NOT_CONFIGURED");
-      throw new DomainError(
-        "EMAIL_SENDER_NOT_CONFIGURED",
-        "Set AUTH_EMAIL_FROM to a verified Resend sender address",
-      );
-    }
-
+    const from = this.from;
     const apiKey = this.connector ? undefined : this.apiKey;
-    if (!this.connector && !apiKey) {
+    if (!from || (!this.connector && !apiKey)) {
+      const missingSettings = [
+        ...(!from ? ["AUTH_EMAIL_FROM"] : []),
+        ...(!this.connector && !apiKey ? ["RESEND_API_KEY"] : []),
+      ];
       applicationMetrics.recordProviderFailure("resend", "EMAIL_SENDER_NOT_CONFIGURED");
+      this.emailLogger.error(
+        { missingSettings },
+        "Resend email delivery is not configured",
+      );
       throw new DomainError(
         "EMAIL_SENDER_NOT_CONFIGURED",
-        "Set RESEND_API_KEY to a valid Resend API key",
+        `Email delivery is not configured. Configure ${missingSettings.join(" and ")}.`,
       );
     }
 
     const body = {
-      from: this.from,
+      from,
       to: message.to,
       subject: message.subject,
       text: message.text,
@@ -114,7 +118,7 @@ export class ResendEmailSender implements EmailSender {
         response = await this.request(body, message.idempotencyKey, apiKey);
       } catch (error) {
         if (attempt === this.maxAttempts) {
-          logger.error(
+          this.emailLogger.error(
             { attempts: attempt, errorType: errorType(error) },
             "Resend email request failed",
           );
@@ -127,7 +131,7 @@ export class ResendEmailSender implements EmailSender {
       if (response.ok) return;
 
       if (!isRetryableStatus(response.status) || attempt === this.maxAttempts) {
-        logger.error(
+        this.emailLogger.error(
           {
             attempts: attempt,
             statusCode: response.status,

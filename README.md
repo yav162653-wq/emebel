@@ -119,6 +119,10 @@ Copy `.env.example` to `.env`. Required variables:
 - `APP_ORIGIN` in production
 
 Optional integration variables are documented in `.env.example`.
+For authentication emails, set both `RESEND_API_KEY` and `AUTH_EMAIL_FROM` to
+values from Resend, and use a sender address verified by Resend. If either value
+is missing, email requests return a safe configuration error; delivery failures
+are logged without credentials, message bodies, or recipient addresses.
 
 ## Metrics
 
