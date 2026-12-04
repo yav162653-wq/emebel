@@ -174,6 +174,7 @@ export class PrismaIdentityRepository implements IdentityRepository {
     name: string;
     email: string | null;
     passwordHash: string;
+    role?: IdentityAccount["role"];
   }): Promise<IdentityAccount> {
     const user = await db.$transaction(async (tx) => {
       const created = await tx.user.create({
@@ -181,7 +182,7 @@ export class PrismaIdentityRepository implements IdentityRepository {
           username: input.username,
           name: input.name,
           email: input.email,
-          role: "user",
+          role: input.role ?? "user",
         },
       });
       await tx.identity.create({

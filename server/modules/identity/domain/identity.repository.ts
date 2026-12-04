@@ -53,6 +53,7 @@ export interface IdentityRepository {
     name: string;
     email: string | null;
     passwordHash: string;
+    role?: UserRole;
   }): Promise<IdentityAccount>;
   createEmailAccount(input: { email: string }): Promise<IdentityAccount>;
   createExternalAccount(input: {
