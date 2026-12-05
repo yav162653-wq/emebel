@@ -4,6 +4,7 @@ import test from "node:test";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { runPostgresBackup } from "./backup-postgres.mjs";
+import { writeJobMetrics } from "./prometheus-job-metrics.mjs";
 
 async function createFixture() {
   const root = await mkdtemp(join(tmpdir(), "emebel-backup-test-"));
@@ -142,4 +143,24 @@ test("backup refuses app/migration roles and local upload destinations", async (
     }),
     /off-site rclone remote/,
   );
+});
+
+test("restore drill metrics retain the last successful timestamp after a failure", async (t) => {
+  const fixture = await createFixture();
+  t.after(() => rm(fixture.root, { recursive: true, force: true }));
+
+  await writeJobMetrics(fixture.metricsFile, "restore_drill", {
+    success: true,
+    startedAt: 1_000,
+    finishedAt: 2_000,
+  });
+  await writeJobMetrics(fixture.metricsFile, "restore_drill", {
+    success: false,
+    startedAt: 3_000,
+    finishedAt: 4_000,
+  });
+
+  const metrics = await readFile(fixture.metricsFile, "utf8");
+  assert.match(metrics, /emebel_restore_drill_last_run_success 0/);
+  assert.match(metrics, /emebel_restore_drill_last_success_timestamp_seconds 2/);
 });

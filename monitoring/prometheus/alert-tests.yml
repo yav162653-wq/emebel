@@ -1,0 +1,204 @@
+rule_files:
+  - alert-rules.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: service and dependency alerts
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="emebel-readiness",instance="app-1"}'
+        values: "0+0x30"
+      - series: 'up{job="emebel-readiness",instance="app-1"}'
+        values: "0+0x30"
+      - series: 'up{job="emebel-api",instance="app-1"}'
+        values: "0+0x30"
+      - series: 'http_requests_total{job="emebel-api",status_code="200"}'
+        values: "0+100x30"
+      - series: 'http_requests_total{job="emebel-api",status_code="500"}'
+        values: "0+10x30"
+      - series: 'http_request_duration_seconds_bucket{job="emebel-api",le="0.5"}'
+        values: "0+0x30"
+      - series: 'http_request_duration_seconds_bucket{job="emebel-api",le="1"}'
+        values: "0+0x30"
+      - series: 'http_request_duration_seconds_bucket{job="emebel-api",le="2.5"}'
+        values: "0+100x30"
+      - series: 'http_request_duration_seconds_bucket{job="emebel-api",le="5"}'
+        values: "0+100x30"
+      - series: 'http_request_duration_seconds_bucket{job="emebel-api",le="+Inf"}'
+        values: "0+100x30"
+      - series: 'database_pool_connections{job="emebel-api",pool="application",state="waiting"}'
+        values: "1+0x30"
+      - series: 'external_provider_failures_total{job="emebel-api",provider="shopify",error_code="NETWORK"}'
+        values: "0+1x30"
+      - series: 'node_filesystem_avail_bytes{job="emebel-node",instance="host-1",mountpoint="/",fstype="ext4"}'
+        values: "50+0x30"
+      - series: 'node_filesystem_size_bytes{job="emebel-node",instance="host-1",mountpoint="/",fstype="ext4"}'
+        values: "1000+0x30"
+      - series: 'emebel_backup_last_run_success{job="emebel-backup-runner"}'
+        values: "0+0x30"
+      - series: 'emebel_restore_drill_last_run_success{job="emebel-backup-runner"}'
+        values: "0+0x30"
+      - series: 'emebel_restore_drill_last_duration_seconds{job="emebel-backup-runner"}'
+        values: "14401+0x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: EmebelReadinessFailure
+        exp_alerts:
+          - exp_labels:
+              instance: app-1
+              job: emebel-readiness
+              service: emebel
+              severity: critical
+            exp_annotations:
+              summary: Emebel readiness probe is failing
+              description: The configured /api/ready probe has failed continuously for 5 minutes.
+      - eval_time: 20m
+        alertname: EmebelReadinessTargetUnavailable
+        exp_alerts:
+          - exp_labels:
+              instance: app-1
+              job: emebel-readiness
+              service: emebel
+              severity: critical
+            exp_annotations:
+              summary: Emebel readiness probe exporter is unavailable
+              description: The Prometheus target responsible for probing /api/ready has been unavailable for 5 minutes.
+      - eval_time: 20m
+        alertname: EmebelApiScrapeFailure
+        exp_alerts:
+          - exp_labels:
+              instance: app-1
+              job: emebel-api
+              service: emebel
+              severity: critical
+            exp_annotations:
+              summary: Emebel API metrics endpoint is unavailable
+              description: The authenticated /api/metrics target has been unavailable for 5 minutes.
+      - eval_time: 20m
+        alertname: EmebelHigh5xxRate
+        exp_alerts:
+          - exp_labels:
+              job: emebel-api
+              service: emebel
+              severity: warning
+            exp_annotations:
+              summary: Emebel API 5xx rate is above 5%
+              description: More than 5% of API requests have returned 5xx responses for 10 minutes.
+      - eval_time: 20m
+        alertname: EmebelHighP95Latency
+        exp_alerts:
+          - exp_labels:
+              job: emebel-api
+              service: emebel
+              severity: warning
+            exp_annotations:
+              summary: Emebel API p95 latency exceeds 1 second
+              description: The API p95 request latency has exceeded 1 second for 10 minutes.
+      - eval_time: 20m
+        alertname: EmebelDatabasePoolWaiting
+        exp_alerts:
+          - exp_labels:
+              job: emebel-api
+              pool: application
+              service: emebel
+              severity: warning
+            exp_annotations:
+              summary: Emebel database pool has waiting requests
+              description: A PostgreSQL application or session pool has queued requests for 5 minutes.
+      - eval_time: 20m
+        alertname: EmebelExternalProviderFailures
+        exp_alerts:
+          - exp_labels:
+              job: emebel-api
+              provider: shopify
+              service: emebel
+              severity: warning
+            exp_annotations:
+              summary: Emebel external provider failures are elevated
+              description: At least 5 Shopify or Resend operations have failed in the last 10 minutes.
+      - eval_time: 20m
+        alertname: EmebelDiskSpaceLow
+        exp_alerts:
+          - exp_labels:
+              instance: host-1
+              job: emebel-node
+              mountpoint: /
+              service: emebel
+              severity: critical
+            exp_annotations:
+              summary: Emebel host filesystem has less than 10% free space
+              description: A monitored host filesystem has remained below 10% free space for 10 minutes.
+      - eval_time: 20m
+        alertname: EmebelBackupFailed
+        exp_alerts:
+          - exp_labels:
+              job: emebel-backup-runner
+              service: emebel
+              severity: critical
+            exp_annotations:
+              summary: Emebel PostgreSQL backup failed
+              description: The most recent scheduled backup attempt did not complete successfully.
+      - eval_time: 20m
+        alertname: EmebelRestoreDrillFailed
+        exp_alerts:
+          - exp_labels:
+              job: emebel-backup-runner
+              service: emebel
+              severity: critical
+            exp_annotations:
+              summary: Emebel restore drill failed
+              description: The most recent scheduled restore drill did not complete successfully.
+      - eval_time: 20m
+        alertname: EmebelRestoreDrillRtoExceeded
+        exp_alerts:
+          - exp_labels:
+              job: emebel-backup-runner
+              service: emebel
+              severity: critical
+            exp_annotations:
+              summary: Emebel restore drill exceeded the 4-hour RTO
+              description: The most recent restore drill took longer than the approved 4-hour recovery objective.
+
+  - name: missing monitoring series alerts
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: EmebelReadinessProbeMissing
+        exp_alerts:
+          - exp_labels:
+              job: emebel-readiness
+              service: emebel
+              severity: critical
+            exp_annotations:
+              summary: Emebel readiness probe is not being scraped
+              description: No Prometheus target is reporting the Emebel readiness probe.
+      - eval_time: 5m
+        alertname: EmebelApiScrapeMissing
+        exp_alerts:
+          - exp_labels:
+              job: emebel-api
+              service: emebel
+              severity: critical
+            exp_annotations:
+              summary: Emebel API metrics target is not configured
+              description: Prometheus has no target for the Emebel API metrics endpoint.
+      - eval_time: 5m
+        alertname: EmebelBackupMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              job: emebel-backup-runner
+              service: emebel
+              severity: critical
+            exp_annotations:
+              summary: Emebel backup success metric is missing
+              description: The backup runner has not exposed a successful backup timestamp.
+      - eval_time: 5m
+        alertname: EmebelRestoreDrillMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              job: emebel-backup-runner
+              service: emebel
+              severity: warning
+            exp_annotations:
+              summary: Emebel restore drill success metric is missing
+              description: The external restore drill runner has not exposed a successful drill timestamp.

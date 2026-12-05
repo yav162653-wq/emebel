@@ -16,6 +16,7 @@
     "test:db-roles": "tsx --test server/db/runtime-role.integration.test.ts",
     "test:db-roles:disposable": "powershell -NoProfile -ExecutionPolicy Bypass -File script/test-db-roles.ps1",
     "test:backup": "node --test script/backup-postgres.test.mjs",
+    "test:prometheus": "powershell -NoProfile -ExecutionPolicy Bypass -File script/test-prometheus-rules.ps1",
     "test:rate-limit-store": "powershell -NoProfile -ExecutionPolicy Bypass -File script/test-rate-limit-store.ps1",
     "test:deployment-compose": "powershell -NoProfile -ExecutionPolicy Bypass -File script/test-deployment-compose.ps1",
     "test:e2e": "tsx script/test-e2e.ts",

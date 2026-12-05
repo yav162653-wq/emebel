@@ -1,0 +1,22 @@
+rule_files:
+  - alert-rules.yml
+
+evaluation_interval: 1d
+
+tests:
+  - name: restore drill is overdue
+    interval: 1d
+    input_series:
+      - series: 'emebel_restore_drill_last_success_timestamp_seconds{job="emebel-backup-runner"}'
+        values: "0+0x100"
+    alert_rule_test:
+      - eval_time: 91d
+        alertname: EmebelRestoreDrillAgeExceeded
+        exp_alerts:
+          - exp_labels:
+              job: emebel-backup-runner
+              service: emebel
+              severity: warning
+            exp_annotations:
+              summary: Emebel restore drill is overdue
+              description: No successful restore drill has completed within the 90-day interval.
