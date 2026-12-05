@@ -16,6 +16,8 @@
     "test:db-roles": "tsx --test server/db/runtime-role.integration.test.ts",
     "test:e2e": "playwright test",
     "test:seed-security": "tsx --test server/db/seed-policy.test.ts",
+    "test:bootstrap": "tsx --test server/db/initial-admin-cli.test.ts",
+    "bootstrap:owner": "node dist/bootstrap-initial-admin.cjs",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx server/db/seed.ts"

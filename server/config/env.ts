@@ -10,11 +10,6 @@ const optionalUrl = z.preprocess(
   (value) => typeof value === "string" && value.trim() === "" ? undefined : value,
   z.string().url().optional(),
 );
-const optionalSecret = z.preprocess(
-  (value) => typeof value === "string" && value.length === 0 ? undefined : value,
-  z.string().min(16).optional(),
-);
-
 const baseSchema = z.object({
   NODE_ENV:       z.enum(["development", "production", "test"]).default("development"),
   PORT:           z.coerce.number().default(5000),
@@ -40,24 +35,8 @@ const baseSchema = z.object({
   SHOPIFY_SHOP_DOMAIN: optionalString,
   SHOPIFY_STOREFRONT_ACCESS_TOKEN: optionalString,
   RESEND_API_KEY: optionalString,
-  INITIAL_ADMIN_USERNAME: optionalString,
-  INITIAL_ADMIN_PASSWORD: optionalSecret,
-  INITIAL_ADMIN_NAME: optionalString,
   SEED_DEMO_DATA: z.enum(["true", "false"]).default("false"),
 }).superRefine((data, ctx) => {
-  const initialAdminFields = [
-    data.INITIAL_ADMIN_USERNAME,
-    data.INITIAL_ADMIN_PASSWORD,
-    data.INITIAL_ADMIN_NAME,
-  ];
-  if (initialAdminFields.some(Boolean) && initialAdminFields.some((value) => !value)) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["INITIAL_ADMIN_USERNAME"],
-      message: "INITIAL_ADMIN_USERNAME, INITIAL_ADMIN_PASSWORD, and INITIAL_ADMIN_NAME must be set together",
-    });
-  }
-
   if (data.SEED_DEMO_DATA === "true" && data.NODE_ENV === "production") {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
