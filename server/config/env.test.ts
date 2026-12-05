@@ -72,3 +72,55 @@ test("install prefix accepts only safe, bounded key characters", () => {
 
   assert.equal(parsed.success, false);
 });
+
+test("image CDN origins default to an empty list when unset or blank", () => {
+  for (const imageCdnOrigins of [undefined, ""]) {
+    const parsed = envSchema.safeParse({
+      ...productionEnvironment,
+      IMAGE_CDN_ORIGINS: imageCdnOrigins,
+    });
+
+    assert.equal(parsed.success, true);
+    if (parsed.success) assert.deepEqual(parsed.data.IMAGE_CDN_ORIGINS, []);
+  }
+});
+
+test("image CDN origins accept and normalize HTTPS origin lists", () => {
+  const parsed = envSchema.safeParse({
+    ...productionEnvironment,
+    IMAGE_CDN_ORIGINS: "https://images.example.com, https://static.example.net/",
+  });
+
+  assert.equal(parsed.success, true);
+  if (parsed.success) {
+    assert.deepEqual(parsed.data.IMAGE_CDN_ORIGINS, [
+      "https://images.example.com",
+      "https://static.example.net",
+    ]);
+  }
+});
+
+test("image CDN origins reject non-origin and unsafe source expressions", () => {
+  const invalidOrigins = [
+    "http://images.example.com",
+    "*",
+    "https:",
+    "https://*.example.com",
+    "https://images.example.com/path",
+    "https://images.example.com?size=large",
+    "https://images.example.com#images",
+    "https://user:password@images.example.com",
+  ];
+
+  for (const imageCdnOrigins of invalidOrigins) {
+    const parsed = envSchema.safeParse({
+      ...productionEnvironment,
+      IMAGE_CDN_ORIGINS: imageCdnOrigins,
+    });
+
+    assert.equal(parsed.success, false, `Expected rejection for ${imageCdnOrigins}`);
+    if (!parsed.success) {
+      assert.ok(parsed.error.issues.some((issue) => issue.path[0] === "IMAGE_CDN_ORIGINS"));
+    }
+  }
+});

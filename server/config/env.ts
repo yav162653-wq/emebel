@@ -10,6 +10,49 @@ const optionalUrl = z.preprocess(
   (value) => typeof value === "string" && value.trim() === "" ? undefined : value,
   z.string().url().optional(),
 );
+const optionalImageCdnOrigins = z.preprocess(
+  (value) => typeof value === "string" && value.trim() === "" ? undefined : value,
+  z.string().optional(),
+).transform((value, ctx) => {
+  if (value === undefined) return [];
+
+  const origins: string[] = [];
+  for (const rawOrigin of value.split(",")) {
+    const candidate = rawOrigin.trim();
+    if (!candidate || candidate.includes("*") || candidate.includes("\\")
+      || candidate.includes("@") || candidate.includes("?") || candidate.includes("#")) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "IMAGE_CDN_ORIGINS must contain only HTTPS origins without wildcards, credentials, paths, queries, or fragments",
+      });
+      continue;
+    }
+
+    let url: URL;
+    try {
+      url = new URL(candidate);
+    } catch {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "IMAGE_CDN_ORIGINS must contain only valid HTTPS origins",
+      });
+      continue;
+    }
+
+    if (url.protocol !== "https:" || !url.hostname || url.username || url.password || url.pathname !== "/") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "IMAGE_CDN_ORIGINS must contain only HTTPS origins without wildcards, credentials, paths, queries, or fragments",
+      });
+      continue;
+    }
+
+    origins.push(url.origin);
+  }
+
+  return Array.from(new Set(origins));
+});
+
 export const envSchema = z.object({
   NODE_ENV:       z.enum(["development", "production", "test"]).default("development"),
   PORT:           z.coerce.number().default(5000),
@@ -20,6 +63,7 @@ export const envSchema = z.object({
     isTestRun ? "test-session-secret-at-least-16" : undefined as never,
   ),
   APP_ORIGIN:     z.string().optional(),
+  IMAGE_CDN_ORIGINS: optionalImageCdnOrigins,
   LOG_LEVEL:      z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
   METRICS_TOKEN: optionalString,
   OTEL_SERVICE_NAME: z.string().min(1).default("emebel"),
