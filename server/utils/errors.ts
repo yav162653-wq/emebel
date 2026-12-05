@@ -47,3 +47,10 @@ export class ConflictError extends AppError {
     this.name = "ConflictError";
   }
 }
+
+export class RateLimitStoreUnavailableError extends AppError {
+  constructor() {
+    super("Rate limiting is temporarily unavailable", 503, "RATE_LIMIT_STORE_UNAVAILABLE");
+    this.name = "RateLimitStoreUnavailableError";
+  }
+}

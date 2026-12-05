@@ -9,6 +9,7 @@ export type ShutdownSignal = "SIGINT" | "SIGTERM";
 interface GracefulShutdownOptions {
   server: Server;
   markNotReady: () => void;
+  closeRateLimitStore: () => Promise<void>;
   closeDatabase: () => Promise<void>;
   closeSessionStore: () => Promise<void>;
   shutdownTelemetry: () => Promise<void>;
@@ -19,6 +20,7 @@ interface GracefulShutdownOptions {
 export function createGracefulShutdown({
   server,
   markNotReady,
+  closeRateLimitStore,
   closeDatabase,
   closeSessionStore,
   shutdownTelemetry,
@@ -110,6 +112,7 @@ export function createGracefulShutdown({
     for (const [resource, close] of [
       ["database", closeDatabase],
       ["session store", closeSessionStore],
+      ["rate limit store", closeRateLimitStore],
       ["telemetry", shutdownTelemetry],
     ] as const) {
       try {

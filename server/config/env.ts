@@ -10,7 +10,7 @@ const optionalUrl = z.preprocess(
   (value) => typeof value === "string" && value.trim() === "" ? undefined : value,
   z.string().url().optional(),
 );
-const baseSchema = z.object({
+export const envSchema = z.object({
   NODE_ENV:       z.enum(["development", "production", "test"]).default("development"),
   PORT:           z.coerce.number().default(5000),
   DATABASE_URL:   z.string().min(1, "DATABASE_URL is required").default(
@@ -24,6 +24,9 @@ const baseSchema = z.object({
   METRICS_TOKEN: optionalString,
   OTEL_SERVICE_NAME: z.string().min(1).default("emebel"),
   OTEL_EXPORTER_OTLP_ENDPOINT: optionalUrl,
+  RATE_LIMIT_STORE: z.enum(["memory", "valkey"]).default("memory"),
+  RATE_LIMIT_PREFIX: optionalString,
+  VALKEY_URL: optionalUrl,
   AUTH_MAGIC_LINK_TTL_MINUTES: z.coerce.number().int().min(1).max(60).default(15),
   AUTH_EMAIL_FROM: optionalString,
   GOOGLE_CLIENT_ID: optionalString,
@@ -51,6 +54,57 @@ const baseSchema = z.object({
       path: ["SESSION_SECRET"],
       message: "SESSION_SECRET must be at least 32 characters in production",
     });
+  }
+
+  if (data.NODE_ENV === "production" && data.RATE_LIMIT_STORE !== "valkey") {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["RATE_LIMIT_STORE"],
+      message: "RATE_LIMIT_STORE must be valkey in production",
+    });
+  }
+
+  if (data.RATE_LIMIT_STORE === "valkey" && !data.VALKEY_URL) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["VALKEY_URL"],
+      message: "VALKEY_URL is required when RATE_LIMIT_STORE is valkey",
+    });
+  }
+
+  if (data.RATE_LIMIT_STORE === "valkey" && !data.RATE_LIMIT_PREFIX) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["RATE_LIMIT_PREFIX"],
+      message: "RATE_LIMIT_PREFIX is required when RATE_LIMIT_STORE is valkey",
+    });
+  }
+
+  if (data.RATE_LIMIT_PREFIX && !/^[A-Za-z0-9._-]{1,64}$/.test(data.RATE_LIMIT_PREFIX)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["RATE_LIMIT_PREFIX"],
+      message: "RATE_LIMIT_PREFIX must contain 1-64 letters, numbers, dots, underscores, or hyphens",
+    });
+  }
+
+  if (data.VALKEY_URL) {
+    try {
+      const protocol = new URL(data.VALKEY_URL).protocol;
+      if (protocol !== "redis:" && protocol !== "rediss:") {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["VALKEY_URL"],
+          message: "VALKEY_URL must use the redis or rediss protocol",
+        });
+      }
+    } catch {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["VALKEY_URL"],
+        message: "VALKEY_URL must be a valid Redis-compatible URL",
+      });
+    }
   }
 
   if (
@@ -86,7 +140,7 @@ const baseSchema = z.object({
   }
 });
 
-const parsed = baseSchema.safeParse(process.env);
+const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
   console.error("❌ Invalid environment variables:");

@@ -29,6 +29,7 @@ function createShutdown(
     markNotReady: () => calls.push("not-ready"),
     closeDatabase: options.databaseClose ?? (async () => { calls.push("database"); }),
     closeSessionStore: async () => { calls.push("session"); },
+    closeRateLimitStore: async () => { calls.push("rate-limit-store"); },
     shutdownTelemetry: async () => { calls.push("telemetry"); },
     onFailure: options.onFailure ?? (() => undefined),
     gracePeriodMs: options.gracePeriodMs ?? 250,
@@ -70,7 +71,7 @@ test("shutdown drains in-flight requests before closing dependencies and ignores
   const response = await responsePromise;
   assert.equal(await response.text(), "finished");
   await firstShutdown;
-  assert.deepEqual(calls, ["not-ready", "database", "session", "telemetry"]);
+  assert.deepEqual(calls, ["not-ready", "database", "session", "rate-limit-store", "telemetry"]);
   assert.equal(forceCloseCalls, 0);
 });
 
@@ -94,7 +95,7 @@ test("shutdown force-closes connections after the grace period", async (t) => {
   await shutdown("SIGTERM");
   await responsePromise;
 
-  assert.deepEqual(calls, ["not-ready", "database", "session", "telemetry"]);
+  assert.deepEqual(calls, ["not-ready", "database", "session", "rate-limit-store", "telemetry"]);
 });
 
 test("shutdown continues cleanup and reports failure when a resource close fails", async (t) => {
@@ -118,6 +119,7 @@ test("shutdown continues cleanup and reports failure when a resource close fails
     "not-ready",
     "database",
     "session",
+    "rate-limit-store",
     "telemetry",
     "failure",
   ]);
