@@ -1,0 +1,25 @@
+services:
+  bootstrap:
+    profiles: ["bootstrap"]
+    build:
+      context: .
+      target: runtime
+    command: ["node", "dist/bootstrap-initial-admin.cjs"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://emebel_app:${EMEBEL_APP_PASSWORD:?Set EMEBEL_APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-emebel}?schema=public
+      INITIAL_ADMIN_USERNAME: ${INITIAL_ADMIN_USERNAME:?Set INITIAL_ADMIN_USERNAME}
+      INITIAL_ADMIN_NAME: ${INITIAL_ADMIN_NAME:?Set INITIAL_ADMIN_NAME}
+      INITIAL_ADMIN_PASSWORD_FILE: /run/secrets/initial_admin_password
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    secrets:
+      - initial_admin_password
+    restart: "no"
+
+secrets:
+  initial_admin_password:
+    file: ${INITIAL_ADMIN_PASSWORD_SOURCE:?Set INITIAL_ADMIN_PASSWORD_SOURCE}

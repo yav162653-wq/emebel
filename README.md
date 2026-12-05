@@ -55,17 +55,69 @@ data and does not create fixed demo users or passwords.
 
 ## Initial Store Owner
 
-Set `INITIAL_ADMIN_USERNAME`, `INITIAL_ADMIN_PASSWORD`, and `INITIAL_ADMIN_NAME`
-in the application environment to bootstrap the store owner's admin account at
-startup. Set all three values together; the password must be at least 16
-characters. A missing account is created with admin access and a hashed password.
-If the configured username already belongs to an admin with local sign-in, its
-password is not changed. A username already owned by a regular user causes
-startup to fail rather than silently promoting that account.
+The store-owner account is created only by the explicit, one-shot bootstrap job;
+the long-running application never creates, promotes, demotes, or resets
+administrators. Bootstrap is not a password-reset or administrator-management
+mechanism.
 
-When these values are configured, other admin accounts are demoted to regular
-users so the configured owner remains the only admin. Clear all three values to
-disable this reconciliation; it will not delete the owner account.
+For a first deployment, set `INITIAL_ADMIN_USERNAME`, `INITIAL_ADMIN_NAME`, and
+`INITIAL_ADMIN_PASSWORD_SOURCE` in `.env.compose`. Provision the password file
+at that path using an approved secret manager or another secure operator-only
+method; do not put the password in `.env.compose`, a command argument, or source
+control. Restrict access to the host file. The Compose secret is mounted only
+into the bootstrap container, which uses the `emebel_app` runtime database role.
+The image runs as the non-root `node` user, so provision the file with read access
+for that container user while denying unnecessary host-user access; verify the
+effective permissions on the Docker host because file-backed Compose secrets use
+the host file.
+
+Before a production Linux deployment, run the preflight on that host:
+
+```sh
+COMPOSE_ENV_FILE=.env.compose \
+  ./script/preflight-bootstrap-secret.sh \
+  --expected-owner-uid "${BOOTSTRAP_SECRET_OWNER_UID:?Set approved secret owner UID}" \
+  --expected-owner-gid "${BOOTSTRAP_SECRET_OWNER_GID:?Set approved secret owner GID}" \
+  --confirm-owner-policy \
+  --confirm-log-review \
+  --confirm-app-env-review
+```
+
+Choose and approve the expected host UID/GID policy before running the command;
+the script does not infer approval from the file's current ownership. It checks
+the file and every parent directory's ownership, mode, access/default ACLs, the
+resolved app service allowlist, and both containers' isolation without invoking
+the bootstrap CLI or connecting to the database. Review the resolved app
+owner policy, resolved app environment, and same-revision logging behavior
+securely before supplying the attestation flags. See
+[the preflight procedure](./docs/bootstrap-secret-preflight.md). A Windows or
+Docker Desktop result is not production Linux ACL verification.
+
+To run the isolated shell-control-flow tests with fake Docker/ACL tools, an
+actual Compose config check against a temporary fixture, and a temporary fake
+secret on Linux or WSL, run
+`bash script/test-preflight-bootstrap-secret.sh`. These tests do not use the
+project Compose files, database, `.env`, or a real secret.
+
+```powershell
+docker compose --env-file .env.compose up -d postgres
+if ($LASTEXITCODE -ne 0) { throw "PostgreSQL failed to start; stopping deployment." }
+docker compose --env-file .env.compose `
+  -f docker-compose.yml -f docker-compose.bootstrap.yml `
+  --profile migrate --profile bootstrap run --rm bootstrap
+if ($LASTEXITCODE -ne 0) { throw "Bootstrap failed; the application was not started." }
+docker compose --env-file .env.compose up -d app
+if ($LASTEXITCODE -ne 0) { throw "Application startup failed." }
+```
+
+The bootstrap job waits for healthy PostgreSQL and successful migrations. Do not
+start the app if bootstrap exits unsuccessfully. After a successful run, verify
+that the owner can sign in, then securely remove the host password file. If the
+job fails, keep the file protected while diagnosing the failure and retry only
+after correcting the cause. Retries are safe: an already valid owner account is
+a strict no-op, while identity conflicts fail closed. Existing passwords and
+other administrator roles are never changed. Use the application's account
+recovery and administration flows for later password or role changes.
 
 ## Development
 
@@ -93,7 +145,9 @@ The migration profile runs Prisma deploy/status and applies the runtime grants;
 the application container never receives the migrator URL. Compose binds the
 app to localhost by default, for a TLS-terminating reverse proxy. The `.env.compose`
 file is ignored by Git. For hosted production, inject values from the platform's
-secret manager rather than storing them in a Compose environment file.
+secret manager rather than storing them in a Compose environment file. The
+bootstrap service is defined in a separate Compose override so normal
+`docker compose up` never runs it or requires the bootstrap secret file.
 
 ## Checks and Build
 
@@ -120,8 +174,14 @@ migrations, runs cart/order concurrency tests, and removes the container in a
 `emebel_test` target; the command does not use `.env` database URLs.
 
 The browser authentication flows (registration, login, logout, and protected
-route redirects) are exercised by `npm run test:e2e`. Run those only with a
-disposable test database configured; the development server uses `DATABASE_URL`.
+route redirects) are exercised by `npm run test:e2e`. The runner creates a
+uniquely named PostgreSQL container on `127.0.0.1:55438` with a `tmpfs` data
+directory, applies migrations and test seed data, starts an isolated app on a
+free operating-system-assigned dynamic port, and removes only its own Compose
+project afterward. It refuses to run if the database port is occupied, app-port
+allocation fails, or the Playwright configuration does not match the dedicated
+test database. `reuseExistingServer` is disabled; running Playwright directly
+without the guarded runner is rejected.
 
 ## Environment
 

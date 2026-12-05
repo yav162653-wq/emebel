@@ -42,6 +42,8 @@ jobs:
       - run: npm run lint
       - run: npm run check
       - run: npm test
+      - run: npm run test:bootstrap
+      - run: pwsh -NoProfile -File script/test-bootstrap-compose.ps1
       - run: pwsh -NoProfile -File script/test-postgres-integration.ps1
       - run: pwsh -NoProfile -File script/test-postgres-recovery.ps1
       - run: npm run test:client
@@ -50,6 +52,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e:safety
       - run: npm run test:e2e
       - run: npm run build
       - if: always()
