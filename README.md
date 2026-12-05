@@ -231,13 +231,20 @@ in a separate tamper-evident database.
 
 ## Shopify
 
-Set `SHOPIFY_SHOP_DOMAIN`, `SHOPIFY_STOREFRONT_ACCESS_TOKEN`, and `SHOPIFY_ADMIN_ACCESS_TOKEN` for catalog/checkout integrations.
+Set `SHOPIFY_SHOP_DOMAIN` and `SHOPIFY_STOREFRONT_ACCESS_TOKEN` for storefront
+and checkout integrations. Keep the Shopify Admin token limited to catalog
+synchronization; for Docker Compose, use the isolated secret-file workflow in
+[the Shopify sandbox guide](docs/integrations/SHOPIFY_SANDBOX.md).
 
-The optional sync script uses Shopify credentials and the local database:
+The catalog sync modifies the connected store. Prefer the isolated Compose
+workflow in the [Shopify sandbox guide](docs/integrations/SHOPIFY_SANDBOX.md).
+Direct CLI use requires the read-only `emebel_shopify_sync` DB role, matching
+`SHOPIFY_SYNC_CONFIRM_DOMAIN`, and an explicit `SHOPIFY_SYNC_NAMES` allowlist.
+For complete catalog syncs, use `SHOPIFY_SYNC_ALL=true` only when intentionally
+syncing a development store:
 
-```powershell
-npx tsx script/sync-shopify-catalog.ts
-```
+The script fails before Shopify requests if its configured database role or
+sync scope is not approved.
 
 Admin catalog reads and Shopify-idempotent mutations have a bounded retry
 policy. Storefront checkout retries reads only; cart creation is not replayed

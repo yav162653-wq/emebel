@@ -1,0 +1,57 @@
+services:
+  shopify-sync-role:
+    profiles: ["shopify-sync"]
+    image: postgres:16
+    entrypoint: ["psql"]
+    command:
+      - "-h"
+      - "postgres"
+      - "-U"
+      - "postgres"
+      - "-d"
+      - "${POSTGRES_DB:-emebel}"
+      - "-v"
+      - "ON_ERROR_STOP=1"
+      - "-f"
+      - "/scripts/provision-shopify-sync-role.sql"
+    environment:
+      PGPASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-emebel}
+      EMEBEL_SHOPIFY_SYNC_PASSWORD: ${EMEBEL_SHOPIFY_SYNC_PASSWORD:?Set EMEBEL_SHOPIFY_SYNC_PASSWORD}
+    volumes:
+      - ./docker/postgres/provision-shopify-sync-role.sql:/scripts/provision-shopify-sync-role.sql:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
+  shopify-sync:
+    profiles: ["shopify-sync"]
+    build:
+      context: .
+      target: shopify-sync
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://emebel_shopify_sync:${EMEBEL_SHOPIFY_SYNC_PASSWORD:?Set EMEBEL_SHOPIFY_SYNC_PASSWORD}@postgres:5432/${POSTGRES_DB:-emebel}?schema=public
+      SHOPIFY_SHOP_DOMAIN: ${SHOPIFY_SHOP_DOMAIN:?Set SHOPIFY_SHOP_DOMAIN}
+      SHOPIFY_SYNC_CONFIRM_DOMAIN: ${SHOPIFY_SYNC_CONFIRM_DOMAIN:?Set SHOPIFY_SYNC_CONFIRM_DOMAIN}
+      SHOPIFY_ADMIN_ACCESS_TOKEN_FILE: /run/secrets/shopify_admin_access_token
+      SHOPIFY_SYNC_NAMES: ${SHOPIFY_SYNC_NAMES:-}
+      SHOPIFY_SYNC_ALL: ${SHOPIFY_SYNC_ALL:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      shopify-sync-role:
+        condition: service_completed_successfully
+    secrets:
+      - source: shopify_admin_access_token
+        target: shopify_admin_access_token
+    restart: "no"
+
+secrets:
+  shopify_admin_access_token:
+    file: ${SHOPIFY_ADMIN_ACCESS_TOKEN_FILE:?Set SHOPIFY_ADMIN_ACCESS_TOKEN_FILE}

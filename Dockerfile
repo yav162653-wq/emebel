@@ -36,3 +36,10 @@ EXPOSE 5000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:5000/api/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"
 CMD ["node", "dist/index.cjs"]
+
+FROM runtime AS shopify-sync
+COPY --from=build --chown=node:node /app/shopify-admin-api.mjs ./shopify-admin-api.mjs
+COPY --from=build --chown=node:node /app/script/shopify-admin-client.mjs ./script/
+COPY --from=build --chown=node:node /app/script/shopify-admin-token.mjs ./script/
+HEALTHCHECK NONE
+CMD ["node", "dist/sync-shopify-catalog.cjs"]

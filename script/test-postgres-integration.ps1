@@ -9,6 +9,7 @@ $composeArgs = @("--project-name", $projectName, "-f", $composeFile)
 $env:INTEGRATION_TEST_DATABASE_URL = $databaseUrl
 $env:DATABASE_URL = $databaseUrl
 $env:MIGRATION_DATABASE_URL = $databaseUrl
+$env:SHOPIFY_SYNC_ROLE_TEST_DATABASE_URL = "postgresql://emebel_shopify_sync:disposable-shopify-sync-only@127.0.0.1:55437/emebel_test"
 $composeAttempted = $false
 
 try {
@@ -23,11 +24,18 @@ try {
   npx prisma migrate status
   if ($LASTEXITCODE -ne 0) { throw "Prisma migration status check failed" }
 
+  docker compose @composeArgs exec -T postgres psql `
+    -U postgres -d emebel_test -v ON_ERROR_STOP=1 `
+    -f /tmp/provision-shopify-sync-role.sql
+  if ($LASTEXITCODE -ne 0) { throw "Shopify sync database role provisioning failed" }
+
+  $env:SHOPIFY_SYNC_ROLE_TEST_DATABASE_URL = "postgresql://emebel_shopify_sync:disposable-shopify-sync-only@127.0.0.1:55437/emebel_test"
   npx tsx --test `
     server/db/cart.race.integration.test.ts `
     server/modules/orders/orders.race.integration.test.ts `
     server/db/migration.integration.test.ts `
-    server/db/initial-admin.integration.test.ts
+    server/db/initial-admin.integration.test.ts `
+    server/db/shopify-sync-role.integration.test.ts
   if ($LASTEXITCODE -ne 0) { throw "PostgreSQL integration tests failed" }
 }
 finally {

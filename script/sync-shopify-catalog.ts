@@ -3,6 +3,11 @@ import { randomUUID } from "node:crypto";
 import { promisify } from "node:util";
 import { db } from "../server/db/client";
 import { recordAuditEvent } from "../server/modules/audit/audit.service";
+import {
+  assertShopifySyncDatabaseRole,
+  getShopifySyncScope,
+  selectShopifyProducts,
+} from "./shopify-sync-safety";
 
 const execFileAsync = promisify(execFile);
 
@@ -358,23 +363,22 @@ async function main() {
   recordAuditEvent({ event: "shopify.catalog.sync.started", operationId });
 
   try {
-    const { location, publication } = await getTargets();
-    const existingProducts = await getExistingProducts();
+    const scope = getShopifySyncScope(process.env);
+    const [databaseIdentity] = await db.$queryRaw<Array<{ databaseRole: string }>>`
+      SELECT current_user AS "databaseRole"
+    `;
+    assertShopifySyncDatabaseRole(databaseIdentity?.databaseRole ?? "");
     const products = await db.product.findMany({
       orderBy: { id: "asc" },
       select: { id: true, name: true, description: true, price: true, stock: true },
     });
-    const requestedNames = process.env.SHOPIFY_SYNC_NAMES
-      ?.split("|")
-      .map((name) => name.trim().toLocaleLowerCase())
-      .filter(Boolean);
-    const productsToSync = requestedNames?.length
-      ? products.filter((product) => requestedNames.includes(product.name.toLocaleLowerCase()))
-      : products;
+    const productsToSync = selectShopifyProducts(products, scope.requestedNames);
     productCount = productsToSync.length;
 
+    const { location, publication } = await getTargets();
+    const existingProducts = await getExistingProducts();
     console.log(
-      `Syncing ${productsToSync.length} products to location "${location.name}" and publication "${publication.name}"`,
+      `Syncing ${productsToSync.length} products to ${scope.shopDomain} at location "${location.name}" and publication "${publication.name}"`,
     );
 
     for (const product of productsToSync) {
