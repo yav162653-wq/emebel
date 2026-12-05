@@ -5,6 +5,12 @@ down migrations. Prefer a corrective forward migration when the current schema
 can remain. Never edit an applied migration or manually alter
 `_prisma_migrations` to simulate a rollback.
 
+The approved initial recovery objectives are RPO <= 24 hours and RTO <= 4 hours.
+Treat these as targets to verify against the customer's contract and provider
+capabilities. Record the actual recovery point and elapsed recovery time during
+each incident and restore drill. Run a production restore drill at least every
+90 days as specified in the [backup procedure](BACKUP_PROCEDURE.md).
+
 ## Release rollback
 
 1. Stop or reduce traffic and pause migration jobs.
@@ -40,5 +46,6 @@ keep traffic stopped and use a reviewed forward-fix plan.
 `npm run test:db-recovery` creates a uniquely named disposable PostgreSQL
 container, applies the checked-in migrations, creates a marker row, dumps and
 restores the database to a separate database, and checks both the marker and
-migration journal. It does not access production or claim to validate a
+migration journal. It also checks the dedicated read-only backup role and
+application smoke flow. It does not access production or claim to validate a
 managed provider's point-in-time recovery.

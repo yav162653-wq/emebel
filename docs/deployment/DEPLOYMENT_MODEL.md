@@ -138,6 +138,45 @@ and [secret rotation guidance](../security/SECRET_ROTATION.md). Back up the
 correct customer's database before upgrades and verify the target installation
 and database identity before migrations or restores.
 
+## Backups, monitoring, and alerting
+
+The initial approved recovery objectives are RPO <= 24 hours and RTO <= 4 hours;
+confirm customer requirements and provider capabilities before launch. Use
+managed PostgreSQL PITR or a separately operated self-hosted backup runner as
+described in the [backup procedure](../database/BACKUP_PROCEDURE.md). Backup
+scheduling and restore drills run outside the application. Keep artifacts
+encrypted and off-site, separate from the app container and database host. Run
+a production restore drill at least every 90 days.
+
+The external Prometheus rules in
+[`alert-rules.yml`](../../monitoring/prometheus/alert-rules.yml) assume these
+scrape jobs:
+
+- `emebel-api`: scrape `/api/metrics` with an `Authorization: Bearer` header
+  populated from the secret manager. Production requires `METRICS_TOKEN`;
+  never place it in scrape configuration committed to the repository.
+- `emebel-readiness`: use a blackbox HTTP probe for `/api/ready`; expose both
+  `probe_success` and the target's `up` metric.
+- `emebel-node`: collect host filesystem metrics with Node Exporter, or adapt
+  the disk rule to the hosting provider's equivalent metrics.
+- `emebel-backup-runner`: expose the external runner's textfile metrics,
+  including the backup and restore-drill success timestamps and durations.
+
+Route Prometheus alerts through an independently operated Alertmanager or
+equivalent service. The rules cover readiness and metrics-scrape availability,
+5xx rate, p95 latency, waiting database-pool connections, Shopify/Resend
+failures, low disk space, backup failure/age, and restore-drill failure,
+frequency, and duration. The restore duration rule alerts when the measured
+drill exceeds the 4-hour RTO target.
+
+Pino writes structured logs to stdout; collect and retain them in the hosting
+platform's log service. Sensitive headers and token-like query/body values are
+redacted by the application, but logs still require access controls and
+retention limits. OpenTelemetry tracing is exported over OTLP only when
+`OTEL_EXPORTER_OTLP_ENDPOINT` is configured; without an exporter it is
+disabled. Protect the collector endpoint and do not treat logs or traces as a
+backup or as the sole alert channel.
+
 This deployment-model change does not add schema migrations. If an installation
 is misconfigured, stop its application, correct its Compose project, database,
 domain, and secret mapping, then verify readiness before restoring traffic.
