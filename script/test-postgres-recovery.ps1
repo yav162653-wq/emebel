@@ -8,7 +8,7 @@ $databaseUrl = "postgresql://postgres:disposable-test-only@127.0.0.1:55437/emebe
 $appPassword = "disposable-app-test-only"
 $migratorPassword = "disposable-migrator-test-only"
 $backupPassword = "disposable-backup-test-only"
-$dotenvConfig = Join-Path $env:TEMP "$projectName-empty-dotenv"
+$dotenvConfig = Join-Path ([System.IO.Path]::GetTempPath()) "$projectName-empty-dotenv"
 $composeAttempted = $false
 
 try {
