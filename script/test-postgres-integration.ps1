@@ -26,7 +26,8 @@ try {
   npx tsx --test `
     server/db/cart.race.integration.test.ts `
     server/modules/orders/orders.race.integration.test.ts `
-    server/db/migration.integration.test.ts
+    server/db/migration.integration.test.ts `
+    server/db/initial-admin.integration.test.ts
   if ($LASTEXITCODE -ne 0) { throw "PostgreSQL integration tests failed" }
 }
 finally {

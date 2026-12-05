@@ -71,6 +71,34 @@ for that container user while denying unnecessary host-user access; verify the
 effective permissions on the Docker host because file-backed Compose secrets use
 the host file.
 
+Before a production Linux deployment, run the preflight on that host:
+
+```sh
+COMPOSE_ENV_FILE=.env.compose \
+  ./script/preflight-bootstrap-secret.sh \
+  --expected-owner-uid "${BOOTSTRAP_SECRET_OWNER_UID:?Set approved secret owner UID}" \
+  --expected-owner-gid "${BOOTSTRAP_SECRET_OWNER_GID:?Set approved secret owner GID}" \
+  --confirm-owner-policy \
+  --confirm-log-review \
+  --confirm-app-env-review
+```
+
+Choose and approve the expected host UID/GID policy before running the command;
+the script does not infer approval from the file's current ownership. It checks
+the file and every parent directory's ownership, mode, access/default ACLs, the
+resolved app service allowlist, and both containers' isolation without invoking
+the bootstrap CLI or connecting to the database. Review the resolved app
+owner policy, resolved app environment, and same-revision logging behavior
+securely before supplying the attestation flags. See
+[the preflight procedure](./docs/bootstrap-secret-preflight.md). A Windows or
+Docker Desktop result is not production Linux ACL verification.
+
+To run the isolated shell-control-flow tests with fake Docker/ACL tools, an
+actual Compose config check against a temporary fixture, and a temporary fake
+secret on Linux or WSL, run
+`bash script/test-preflight-bootstrap-secret.sh`. These tests do not use the
+project Compose files, database, `.env`, or a real secret.
+
 ```powershell
 docker compose --env-file .env.compose up -d postgres
 if ($LASTEXITCODE -ne 0) { throw "PostgreSQL failed to start; stopping deployment." }
