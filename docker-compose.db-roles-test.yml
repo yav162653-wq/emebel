@@ -1,0 +1,31 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: emebel_test
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_ROLE_TEST_ADMIN_PASSWORD:?Set DB_ROLE_TEST_ADMIN_PASSWORD}
+      EMEBEL_APP_PASSWORD: ${DB_ROLE_TEST_APP_PASSWORD:?Set DB_ROLE_TEST_APP_PASSWORD}
+      EMEBEL_MIGRATOR_PASSWORD: ${DB_ROLE_TEST_MIGRATOR_PASSWORD:?Set DB_ROLE_TEST_MIGRATOR_PASSWORD}
+    ports:
+      - "127.0.0.1:5435:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - ./docker/postgres/roles.sql:/docker-entrypoint-initdb.d/10-emebel-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d emebel_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    build:
+      context: .
+      target: migrate
+    environment:
+      MIGRATION_DATABASE_URL: "postgresql://emebel_migrator:${DB_ROLE_TEST_MIGRATOR_PASSWORD:?Set DB_ROLE_TEST_MIGRATOR_PASSWORD}@postgres:5432/emebel_test?schema=public"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"

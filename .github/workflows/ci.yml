@@ -45,6 +45,8 @@ jobs:
       - run: npm run test:bootstrap
       - run: pwsh -NoProfile -File script/test-bootstrap-compose.ps1
       - run: pwsh -NoProfile -File script/test-shopify-compose.ps1
+      - run: pwsh -NoProfile -File script/test-deployment-compose.ps1
+      - run: pwsh -NoProfile -File script/test-db-roles.ps1
       - run: pwsh -NoProfile -File script/test-postgres-integration.ps1
       - run: docker build --target shopify-sync .
       - run: pwsh -NoProfile -File script/test-postgres-recovery.ps1
