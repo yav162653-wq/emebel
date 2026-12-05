@@ -183,7 +183,7 @@ export function FurnitureCardView({
             <Link href={`/product/${product.id}`}>
               <h3
                 data-testid={`text-product-name-${product.id}`}
-                className="font-display text-base font-medium tracking-tight text-foreground hover:text-accent transition-colors cursor-pointer leading-snug"
+                className="font-display text-base font-medium tracking-tight text-[#7a5c4a] hover:text-[#6b4f3e] dark:text-[#e8d5c7] dark:hover:text-[#f1e4dc] transition-colors cursor-pointer leading-snug"
               >
                 {product.name}
               </h3>
