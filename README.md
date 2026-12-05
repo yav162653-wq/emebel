@@ -146,8 +146,14 @@ migrations, runs cart/order concurrency tests, and removes the container in a
 `emebel_test` target; the command does not use `.env` database URLs.
 
 The browser authentication flows (registration, login, logout, and protected
-route redirects) are exercised by `npm run test:e2e`. Run those only with a
-disposable test database configured; the development server uses `DATABASE_URL`.
+route redirects) are exercised by `npm run test:e2e`. The runner creates a
+uniquely named PostgreSQL container on `127.0.0.1:55438` with a `tmpfs` data
+directory, applies migrations and test seed data, starts an isolated app on a
+free operating-system-assigned dynamic port, and removes only its own Compose
+project afterward. It refuses to run if the database port is occupied, app-port
+allocation fails, or the Playwright configuration does not match the dedicated
+test database. `reuseExistingServer` is disabled; running Playwright directly
+without the guarded runner is rejected.
 
 ## Environment
 

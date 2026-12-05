@@ -1,4 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
+import {
+  assertE2eEnvironment,
+  getE2eSettings,
+} from "./script/e2e-safety";
+
+assertE2eEnvironment(process.env);
+const { appUrl } = getE2eSettings(process.env);
 
 export default defineConfig({
   testDir: "./e2e",
@@ -11,7 +18,7 @@ export default defineConfig({
     ? [["list"], ["html", { outputFolder: "playwright-report", open: "never" }]]
     : [["list"]],
   use: {
-    baseURL: process.env.APP_ORIGIN || "http://127.0.0.1:5000",
+    baseURL: appUrl,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
@@ -23,8 +30,8 @@ export default defineConfig({
   ],
   webServer: {
     command: "npm run dev",
-    url: "http://127.0.0.1:5000",
-    reuseExistingServer: true,
+    url: appUrl,
+    reuseExistingServer: false,
     timeout: 120_000,
   },
 });
