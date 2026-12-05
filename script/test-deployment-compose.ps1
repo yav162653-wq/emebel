@@ -20,6 +20,11 @@ try {
     throw "PostgreSQL must not publish a host port."
   }
 
+  $valkeyPorts = @($config.services.valkey.ports)
+  if ($null -ne $config.services.valkey.ports -and $valkeyPorts.Count -gt 0) {
+    throw "Valkey must not publish a host port."
+  }
+
   $appPorts = @($config.services.app.ports)
   if ($appPorts.Count -ne 1 -or
       $appPorts[0].host_ip -ne "127.0.0.1" -or
@@ -31,6 +36,19 @@ try {
     throw "The application stop grace period must allow the HTTP shutdown and cleanup window."
   }
 
+  if ($config.services.valkey.image -ne "valkey/valkey:8-alpine" -or
+      $null -eq $config.services.valkey.healthcheck -or
+      $config.services.valkey.volumes.Count -ne 1) {
+    throw "Valkey must use the configured persistent service with a healthcheck."
+  }
+
+  if ($config.services.app.environment.RATE_LIMIT_STORE -ne "valkey" -or
+      $config.services.app.environment.RATE_LIMIT_PREFIX -ne "emebel-local" -or
+      $config.services.app.environment.VALKEY_URL -notmatch "@valkey:6379$" -or
+      $config.services.app.depends_on.valkey.condition -ne "service_healthy") {
+    throw "The application must use the private healthy Valkey service and install prefix."
+  }
+
   $network = $config.networks.default
   if ($null -eq $network -or
       $network.external -eq $true -or
@@ -38,7 +56,7 @@ try {
     throw "Compose must use a project-scoped, non-external default network."
   }
 
-  foreach ($serviceName in @("postgres", "app")) {
+  foreach ($serviceName in @("postgres", "valkey", "app")) {
     $serviceNetworks = @(
       $config.services.$serviceName.networks.PSObject.Properties |
         ForEach-Object { $_.Name }
