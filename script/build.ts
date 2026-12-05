@@ -33,7 +33,7 @@ async function buildAll() {
   console.log("building client...");
   await viteBuild();
 
-  console.log("building server and bootstrap CLI...");
+  console.log("building server and maintenance CLIs...");
   const pkg = JSON.parse(await readFile("package.json", "utf-8"));
   const allDeps = [
     ...Object.keys(pkg.dependencies || {}),
@@ -45,6 +45,7 @@ async function buildAll() {
     entryPoints: [
       { in: "server/index.ts", out: "index" },
       { in: "script/bootstrap-initial-admin.ts", out: "bootstrap-initial-admin" },
+      { in: "script/sync-shopify-catalog.ts", out: "sync-shopify-catalog" },
     ],
     outdir: "dist",
     outExtension: { ".js": ".cjs" },
