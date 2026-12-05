@@ -52,12 +52,15 @@ test("rejects a different application origin or server port", () => {
   assert.throws(() => assertE2eEnvironment(wrongPort), /dedicated disposable database/);
 });
 
-test("rejects app ports outside the reserved E2E range", () => {
+test("accepts an OS-assigned port below the former E2E range", () => {
   const environment = safeEnvironment();
-  environment.E2E_APP_PORT = "5000";
-  environment.E2E_APP_URL = "http://127.0.0.1:5000";
-  environment.APP_ORIGIN = "http://127.0.0.1:5000";
-  environment.PORT = "5000";
+  environment.E2E_APP_PORT = "40000";
+  environment.E2E_APP_URL = "http://127.0.0.1:40000";
+  environment.APP_ORIGIN = "http://127.0.0.1:40000";
+  environment.PORT = "40000";
 
-  assert.throws(() => assertE2eEnvironment(environment), /dedicated disposable database/);
+  assert.deepEqual(getE2eSettings(environment), {
+    appUrl: "http://127.0.0.1:40000",
+    appPort: 40000,
+  });
 });

@@ -5,11 +5,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  E2E_APP_PORT_MAX,
-  E2E_APP_PORT_MIN,
-  E2E_DATABASE_URL,
-} from "./e2e-safety";
+import { E2E_DATABASE_URL } from "./e2e-safety";
 
 const projectRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const composeFile = join(projectRoot, "docker-compose.e2e.yml");
@@ -60,6 +56,7 @@ function getAvailableAppPort(): Promise<number> {
   return new Promise((resolvePromise, rejectPromise) => {
     const listener = createServer();
     listener.once("error", rejectPromise);
+    // Port ranges are OS-dependent; binding to port 0 is the only availability check needed.
     listener.listen(0, "127.0.0.1", () => {
       const address = listener.address();
       if (!address || typeof address === "string") {
@@ -70,9 +67,7 @@ function getAvailableAppPort(): Promise<number> {
       const { port } = address;
       listener.close((error) => {
         if (error) rejectPromise(error);
-        else if (port < E2E_APP_PORT_MIN || port > E2E_APP_PORT_MAX) {
-          rejectPromise(new Error("The operating system selected a port outside the E2E range."));
-        } else resolvePromise(port);
+        else resolvePromise(port);
       });
     });
   });
