@@ -195,7 +195,7 @@ export function FurnitureCardView({
               {formattedPrice}
             </span>
           </div>
-          <p className="text-xs text-muted-foreground line-clamp-1 leading-relaxed">
+          <p className="text-xs text-[#100b07] dark:text-[#f1e4dc] line-clamp-1 leading-relaxed">
             {product.description}
           </p>
         </div>
