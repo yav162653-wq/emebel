@@ -1,0 +1,77 @@
+# Independent Customer Deployment Model
+
+## Scope and isolation boundary
+
+The supported customer deployment model is **one customer per independent
+installation**. Each installation owns its application configuration, database,
+domain, and credentials. This is operational isolation, not shared-database
+multi-tenancy.
+
+Use a separate PostgreSQL instance or cluster for each installation with the
+current fixed role names (`emebel_app` and `emebel_migrator`). A shared
+PostgreSQL cluster would require distinct role names and a separately reviewed
+privilege design; separate databases alone do not isolate cluster-wide roles.
+Do not point two customer installations at the same database or reuse a Compose
+project name or data volume.
+
+The `Organization` and `Membership` models are not proof that the commerce
+schema is tenant-ready. Products, orders, carts, and related commerce records
+are not consistently scoped by organization. Do not use the current schema to
+host multiple customers in one shared application/database. A shared SaaS
+product is a separate architecture and remediation project.
+
+## Per-installation configuration
+
+Provision unique values and provider configuration for every installation:
+
+- A customer-specific domain and matching `APP_ORIGIN`.
+- A dedicated PostgreSQL instance, database, and unique passwords for the
+  runtime (`emebel_app`), migration (`emebel_migrator`), and administrator
+  roles.
+- A unique `SESSION_SECRET` and `METRICS_TOKEN`.
+- The customer's Shopify shop domain, Storefront token, and Admin token.
+  The Admin token is mounted only into the one-shot catalog sync service; it
+  must not be added to the application environment.
+- The customer's email sender and provider credentials, plus separate OAuth
+  application credentials and callback URLs where those integrations are used.
+
+Use a separate secret-manager namespace or equivalent access boundary for each
+customer installation. Do not reuse secrets between customers or environments.
+The ignored `.env.compose` file is for local Compose use, not a production
+secret store. Production credentials must be injected through the approved
+hosting secret mechanism. Keep `POSTGRES_ADMIN_PASSWORD` and
+`MIGRATION_DATABASE_URL` out of the application runtime.
+
+## Network and Compose resources
+
+The Compose project creates a project-scoped bridge network and a
+project-scoped `postgres_data` volume. The application and database use that
+network for internal communication. PostgreSQL has no published host port;
+do not add a public `5432` port mapping or permit inbound internet access to
+the database.
+
+The application port is bound to `127.0.0.1` by default for a host-based
+TLS-terminating reverse proxy. Keep the public domain on that proxy. If a
+containerized proxy is used, connect it to the application through a
+deliberately scoped proxy network; do not attach PostgreSQL to a public-facing
+network. The application still needs outbound access for configured Shopify,
+email, and OAuth integrations.
+
+When multiple installations run on one Docker host, assign each a unique
+Compose project name and application host port. Use a separate environment
+configuration and secret namespace per project. Never set a fixed
+`container_name` or reuse a named database volume across installations.
+
+## Deployment and recovery
+
+Apply migrations with the migration role before starting the application.
+Follow the [migration and rollback procedure](../database/MIGRATION_PROCEDURE.md)
+and [secret rotation guidance](../security/SECRET_ROTATION.md). Back up the
+correct customer's database before upgrades and verify the target installation
+and database identity before migrations or restores.
+
+This deployment-model change does not add schema migrations. If an installation
+is misconfigured, stop its application, correct its Compose project, database,
+domain, and secret mapping, then verify readiness before restoring traffic.
+Never resolve a customer mix-up by pointing one installation at another
+customer's database.

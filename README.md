@@ -149,6 +149,11 @@ secret manager rather than storing them in a Compose environment file. The
 bootstrap service is defined in a separate Compose override so normal
 `docker compose up` never runs it or requires the bootstrap secret file.
 
+For customer deployments, use one independent Compose installation, PostgreSQL
+instance, and secret set per customer. See the
+[deployment model](docs/deployment/DEPLOYMENT_MODEL.md); the current
+Organization/Membership tables do not make commerce data multi-tenant.
+
 ## Checks and Build
 
 ```powershell
@@ -172,6 +177,13 @@ container on `127.0.0.1:55437` with temporary storage, applies and checks Prisma
 migrations, runs cart/order concurrency tests, and removes the container in a
 `finally` block. The test code rejects database URLs other than the local
 `emebel_test` target; the command does not use `.env` database URLs.
+
+Run the runtime/migrator database-role suite in its own disposable PostgreSQL
+container with `npm run test:db-roles:disposable`. It binds only to
+`127.0.0.1:5435`, provisions `emebel_app` and `emebel_migrator`, applies
+migrations and runtime grants, creates a test product, and removes its
+temporary database after the test. Do not run `npm run test:db-roles` directly
+against a local, shared, or production database.
 
 The browser authentication flows (registration, login, logout, and protected
 route redirects) are exercised by `npm run test:e2e`. The runner creates a
@@ -262,3 +274,4 @@ Never commit `.env`, credentials, or API keys. Demo accounts use predictable pas
 - Environment audit: [docs/local-development/ENVIRONMENT_AUDIT.md](docs/local-development/ENVIRONMENT_AUDIT.md)
 - Local setup guide: [docs/local-development/LOCAL_SETUP.md](docs/local-development/LOCAL_SETUP.md)
 - Local startup report: [docs/local-development/LOCAL_STARTUP_REPORT.md](docs/local-development/LOCAL_STARTUP_REPORT.md)
+- Customer deployment model: [docs/deployment/DEPLOYMENT_MODEL.md](docs/deployment/DEPLOYMENT_MODEL.md)
