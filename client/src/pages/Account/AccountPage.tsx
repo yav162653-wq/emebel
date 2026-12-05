@@ -16,7 +16,7 @@ import { WishlistTab } from "./sections/WishlistTab";
 import { AccountSettingsTab } from "./sections/AccountSettingsTab";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
 import { fetchMyOrders } from "@/api/commerce";
-import { requestAccountLink, updateProfile } from "@/api/account";
+import { changePassword, requestAccountLink, updateProfile } from "@/api/account";
 
 export default function AccountPage() {
   const { t } = useTranslation();
@@ -41,6 +41,9 @@ export default function AccountPage() {
 
   const [name, setName] = useState(user?.name || "");
   const [authEmail, setAuthEmail] = useState(user?.email || "");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   const {
     data: orders = [],
@@ -77,6 +80,20 @@ export default function AccountPage() {
         title: t("common.error"),
         description: error.message,
       });
+    },
+  });
+
+  const changePasswordMutation = useMutation({
+    mutationFn: ({ current, next }: { current: string; next: string }) =>
+      changePassword(current, next),
+    onSuccess: () => {
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      toast({ title: t("account.passwordChanged") });
+    },
+    onError: (error: Error) => {
+      toast({ variant: "destructive", title: t("common.error"), description: error.message });
     },
   });
 
@@ -167,10 +184,20 @@ export default function AccountPage() {
               emailVerified={!!user?.emailVerified}
               isSaving={updateProfileMutation.isPending}
               isSendingVerification={accountLinkMutation.isPending}
+              isChangingPassword={changePasswordMutation.isPending}
+              currentPassword={currentPassword}
+              newPassword={newPassword}
+              confirmPassword={confirmPassword}
               onNameChange={setName}
               onEmailChange={setAuthEmail}
               onSave={() => updateProfileMutation.mutate(name)}
               onSendVerification={() => accountLinkMutation.mutate(authEmail.trim())}
+              onCurrentPasswordChange={setCurrentPassword}
+              onNewPasswordChange={setNewPassword}
+              onConfirmPasswordChange={setConfirmPassword}
+              onChangePassword={() =>
+                changePasswordMutation.mutate({ current: currentPassword, next: newPassword })
+              }
             />
           </TabsContent>
         </Tabs>

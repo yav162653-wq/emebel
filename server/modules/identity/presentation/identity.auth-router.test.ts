@@ -20,7 +20,10 @@ function publicUser(id: number): PublicUser {
   };
 }
 
-function createDependencies() {
+function createDependencies(
+  requestAccountLinkHandler: IdentityRouterDependencies["identityService"]["requestAccountLink"] =
+    async () => {},
+) {
   const calls: string[] = [];
   const identityService: IdentityRouterDependencies["identityService"] = {
     async login(username, password) {
@@ -29,6 +32,12 @@ function createDependencies() {
         throw new DomainError("INVALID_CREDENTIALS", "Invalid credentials");
       }
       return publicUser(7);
+    },
+    async changePassword(_userId, currentPassword, newPassword) {
+      calls.push(`change-password:${currentPassword}:${newPassword}`);
+      if (currentPassword === "incorrect") {
+        throw new DomainError("INVALID_CREDENTIALS", "Current password is incorrect");
+      }
     },
     async register(input) {
       calls.push(`register:${input.username}`);
@@ -49,7 +58,7 @@ function createDependencies() {
     async consumeMagicLink() {
       return publicUser(7);
     },
-    async requestAccountLink() {},
+    requestAccountLink: requestAccountLinkHandler,
     async consumeAccountLink() {
       return publicUser(7);
     },
@@ -154,6 +163,43 @@ test("auth routes return expected client errors for invalid credentials and malf
   assert.equal(invalidLogin.status, 400);
 });
 
+test("password changes require authentication and rotate the current session", async (t) => {
+  const { calls, router } = createDependencies();
+  const baseUrl = await startHttpTestServer(t, router, { mountPath: "/api/auth" });
+  const unauthorized = await fetch(`${baseUrl}/api/auth/password`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ currentPassword: "old-password", newPassword: "new-password" }),
+  });
+  assert.equal(unauthorized.status, 401);
+
+  const login = await fetch(`${baseUrl}/api/auth/login`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ username: "member-7", password: "correct-password" }),
+  });
+  const cookie = sessionCookie(login);
+  const changed = await fetch(`${baseUrl}/api/auth/password`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie },
+    body: JSON.stringify({ currentPassword: "correct-password", newPassword: "new-password" }),
+  });
+  assert.equal(changed.status, 200);
+  assert.deepEqual(await changed.json(), { ok: true });
+  assert.deepEqual(calls, ["login:member-7:correct-password", "change-password:correct-password:new-password"]);
+
+  const newCookie = sessionCookie(changed);
+  const me = await fetch(`${baseUrl}/api/auth/me`, { headers: { cookie: newCookie } });
+  assert.equal(me.status, 200);
+
+  const incorrect = await fetch(`${baseUrl}/api/auth/password`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie: newCookie },
+    body: JSON.stringify({ currentPassword: "incorrect", newPassword: "new-password" }),
+  });
+  assert.equal(incorrect.status, 401);
+});
+
 test("magic-link routes validate input and keep the request response generic", async (t) => {
   const { calls, router } = createDependencies();
   const baseUrl = await startHttpTestServer(t, router, { mountPath: "/api/auth" });
@@ -182,4 +228,33 @@ test("magic-link routes validate input and keep the request response generic", a
   assert.equal(consumed.status, 200);
   assert.equal((await consumed.json()).id, 7);
   assert.ok(sessionCookie(consumed));
+});
+
+test("account email configuration failures return a safe service unavailable response", async (t) => {
+  const { router } = createDependencies(async () => {
+    throw new DomainError(
+      "EMAIL_SENDER_NOT_CONFIGURED",
+      "Email delivery is not configured. Configure AUTH_EMAIL_FROM and RESEND_API_KEY.",
+    );
+  });
+  const baseUrl = await startHttpTestServer(t, router, { mountPath: "/api/auth" });
+  const login = await fetch(`${baseUrl}/api/auth/login`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ username: "member-7", password: "correct-password" }),
+  });
+  const cookie = sessionCookie(login);
+
+  const response = await fetch(`${baseUrl}/api/auth/account-link/request`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie },
+    body: JSON.stringify({ email: "new@example.test" }),
+  });
+
+  assert.equal(response.status, 503);
+  const error = apiErrorSchema.parse(await response.json());
+  assert.equal(error.code, "EMAIL_SENDER_NOT_CONFIGURED");
+  assert.match(error.error, /AUTH_EMAIL_FROM/);
+  assert.match(error.error, /RESEND_API_KEY/);
+  assert.equal(JSON.stringify(error).includes("re_test_secret_value"), false);
 });

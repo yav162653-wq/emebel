@@ -4,7 +4,7 @@ import { ExternalAuthButtons } from "@/shared/components/ExternalAuthButtons";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 
-interface AccountSettingsTabProps {
+export interface AccountSettingsTabProps {
   name: string;
   fullName: string;
   username: string;
@@ -12,10 +12,18 @@ interface AccountSettingsTabProps {
   emailVerified: boolean;
   isSaving: boolean;
   isSendingVerification: boolean;
+  isChangingPassword: boolean;
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
   onNameChange: (name: string) => void;
   onEmailChange: (email: string) => void;
   onSave: () => void;
   onSendVerification: () => void;
+  onCurrentPasswordChange: (password: string) => void;
+  onNewPasswordChange: (password: string) => void;
+  onConfirmPasswordChange: (password: string) => void;
+  onChangePassword: () => void;
 }
 
 export function AccountSettingsTab({
@@ -26,12 +34,21 @@ export function AccountSettingsTab({
   emailVerified,
   isSaving,
   isSendingVerification,
+  isChangingPassword,
+  currentPassword,
+  newPassword,
+  confirmPassword,
   onNameChange,
   onEmailChange,
   onSave,
   onSendVerification,
+  onCurrentPasswordChange,
+  onNewPasswordChange,
+  onConfirmPasswordChange,
+  onChangePassword,
 }: AccountSettingsTabProps) {
   const { t } = useTranslation();
+  const passwordsMatch = newPassword === confirmPassword;
 
   return (
     <>
@@ -68,6 +85,57 @@ export function AccountSettingsTab({
       </div>
       <Separator />
       <ExternalAuthButtons mode="link" />
+      <Separator />
+      <div className="space-y-4">
+        <div>
+          <h3 className="font-semibold text-foreground">{t("account.changePassword")}</h3>
+          <p className="mt-1 text-sm text-muted-foreground">{t("account.passwordRequirements")}</p>
+        </div>
+        <Input
+          type="password"
+          autoComplete="current-password"
+          value={currentPassword}
+          onChange={(event) => onCurrentPasswordChange(event.target.value)}
+          placeholder={t("account.currentPassword")}
+          aria-label={t("account.currentPassword")}
+          data-testid="input-current-password"
+        />
+        <Input
+          type="password"
+          autoComplete="new-password"
+          value={newPassword}
+          onChange={(event) => onNewPasswordChange(event.target.value)}
+          placeholder={t("account.newPassword")}
+          aria-label={t("account.newPassword")}
+          data-testid="input-new-password"
+        />
+        <Input
+          type="password"
+          autoComplete="new-password"
+          value={confirmPassword}
+          onChange={(event) => onConfirmPasswordChange(event.target.value)}
+          placeholder={t("account.confirmNewPassword")}
+          aria-label={t("account.confirmNewPassword")}
+          data-testid="input-confirm-new-password"
+        />
+        {confirmPassword && !passwordsMatch && (
+          <p className="text-sm text-destructive" role="alert">{t("account.passwordMismatch")}</p>
+        )}
+        <PremiumButton
+          size="sm"
+          isLoading={isChangingPassword}
+          onClick={onChangePassword}
+          disabled={
+            !currentPassword
+            || newPassword.length < 8
+            || !confirmPassword
+            || !passwordsMatch
+          }
+          data-testid="button-change-password"
+        >
+          {t("account.updatePassword")}
+        </PremiumButton>
+      </div>
       <Separator />
       <div className="space-y-4">
         <div>

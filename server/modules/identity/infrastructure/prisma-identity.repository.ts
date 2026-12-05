@@ -121,6 +121,13 @@ export class PrismaIdentityRepository implements IdentityRepository {
     return typeof credentials?.hash === "string" ? credentials.hash : null;
   }
 
+  async updateLocalPasswordHash(username: string, passwordHash: string): Promise<void> {
+    await db.identity.update({
+      where: { provider_providerId: { provider: "local", providerId: username } },
+      data: { credentials: { hash: passwordHash } },
+    });
+  }
+
   private async createPersonalWorkspace<T extends { userId: number }>(
     client: Prisma.TransactionClient,
     account: T,
@@ -167,6 +174,7 @@ export class PrismaIdentityRepository implements IdentityRepository {
     name: string;
     email: string | null;
     passwordHash: string;
+    role?: IdentityAccount["role"];
   }): Promise<IdentityAccount> {
     const user = await db.$transaction(async (tx) => {
       const created = await tx.user.create({
@@ -174,7 +182,7 @@ export class PrismaIdentityRepository implements IdentityRepository {
           username: input.username,
           name: input.name,
           email: input.email,
-          role: "user",
+          role: input.role ?? "user",
         },
       });
       await tx.identity.create({

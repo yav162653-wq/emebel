@@ -11,6 +11,19 @@ export async function updateProfile(name: string): Promise<User> {
   );
 }
 
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<{ ok: true }> {
+  const input = api.auth.passwordChange.input.parse({ currentPassword, newPassword });
+  return apiRequestJson(
+    api.auth.passwordChange.method,
+    api.auth.passwordChange.path,
+    input,
+    api.auth.passwordChange.responses[200],
+  );
+}
+
 export async function requestAccountLink(email: string): Promise<{ message: string }> {
   const input = api.auth.accountLinkRequest.input.parse({ email });
   return apiRequestJson(

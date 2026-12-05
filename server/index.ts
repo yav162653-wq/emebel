@@ -6,11 +6,53 @@ import { createApp } from "./app";
 import { env } from "./config/env";
 import { logger } from "./config/logger";
 import { assertRuntimeDatabaseRole, db } from "./db/client";
+import { initializeInitialAdmin } from "./db/initial-admin";
 import { closeSessionStore } from "./config/session";
 import { shutdownTelemetry } from "./config/telemetry";
+import { PrismaIdentityRepository } from "./modules/identity/infrastructure/prisma-identity.repository";
+import { BcryptPasswordHasher } from "./modules/identity/infrastructure/bcrypt-password.hasher";
 
 async function bootstrap() {
   await assertRuntimeDatabaseRole();
+  const { INITIAL_ADMIN_USERNAME, INITIAL_ADMIN_PASSWORD, INITIAL_ADMIN_NAME } = env;
+  if (INITIAL_ADMIN_USERNAME && INITIAL_ADMIN_PASSWORD && INITIAL_ADMIN_NAME) {
+    const identityRepository = new PrismaIdentityRepository();
+    const result = await initializeInitialAdmin(
+      {
+        username: INITIAL_ADMIN_USERNAME,
+        password: INITIAL_ADMIN_PASSWORD,
+        name: INITIAL_ADMIN_NAME,
+      },
+      {
+        findUserByUsername: (username) => identityRepository.findUserByUsername(username),
+        findIdentity: (provider, providerId) =>
+          identityRepository.findIdentity(provider, providerId),
+        createLocalAccount: (input) => identityRepository.createLocalAccount(input),
+        async demoteOtherAdmins(ownerUsername) {
+          const admins = await db.user.findMany({
+            where: { role: "admin" },
+            select: { id: true, username: true },
+          });
+          const otherAdminIds = admins
+            .filter((admin) => admin.username !== ownerUsername)
+            .map((admin) => admin.id);
+          if (otherAdminIds.length === 0) return 0;
+
+          const result = await db.user.updateMany({
+            where: { id: { in: otherAdminIds }, role: "admin" },
+            data: { role: "user" },
+          });
+          return result.count;
+        },
+      },
+      new BcryptPasswordHasher(),
+    );
+    logger.info(
+      { created: result.created, demotedAdminCount: result.demoted },
+      "Initial owner admin bootstrap completed",
+    );
+  }
+
   const app = createApp();
   const httpServer = createServer(app);
 

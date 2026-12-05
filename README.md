@@ -53,6 +53,20 @@ npm run db:seed
 Production seeding is rejected regardless of this setting. The seed creates catalog
 data and does not create fixed demo users or passwords.
 
+## Initial Store Owner
+
+Set `INITIAL_ADMIN_USERNAME`, `INITIAL_ADMIN_PASSWORD`, and `INITIAL_ADMIN_NAME`
+in the application environment to bootstrap the store owner's admin account at
+startup. Set all three values together; the password must be at least 16
+characters. A missing account is created with admin access and a hashed password.
+If the configured username already belongs to an admin with local sign-in, its
+password is not changed. A username already owned by a regular user causes
+startup to fail rather than silently promoting that account.
+
+When these values are configured, other admin accounts are demoted to regular
+users so the configured owner remains the only admin. Clear all three values to
+disable this reconciliation; it will not delete the owner account.
+
 ## Development
 
 ```powershell
@@ -119,6 +133,10 @@ Copy `.env.example` to `.env`. Required variables:
 - `APP_ORIGIN` in production
 
 Optional integration variables are documented in `.env.example`.
+For authentication emails, set both `RESEND_API_KEY` and `AUTH_EMAIL_FROM` to
+values from Resend, and use a sender address verified by Resend. If either value
+is missing, email requests return a safe configuration error; delivery failures
+are logged without credentials, message bodies, or recipient addresses.
 
 ## Metrics
 

@@ -112,6 +112,34 @@ export class IdentityService {
     return refreshed;
   }
 
+  async changePassword(
+    userId: number,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    const account = await this.requireAccount(userId);
+    if (!account.username) {
+      throw new DomainError(
+        "PASSWORD_SIGN_IN_NOT_CONFIGURED",
+        "This account does not use password sign-in",
+      );
+    }
+
+    const currentHash = await this.dependencies.repository.findLocalPasswordHash(account.username);
+    if (!currentHash) {
+      throw new DomainError(
+        "PASSWORD_SIGN_IN_NOT_CONFIGURED",
+        "This account does not use password sign-in",
+      );
+    }
+    if (!(await this.dependencies.passwordHasher.verify(currentPassword, currentHash))) {
+      throw new DomainError("INVALID_CREDENTIALS", "Current password is incorrect");
+    }
+
+    const newHash = await this.dependencies.passwordHasher.hash(newPassword);
+    await this.dependencies.repository.updateLocalPasswordHash(account.username, newHash);
+  }
+
   async getById(id: number): Promise<PublicUser | null> {
     const account = await this.dependencies.repository.findUserById(id);
     if (account && account.memberships.length === 0) {

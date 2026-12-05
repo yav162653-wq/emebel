@@ -4,6 +4,7 @@ import { DomainError } from "../../../../packages/kernel/src";
 import {
   emailSchema,
   loginSchema,
+  passwordChangeSchema,
   profileSchema,
   registerSchema,
   tokenSchema,
@@ -22,6 +23,7 @@ function mapIdentityError(error: unknown): unknown {
 
   const statusByCode: Record<string, number> = {
     INVALID_CREDENTIALS: 401,
+    PASSWORD_SIGN_IN_NOT_CONFIGURED: 400,
     INVALID_AUTH_TOKEN: 400,
     ACCOUNT_NOT_FOUND: 404,
     USERNAME_TAKEN: 409,
@@ -54,6 +56,7 @@ export interface IdentityRouterDependencies {
   identityService: Pick<
     IdentityService,
     | "login"
+    | "changePassword"
     | "register"
     | "getById"
     | "updateProfile"
@@ -326,6 +329,18 @@ router.patch(
     const input = profileSchema.parse(req.body);
     const user = await identityService.updateProfile(getAuthenticatedUserId(req), input);
     res.json(user);
+  }),
+);
+
+router.post(
+  "/password",
+  requireAuth,
+  route(async (req, res) => {
+    const input = passwordChangeSchema.parse(req.body);
+    const userId = getAuthenticatedUserId(req);
+    await identityService.changePassword(userId, input.currentPassword, input.newPassword);
+    await establishSession(req, userId);
+    res.json({ ok: true });
   }),
 );
 
