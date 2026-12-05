@@ -5,14 +5,26 @@ import { createServer } from "http";
 import { createApp } from "./app";
 import { env } from "./config/env";
 import { logger } from "./config/logger";
-import { assertRuntimeDatabaseRole, db } from "./db/client";
+import { assertRuntimeDatabaseRole, closeDatabase } from "./db/client";
 import { closeSessionStore } from "./config/session";
 import { shutdownTelemetry } from "./config/telemetry";
+import { createGracefulShutdown } from "./graceful-shutdown";
+import { markShutdownStarted } from "./shutdown-state";
 
 async function bootstrap() {
   await assertRuntimeDatabaseRole();
   const app = createApp();
   const httpServer = createServer(app);
+  const shutdown = createGracefulShutdown({
+    server: httpServer,
+    markNotReady: markShutdownStarted,
+    closeDatabase,
+    closeSessionStore,
+    shutdownTelemetry,
+    onFailure: () => {
+      process.exitCode = 1;
+    },
+  });
 
   // ── Vite dev server or static production files ────────────────────────
   if (env.NODE_ENV === "production") {
@@ -24,24 +36,22 @@ async function bootstrap() {
   }
 
   // ── Start listening ───────────────────────────────────────────────────
-  httpServer.listen({ port: env.PORT, host: "0.0.0.0" }, () => {
-    logger.info(`🚀 Server running on port ${env.PORT} [${env.NODE_ENV}]`);
+  await new Promise<void>((resolve, reject) => {
+    const onError = (error: Error) => {
+      httpServer.off("error", onError);
+      reject(error);
+    };
+    httpServer.once("error", onError);
+    httpServer.listen({ port: env.PORT, host: "0.0.0.0" }, () => {
+      httpServer.off("error", onError);
+      logger.info(`🚀 Server running on port ${env.PORT} [${env.NODE_ENV}]`);
+      resolve();
+    });
   });
 
   // ── Graceful shutdown ─────────────────────────────────────────────────
-  const shutdown = async (signal: string) => {
-    logger.info(`${signal} received — shutting down gracefully`);
-    await db.$disconnect();
-    await closeSessionStore();
-    await shutdownTelemetry();
-    httpServer.close(() => {
-      logger.info("HTTP server closed");
-      process.exit(0);
-    });
-  };
-
-  process.on("SIGTERM", () => shutdown("SIGTERM"));
-  process.on("SIGINT",  () => shutdown("SIGINT"));
+  process.on("SIGTERM", () => { void shutdown("SIGTERM"); });
+  process.on("SIGINT",  () => { void shutdown("SIGINT"); });
 
   process.on("unhandledRejection", (reason) => {
     logger.error({ reason: String(reason) }, "Unhandled rejection");

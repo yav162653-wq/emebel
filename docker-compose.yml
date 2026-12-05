@@ -65,6 +65,7 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    stop_grace_period: 35s
     restart: unless-stopped
 
   migrate:

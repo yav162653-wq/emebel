@@ -95,7 +95,7 @@ export async function assertRuntimeDatabaseRole(): Promise<void> {
 function createPrismaClient() {
   const pool = new Pool({ connectionString: process.env.DATABASE_URL });
   globalForPrisma.applicationPool = pool;
-  const adapter = new PrismaPg(pool);
+  const adapter = new PrismaPg(pool, { disposeExternalPool: true });
 
   const log: Prisma.LogDefinition[] = process.env.NODE_ENV === "development"
     ? [
@@ -129,6 +129,15 @@ export const db = globalForPrisma.prisma ?? createPrismaClient();
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = db;
+}
+
+let closeDatabasePromise: Promise<void> | undefined;
+
+export function closeDatabase(): Promise<void> {
+  if (!closeDatabasePromise) {
+    closeDatabasePromise = db.$disconnect();
+  }
+  return closeDatabasePromise;
 }
 
 export function getApplicationPoolMetrics() {

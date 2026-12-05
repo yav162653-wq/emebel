@@ -3,11 +3,13 @@ import { env } from "../../config/env";
 import { logger } from "../../config/logger";
 import { pingSessionStore } from "../../config/session";
 import { db } from "../../db/client";
+import { isShutdownStarted } from "../../shutdown-state";
 
 type HealthChecks = {
   checkDatabase: () => Promise<void>;
   checkSessionStore: () => Promise<void>;
   environment: string;
+  isShuttingDown?: () => boolean;
 };
 
 const defaultChecks: HealthChecks = {
@@ -16,6 +18,7 @@ const defaultChecks: HealthChecks = {
   },
   checkSessionStore: pingSessionStore,
   environment: env.NODE_ENV,
+  isShuttingDown: isShutdownStarted,
 };
 
 export function createHealthRouter(checks: HealthChecks = defaultChecks) {
@@ -30,6 +33,15 @@ export function createHealthRouter(checks: HealthChecks = defaultChecks) {
   });
 
   router.get("/ready", async (_req, res) => {
+    if (checks.isShuttingDown?.()) {
+      return res.status(503).json({
+        status: "not_ready",
+        reason: "shutting_down",
+        checks: { database: "skipped", sessionStore: "skipped" },
+        timestamp: new Date().toISOString(),
+      });
+    }
+
     const [databaseResult, sessionStoreResult] = await Promise.allSettled([
       checks.checkDatabase(),
       checks.checkSessionStore(),
