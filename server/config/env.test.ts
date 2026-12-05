@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { envSchema } from "./env";
+
+const productionEnvironment = {
+  NODE_ENV: "production",
+  DATABASE_URL: "postgresql://localhost/emebel",
+  SESSION_SECRET: "production-session-secret-with-at-least-32-characters",
+  APP_ORIGIN: "https://shop.example.com",
+  RATE_LIMIT_STORE: "valkey",
+  RATE_LIMIT_PREFIX: "customer-one",
+  VALKEY_URL: "redis://valkey:6379",
+};
+
+test("production environment requires a Valkey store and install prefix", () => {
+  const parsed = envSchema.safeParse({
+    ...productionEnvironment,
+    RATE_LIMIT_STORE: "memory",
+    RATE_LIMIT_PREFIX: undefined,
+    VALKEY_URL: undefined,
+  });
+
+  assert.equal(parsed.success, false);
+  if (parsed.success) return;
+  assert.deepEqual(
+    parsed.error.issues
+      .filter((issue) => issue.path[0] === "RATE_LIMIT_STORE")
+      .map((issue) => issue.path[0])
+      .sort(),
+    ["RATE_LIMIT_STORE"],
+  );
+});
+
+test("production accepts a Valkey URL and an explicit install prefix", () => {
+  const parsed = envSchema.safeParse(productionEnvironment);
+
+  assert.equal(parsed.success, true);
+  if (parsed.success) {
+    assert.equal(parsed.data.RATE_LIMIT_STORE, "valkey");
+    assert.equal(parsed.data.RATE_LIMIT_PREFIX, "customer-one");
+  }
+});
+
+test("Valkey mode rejects missing URLs and non-Redis protocols", () => {
+  for (const valkeyUrl of [undefined, "https://valkey.example.com"]) {
+    const parsed = envSchema.safeParse({
+      NODE_ENV: "development",
+      RATE_LIMIT_STORE: "valkey",
+      VALKEY_URL: valkeyUrl,
+    });
+
+    assert.equal(parsed.success, false);
+  }
+});
+
+test("Valkey mode requires an explicit installation prefix", () => {
+  const parsed = envSchema.safeParse({
+    ...productionEnvironment,
+    RATE_LIMIT_PREFIX: undefined,
+  });
+
+  assert.equal(parsed.success, false);
+  if (parsed.success) return;
+  assert.ok(parsed.error.issues.some((issue) => issue.path[0] === "RATE_LIMIT_PREFIX"));
+});
+
+test("install prefix accepts only safe, bounded key characters", () => {
+  const parsed = envSchema.safeParse({
+    NODE_ENV: "development",
+    RATE_LIMIT_PREFIX: "bad prefix",
+  });
+
+  assert.equal(parsed.success, false);
+});

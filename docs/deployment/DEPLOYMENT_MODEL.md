@@ -29,6 +29,8 @@ Provision unique values and provider configuration for every installation:
   runtime (`emebel_app`), migration (`emebel_migrator`), and administrator
   roles.
 - A unique `SESSION_SECRET` and `METRICS_TOKEN`.
+- A private Valkey service, unique `RATE_LIMIT_PREFIX`, and Valkey credentials
+  for shared rate-limit counters.
 - The customer's Shopify shop domain, Storefront token, and Admin token.
   The Admin token is mounted only into the one-shot catalog sync service; it
   must not be added to the application environment.
@@ -62,6 +64,38 @@ Compose project name and application host port. Use a separate environment
 configuration and secret namespace per project. Never set a fixed
 `container_name` or reuse a named database volume across installations.
 
+## Shared rate limiting
+
+Production requires `RATE_LIMIT_STORE=valkey`, a `VALKEY_URL`, and a stable,
+installation-unique `RATE_LIMIT_PREFIX`. Every app replica for the same
+installation must use the same Valkey service and prefix. Different customer
+installations must use separate Valkey services and prefixes. Each limiter
+adds its own prefix within that installation namespace.
+
+The Compose stack runs `valkey/valkey:8-alpine` on the project-scoped private
+network, publishes no Valkey port, requires a password, and persists AOF data
+in the project-scoped `valkey_data` volume. Use a strong URL-safe password for
+the Compose-generated `VALKEY_URL`; do not share the password or volume with
+another installation. Development and test runs may use the in-memory store;
+production refuses that configuration.
+
+If Valkey is unavailable, rate-limited requests fail closed with HTTP `503`
+and a `RATE_LIMIT_STORE_UNAVAILABLE` code. The app does not fall back to
+per-process counters. `/ready` checks Valkey and reports `503` while it is
+unavailable; `/health` remains a dependency-free liveness check. Restore
+Valkey connectivity to return the app to readiness.
+
+Production trusts one proxy hop for client IP calculation. Configure the
+ingress to sanitize forwarded headers and preserve the expected single-hop
+chain, or rate limits may be applied to the proxy address rather than the
+client.
+
+The current Compose `app` service publishes one fixed loopback host port and
+therefore runs as a single replica. Do not scale it directly with
+`docker compose --scale`; multiple replicas require an ingress/load balancer
+that routes to private app instances. When deployed that way, all replicas
+must share the same installation's Valkey backend and prefix.
+
 ## Shutdown and request draining
 
 On SIGTERM or SIGINT, the application marks readiness as unavailable.
@@ -70,7 +104,7 @@ for connections already accepted. New application requests, including requests
 on existing keep-alive connections, receive `503`; the server stops accepting
 new connections and allows in-flight requests up to 25 seconds to finish. If
 that window expires, remaining connections are force-closed before database,
-session-store, and telemetry resources are shut down.
+session-store, rate-limit-store, and telemetry resources are shut down.
 
 The Compose application service allows 35 seconds for container shutdown,
 leaving time for the request-drain window and resource cleanup. Configure an

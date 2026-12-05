@@ -7,17 +7,23 @@ import { env } from "./config/env";
 import { logger } from "./config/logger";
 import { assertRuntimeDatabaseRole, closeDatabase } from "./db/client";
 import { closeSessionStore } from "./config/session";
+import {
+  closeRateLimitStore,
+  connectRateLimitStore,
+} from "./config/rateLimitStore";
 import { shutdownTelemetry } from "./config/telemetry";
 import { createGracefulShutdown } from "./graceful-shutdown";
 import { markShutdownStarted } from "./shutdown-state";
 
 async function bootstrap() {
   await assertRuntimeDatabaseRole();
+  await connectRateLimitStore();
   const app = createApp();
   const httpServer = createServer(app);
   const shutdown = createGracefulShutdown({
     server: httpServer,
     markNotReady: markShutdownStarted,
+    closeRateLimitStore,
     closeDatabase,
     closeSessionStore,
     shutdownTelemetry,
