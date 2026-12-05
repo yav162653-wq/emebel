@@ -62,6 +62,20 @@ Compose project name and application host port. Use a separate environment
 configuration and secret namespace per project. Never set a fixed
 `container_name` or reuse a named database volume across installations.
 
+## Shutdown and request draining
+
+On SIGTERM or SIGINT, the application marks readiness as unavailable.
+`/ready` returns `503` and `/health` remains a dependency-free liveness check
+for connections already accepted. New application requests, including requests
+on existing keep-alive connections, receive `503`; the server stops accepting
+new connections and allows in-flight requests up to 25 seconds to finish. If
+that window expires, remaining connections are force-closed before database,
+session-store, and telemetry resources are shut down.
+
+The Compose application service allows 35 seconds for container shutdown,
+leaving time for the request-drain window and resource cleanup. Configure an
+equivalent or longer termination grace period in other hosting environments.
+
 ## Deployment and recovery
 
 Apply migrations with the migration role before starting the application.

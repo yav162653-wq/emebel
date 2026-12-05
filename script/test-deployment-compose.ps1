@@ -27,6 +27,10 @@ try {
     throw "The application must publish only its loopback-bound HTTP port."
   }
 
+  if ($config.services.app.stop_grace_period -ne "35s") {
+    throw "The application stop grace period must allow the HTTP shutdown and cleanup window."
+  }
+
   $network = $config.networks.default
   if ($null -eq $network -or
       $network.external -eq $true -or
