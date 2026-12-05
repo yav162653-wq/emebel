@@ -4,6 +4,7 @@ import cors from "cors";
 import session from "express-session";
 
 import { env } from "./config/env";
+import { createCspDirectives } from "./config/contentSecurityPolicy";
 import { createHttpRequestLogger } from "./config/logger";
 import { applicationMetrics } from "./config/metrics";
 import { sessionStore } from "./config/session";
@@ -55,16 +56,7 @@ export function createApp() {
     helmet({
       crossOriginEmbedderPolicy: false,
       contentSecurityPolicy: {
-        directives: {
-          defaultSrc: ["'self'"],
-          scriptSrc:  isProd ? ["'self'"] : ["'self'", "'unsafe-inline'"],
-           styleSrc:   ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
-           imgSrc:     ["'self'", "data:", "https://images.unsplash.com"],
-           fontSrc:    ["'self'", "data:", "https://fonts.gstatic.com"],
-          connectSrc: isProd ? ["'self'"] : ["'self'", "ws:", "wss:"],
-          frameSrc:   ["'none'"],
-          objectSrc:  ["'none'"],
-        },
+        directives: createCspDirectives(isProd, env.IMAGE_CDN_ORIGINS),
       },
     })
   );

@@ -44,6 +44,26 @@ secret store. Production credentials must be injected through the approved
 hosting secret mechanism. Keep `POSTGRES_ADMIN_PASSWORD` and
 `MIGRATION_DATABASE_URL` out of the application runtime.
 
+## Image CDN and CSP allowlist
+
+The application permits same-origin images, `data:` images, and Unsplash
+images by default. To allow images from additional, verified hosts, set
+`IMAGE_CDN_ORIGINS` to a comma-separated list of exact HTTPS origins:
+
+```env
+IMAGE_CDN_ORIGINS=https://cdn.example.com,https://images.example.net
+```
+
+Values must be origins only: do not include paths, queries, fragments,
+credentials, wildcards, or a scheme-only source such as `https:`. Invalid
+values stop the application at startup. An unset or blank value keeps the
+default allowlist. The configured origins are used in both development and
+production; the other environment-specific CSP directives remain unchanged.
+
+Add only image hosts verified for that installation. Do not derive origins
+from request or customer-supplied values. Shopify CDN hosts are not included
+by default; verify the actual image origin used by the shop before adding it.
+
 ## Network and Compose resources
 
 The Compose project creates a project-scoped bridge network and a
