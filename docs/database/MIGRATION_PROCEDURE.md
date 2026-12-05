@@ -41,19 +41,16 @@ earlier migration is marked failed.
 
 ## Backup
 
-Create a custom-format PostgreSQL backup with credentials from an approved
-secret mechanism:
+Complete a verified backup immediately before production migration. Follow
+the [backup procedure](BACKUP_PROCEDURE.md); for self-hosted logical backups,
+use the external backup runner and the dedicated read-only `emebel_backup`
+role, never the migration credential. The protected runner obtains connection
+settings from the secret manager and uploads the encrypted, checksummed archive
+off-site.
 
-```powershell
-pg_dump --format=custom --host=<HOST> --port=<PORT> `
-  --username=<MIGRATION_ROLE> --dbname=<DATABASE> `
-  --file="<BACKUP_PATH>"
-
-pg_restore --list "<BACKUP_PATH>"
-```
-
-Never place passwords on the command line. Verify archive readability and
-rehearse restore against an isolated disposable database.
+Never place passwords on the command line. Verify the backup timestamp and
+off-site copy before proceeding. Rehearse restore against an isolated
+disposable database; keep `MIGRATION_DATABASE_URL` for schema commands only.
 
 ## Deployment
 
