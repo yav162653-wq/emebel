@@ -11,7 +11,9 @@ services:
     tmpfs:
       - /var/lib/postgresql/data
     volumes:
+      - ./docker/postgres/roles.sql:/tmp/roles.sql:ro
       - ./docker/postgres/provision-shopify-sync-role.sql:/tmp/provision-shopify-sync-role.sql:ro
+      - ./docker/postgres/provision-backup-role.sql:/tmp/provision-backup-role.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d emebel_test"]
       interval: 2s
