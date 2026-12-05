@@ -51,3 +51,25 @@ test("readiness reports dependency status and returns 503 when a probe fails", a
   assert.deepEqual(body.checks, { database: "error", sessionStore: "ok" });
   assert.equal(typeof body.timestamp, "string");
 });
+
+test("readiness returns not_ready without probing dependencies during shutdown", async (t) => {
+  let probeCalls = 0;
+  const baseUrl = await startHttpTestServer(t, createHealthRouter({
+    async checkDatabase() {
+      probeCalls += 1;
+    },
+    async checkSessionStore() {
+      probeCalls += 1;
+    },
+    environment: "test",
+    isShuttingDown: () => true,
+  }), { mountPath: "/api" });
+
+  const response = await fetch(`${baseUrl}/api/ready`);
+  assert.equal(response.status, 503);
+  const body = await response.json();
+  assert.equal(body.status, "not_ready");
+  assert.equal(body.reason, "shutting_down");
+  assert.deepEqual(body.checks, { database: "skipped", sessionStore: "skipped" });
+  assert.equal(probeCalls, 0);
+});

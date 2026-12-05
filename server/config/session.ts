@@ -43,6 +43,11 @@ export function getSessionPoolMetrics() {
   };
 }
 
-export async function closeSessionStore(): Promise<void> {
-  await sessionPool.end();
+let closeSessionStorePromise: Promise<void> | undefined;
+
+export function closeSessionStore(): Promise<void> {
+  if (!closeSessionStorePromise) {
+    closeSessionStorePromise = sessionPool.end();
+  }
+  return closeSessionStorePromise;
 }

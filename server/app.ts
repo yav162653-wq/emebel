@@ -8,6 +8,7 @@ import { createHttpRequestLogger } from "./config/logger";
 import { applicationMetrics } from "./config/metrics";
 import { sessionStore } from "./config/session";
 import { SESSION_IDLE_TIMEOUT_MS } from "./config/session-policy";
+import { createShutdownGuard } from "./middleware/shutdown-guard";
 import { requestIdMiddleware } from "./middleware/requestId";
 import { authContextMiddleware } from "./middleware/authContext";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
@@ -16,6 +17,7 @@ import { csrfMiddleware, csrfTokenHandler } from "./middleware/csrf";
 import { originValidationMiddleware } from "./middleware/origin-validation";
 import { sessionLifetimeMiddleware } from "./middleware/session-lifetime";
 import { ForbiddenError } from "./utils/errors";
+import { isShutdownStarted } from "./shutdown-state";
 
 import { createIdentityRouter } from "./modules/identity/presentation/identity.router";
 import { healthRouter } from "./modules/health/health.router";
@@ -95,6 +97,7 @@ export function createApp() {
 
   // Liveness/readiness must remain reachable when the session store is down.
   app.use("/api", healthRouter);
+  app.use(createShutdownGuard(isShutdownStarted));
   app.use("/api", metricsRouter);
 
   // ── Session ───────────────────────────────────────────────────────────
