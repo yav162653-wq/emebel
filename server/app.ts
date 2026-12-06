@@ -21,7 +21,7 @@ import { ForbiddenError } from "./utils/errors";
 import { isShutdownStarted } from "./shutdown-state";
 
 import { createIdentityRouter } from "./modules/identity/presentation/identity.router";
-import { healthRouter } from "./modules/health/health.router";
+import { healthRouter } from "./modules/health/health.composition";
 import { metricsRouter } from "./modules/metrics/metrics.router";
 import {
   externalAuthService,
