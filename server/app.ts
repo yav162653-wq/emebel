@@ -36,7 +36,7 @@ import reviewsRouter    from "./modules/reviews/reviews.router";
 import statsRouter      from "./modules/stats/stats.router";
 import newsletterRouter from "./modules/newsletter/newsletter.router";
 import wishlistRouter   from "./modules/wishlist/wishlist.router";
-import shopifyRouter    from "./modules/shopify/shopify.router";
+import shopifyRouter    from "./modules/shopify/shopify.composition";
 
 const isProd = env.NODE_ENV === "production";
 
