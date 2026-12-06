@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { promisify } from "node:util";
 import { db } from "../server/db/client";
-import { recordAuditEvent } from "../server/modules/audit/audit.service";
+import { recordAuditEvent } from "../server/modules/audit/audit.composition";
 import {
   assertShopifySyncDatabaseRole,
   getShopifySyncScope,

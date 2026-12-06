@@ -3,6 +3,7 @@ import type {
   AdminOrderListQuery,
   OrderStatus,
 } from "../../../../lib/api-zod/src";
+import type { AuditEvent } from "../../audit/domain/audit.entity";
 import type { ProductUpdate } from "../domain/admin.entity";
 
 export type GetAdminUsersQuery = AdminListQuery;
@@ -15,20 +16,9 @@ export interface AdminMutationContext {
   requestId?: string;
 }
 
-export type AdminAuditEvent =
-  | {
-      event: "admin.product.updated";
-      actorId: number;
-      requestId?: string;
-      productId: number;
-      changedFields: string[];
-    }
-  | {
-      event: "admin.order.status.updated";
-      actorId: number;
-      requestId?: string;
-      orderId: number;
-      status: OrderStatus;
-    };
+export type AdminAuditEvent = Extract<
+  AuditEvent,
+  { event: "admin.product.updated" | "admin.order.status.updated" }
+>;
 
 export type AdminAuditPort = (event: AdminAuditEvent) => void;

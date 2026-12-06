@@ -1,5 +1,4 @@
-import { type OrderStatus } from "../../../lib/api-zod/src";
-import { logger } from "../../config/logger";
+import type { OrderStatus } from "../../../../lib/api-zod/src";
 
 export type AuditEvent =
   | {
@@ -31,9 +30,3 @@ export type AuditEvent =
       productCount?: number;
       errorCode: string;
     };
-
-const auditLogger = logger.child({ subsystem: "audit" });
-
-export function recordAuditEvent(event: AuditEvent): void {
-  auditLogger.info({ audit: true, ...event }, "Audit event");
-}
