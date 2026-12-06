@@ -1,0 +1,7 @@
+www.emebelpro.uz {
+    redir https://emebelpro.uz{uri} permanent
+}
+
+emebelpro.uz {
+    reverse_proxy 127.0.0.1:5000
+}
