@@ -1,11 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
 import { Router } from "express";
-import { env } from "../../config/env";
-import {
-  applicationMetrics,
-  type MetricsEndpoint,
-} from "../../config/metrics";
-import { asyncHandler } from "../../utils/asyncHandler";
+import { env } from "../../../config/env";
+import type { MetricsService } from "../application/metrics.service";
+import { asyncHandler } from "../../../utils/asyncHandler";
 
 type MetricsAccessConfig = {
   environment: typeof env.NODE_ENV;
@@ -26,11 +23,11 @@ function isAuthorized(authorization: string | undefined, config: MetricsAccessCo
 }
 
 export function createMetricsRouter(
+  service: MetricsService,
   config: MetricsAccessConfig = {
     environment: env.NODE_ENV,
     token: env.METRICS_TOKEN,
   },
-  metrics: MetricsEndpoint = applicationMetrics,
 ) {
   const router = Router();
   router.get(
@@ -43,11 +40,10 @@ export function createMetricsRouter(
       next();
     },
     asyncHandler(async (_req, res) => {
-      res.setHeader("Content-Type", metrics.contentType);
-      res.send(await metrics.render());
+      res.setHeader("Content-Type", service.getContentType());
+      const rendered = await service.readMetrics();
+      res.send(rendered.body);
     }),
   );
   return router;
 }
-
-export const metricsRouter = createMetricsRouter();
