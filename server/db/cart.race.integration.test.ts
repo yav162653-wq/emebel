@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { db } from "./client";
-import { CartService } from "../modules/cart/cart.service";
+import { cartService } from "../modules/cart/cart.composition";
 import { createIntegrationFixture } from "../test-utils/integration-db";
 
 test("concurrent cart adds accumulate in one unique user-product row", async (t) => {
@@ -9,7 +9,10 @@ test("concurrent cart adds accumulate in one unique user-product row", async (t)
   t.after(() => fixture.cleanup());
 
   await Promise.all(
-    Array.from({ length: 12 }, () => CartService.add(fixture.user.id, fixture.product.id, 1)),
+    Array.from({ length: 12 }, () => cartService.add(fixture.user.id, {
+      productId: fixture.product.id,
+      quantity: 1,
+    })),
   );
 
   const items = await db.cartItem.findMany({
