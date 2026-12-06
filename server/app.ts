@@ -28,7 +28,7 @@ import {
   identityAppOrigin,
   identityService,
 } from "./modules/identity/composition";
-import productsRouter   from "./modules/products/products.router";
+import productsRouter   from "./modules/products/products.composition";
 import cartRouter       from "./modules/cart/cart.composition";
 import adminRouter      from "./modules/admin/admin.router";
 import ordersRouter from "./modules/orders/orders.composition";
