@@ -1,0 +1,74 @@
+import type {
+  AdminStatsResponse,
+  OrderStatus,
+  ProductResponse,
+} from "../../../../lib/api-zod/src";
+
+export type AdminStats = AdminStatsResponse;
+export type AdminProduct = ProductResponse;
+
+export interface AdminOrder {
+  id: number;
+  userId: number;
+  total: number;
+  status: string;
+  address: string;
+  createdAt: Date;
+  items: Array<{
+    id: number;
+    orderId: number;
+    productId: number;
+    name: string;
+    price: number;
+    quantity: number;
+    image: string;
+  }>;
+  user: {
+    id: number;
+    username: string | null;
+    name: string;
+  };
+}
+
+export interface AdminUser {
+  id: number;
+  username: string | null;
+  name: string;
+  role: string;
+}
+
+export interface UserListResult {
+  items: AdminUser[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AdminOrderSummary {
+  orderCount: number;
+  totalRevenue: number;
+  processingCount: number;
+  shippedCount: number;
+  deliveredCount: number;
+}
+
+export interface OrderListResult {
+  items: AdminOrder[];
+  total: number;
+  page: number;
+  pageSize: number;
+  summary: AdminOrderSummary;
+}
+
+export interface ProductUpdate {
+  stock?: number;
+  price?: number;
+}
+
+export interface AdminOrderListCriteria {
+  page: number;
+  pageSize: number;
+  status?: OrderStatus;
+  search?: string;
+  orderId?: number;
+}

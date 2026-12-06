@@ -1,0 +1,145 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { adminOrderSelect } from "../../orders/infrastructure/orders.select";
+import {
+  createInventoryAggregateReader,
+  PrismaAdminRepository,
+  type AdminOrderWhere,
+  type AdminPrismaClient,
+  type InventoryAggregate,
+} from "./prisma-admin.repository";
+
+function createClient() {
+  const calls: {
+    rawSql?: string;
+    orderQuery?: Parameters<AdminPrismaClient["order"]["findMany"]>[0];
+    orderCounts: Array<Parameters<AdminPrismaClient["order"]["count"]>[0]>;
+  } = { orderCounts: [] };
+  const client: AdminPrismaClient = {
+    $queryRaw: async (query) => {
+      calls.rawSql = query.join("");
+      return [{
+        productCount: "3",
+        totalInventoryValue: "125000",
+        lowStock: "1",
+        outOfStock: "1",
+      }];
+    },
+    user: {
+      count: async () => 4,
+      findMany: async () => [],
+    },
+    product: {
+      findUnique: async () => null,
+      update: async () => {
+        throw new Error("Unexpected product update");
+      },
+    },
+    order: {
+      findMany: async (query) => {
+        calls.orderQuery = query;
+        return [];
+      },
+      count: async (query) => {
+        calls.orderCounts.push(query);
+        if (!query) return 100;
+        if (query.where?.OR) return 17;
+        switch (query.where?.status) {
+          case "Processing": return 20;
+          case "Shipped": return 30;
+          case "Delivered": return 50;
+          default: return 0;
+        }
+      },
+      aggregate: async () => ({ _sum: { total: 5000 } }),
+      findUnique: async () => null,
+      update: async () => {
+        throw new Error("Unexpected order update");
+      },
+    },
+    review: {
+      count: async () => 6,
+    },
+  };
+  return { client, calls };
+}
+
+test("inventory aggregate uses numeric price-times-stock SQL and returns parsed stats", async () => {
+  const { client, calls } = createClient();
+  const repository = new PrismaAdminRepository(client);
+
+  assert.deepEqual(await repository.getStats(), {
+    productCount: 3,
+    userCount: 4,
+    orderCount: 100,
+    reviewCount: 6,
+    totalInventoryValue: 125000,
+    lowStock: 1,
+    outOfStock: 1,
+  });
+  assert.match(calls.rawSql ?? "", /SUM\(price::numeric \* stock::numeric\)/);
+  assert.match(calls.rawSql ?? "", /stock > 0 AND stock <= 5/);
+  assert.match(calls.rawSql ?? "", /stock = 0/);
+});
+
+test("inventory aggregate reader rejects unsafe values and missing rows", async () => {
+  const unsafeReader = createInventoryAggregateReader(async () => [{
+    productCount: "9007199254740992",
+    totalInventoryValue: "0",
+    lowStock: "0",
+    outOfStock: "0",
+  }]);
+  const emptyReader = createInventoryAggregateReader(async () => []);
+
+  await assert.rejects(() => unsafeReader(), RangeError);
+  await assert.rejects(() => emptyReader(), /returned no result/);
+});
+
+test("order queries retain filter, stable pagination, admin select, and global summary", async () => {
+  const { client, calls } = createClient();
+  const repository = new PrismaAdminRepository(client);
+  const result = await repository.getAllOrders({
+    page: 2,
+    pageSize: 10,
+    status: "Shipped",
+    search: "SP-00011",
+    orderId: 11,
+  });
+
+  const expectedWhere: AdminOrderWhere = {
+    status: "Shipped",
+    OR: [
+      { user: { is: { name: { contains: "SP-00011", mode: "insensitive" } } } },
+      { user: { is: { username: { contains: "SP-00011", mode: "insensitive" } } } },
+      { id: 11 },
+    ],
+  };
+  assert.deepEqual(calls.orderQuery?.where, expectedWhere);
+  assert.strictEqual(calls.orderQuery?.select, adminOrderSelect);
+  assert.deepEqual(calls.orderQuery?.orderBy, [
+    { createdAt: "desc" },
+    { id: "desc" },
+  ]);
+  assert.equal(calls.orderQuery?.skip, 10);
+  assert.equal(calls.orderQuery?.take, 10);
+  assert.deepEqual(calls.orderCounts, [
+    { where: expectedWhere },
+    undefined,
+    { where: { status: "Processing" } },
+    { where: { status: "Shipped" } },
+    { where: { status: "Delivered" } },
+  ]);
+  assert.deepEqual(result, {
+    items: [],
+    total: 17,
+    page: 2,
+    pageSize: 10,
+    summary: {
+      orderCount: 100,
+      totalRevenue: 5000,
+      processingCount: 20,
+      shippedCount: 30,
+      deliveredCount: 50,
+    },
+  });
+});

@@ -30,7 +30,7 @@ import {
 } from "./modules/identity/composition";
 import productsRouter   from "./modules/products/products.composition";
 import cartRouter       from "./modules/cart/cart.composition";
-import adminRouter      from "./modules/admin/admin.router";
+import adminRouter      from "./modules/admin/admin.composition";
 import ordersRouter from "./modules/orders/orders.composition";
 import reviewsRouter    from "./modules/reviews/reviews.router";
 import statsRouter      from "./modules/stats/stats.router";

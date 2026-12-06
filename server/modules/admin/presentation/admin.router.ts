@@ -1,24 +1,21 @@
 import { Router, type RequestHandler } from "express";
-import { AdminService } from "./admin.service";
-import { asyncHandler } from "../../utils/asyncHandler";
-import { getAuthenticatedUserId, requireAdmin } from "../../middleware/auth";
-import { adminLimiter } from "../../middleware/rateLimiter";
-import { recordAuditEvent, type AuditEvent } from "../audit/audit.service";
+import type { AdminService } from "../application/admin.service";
+import { asyncHandler } from "../../../utils/asyncHandler";
+import { getAuthenticatedUserId, requireAdmin } from "../../../middleware/auth";
+import { adminLimiter } from "../../../middleware/rateLimiter";
 import {
   adminProductUpdateSchema,
   adminOrderStatusUpdateSchema,
   adminListQuerySchema,
   adminOrderListQuerySchema,
   idParamSchema,
-} from "../../../lib/api-zod/src";
+} from "../../../../lib/api-zod/src";
 
-export type AdminRouterService = typeof AdminService;
-export type AuditRecorder = (event: AuditEvent) => void;
+export type AdminRouterService = AdminService;
 
 export function createAdminRouter(
-  service: AdminRouterService = AdminService,
+  service: AdminRouterService,
   authorize: RequestHandler = requireAdmin,
-  audit: AuditRecorder = recordAuditEvent,
 ) {
   const router = Router();
 
@@ -46,13 +43,9 @@ export function createAdminRouter(
     asyncHandler(async (req, res) => {
       const id = idParamSchema.parse(req.params.id);
       const data = adminProductUpdateSchema.parse(req.body);
-      const product = await service.updateProduct(id, data);
-      audit({
-        event: "admin.product.updated",
+      const product = await service.updateProduct(id, data, {
         actorId: getAuthenticatedUserId(req),
         ...(typeof req.id === "string" ? { requestId: req.id } : {}),
-        productId: id,
-        changedFields: Object.keys(data),
       });
       res.json(product);
     })
@@ -72,13 +65,9 @@ export function createAdminRouter(
     asyncHandler(async (req, res) => {
       const id = idParamSchema.parse(req.params.id);
       const { status } = adminOrderStatusUpdateSchema.parse(req.body);
-      const order = await service.updateOrderStatus(id, status);
-      audit({
-        event: "admin.order.status.updated",
+      const order = await service.updateOrderStatus(id, status, {
         actorId: getAuthenticatedUserId(req),
         ...(typeof req.id === "string" ? { requestId: req.id } : {}),
-        orderId: id,
-        status,
       });
       res.json(order);
     })
@@ -86,5 +75,3 @@ export function createAdminRouter(
 
   return router;
 }
-
-export default createAdminRouter();

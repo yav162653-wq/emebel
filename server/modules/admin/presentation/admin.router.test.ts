@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { RequestHandler } from "express";
-import { startHttpTestServer } from "../../test-utils/http";
-import { NotFoundError } from "../../utils/errors";
-import { AdminService } from "./admin.service";
-import { createAdminRouter, type AdminRouterService } from "./admin.router";
-import type { AuditEvent } from "../audit/audit.service";
+import { startHttpTestServer } from "../../../test-utils/http";
+import { NotFoundError } from "../../../utils/errors";
+import type { AdminOrder } from "../domain/admin.entity";
+import type { AdminMutationContext } from "../application/admin.dto";
+import {
+  createAdminRouter,
+  type AdminRouterService,
+} from "./admin.router";
 
 const order = {
   id: 11,
@@ -16,15 +19,17 @@ const order = {
   createdAt: new Date("2026-01-01T00:00:00.000Z"),
   user: { id: 42, username: "member", name: "Member" },
   items: [],
-} satisfies Awaited<ReturnType<typeof AdminService.updateOrderStatus>>;
+} satisfies AdminOrder;
 
 function createService(): {
   service: AdminRouterService;
   updatedStatuses: string[];
   listQueries: unknown[];
+  mutationContexts: AdminMutationContext[];
 } {
   const updatedStatuses: string[] = [];
   const listQueries: unknown[] = [];
+  const mutationContexts: AdminMutationContext[] = [];
   const service: AdminRouterService = {
     async getStats() {
       return {
@@ -41,7 +46,8 @@ function createService(): {
       listQueries.push(query);
       return { items: [], total: 0, page: query.page, pageSize: query.pageSize };
     },
-    async updateProduct() {
+    async updateProduct(_id, _data, context) {
+      mutationContexts.push(context);
       throw new NotFoundError("Product");
     },
     async getAllOrders(query) {
@@ -60,12 +66,13 @@ function createService(): {
         },
       };
     },
-    async updateOrderStatus(_id, status) {
+    async updateOrderStatus(_id, status, context) {
+      mutationContexts.push(context);
       updatedStatuses.push(status);
       return { ...order, status };
     },
   };
-  return { service, updatedStatuses, listQueries };
+  return { service, updatedStatuses, listQueries, mutationContexts };
 }
 
 const allowAdmin: RequestHandler = (_req, _res, next) => next();
@@ -137,26 +144,28 @@ test("admin routes reject invalid status and product inputs before service calls
   assert.equal(product.status, 400);
 });
 
-test("admin mutations emit audit events with actor and safe change metadata", async (t) => {
-  const { service } = createService();
-  service.updateProduct = async (id, data) => ({
-    id,
-    name: "Test chair",
-    description: "Test description",
-    price: data.price ?? 100,
-    category: "seating",
-    image: "chair.jpg",
-    stock: data.stock ?? 2,
-    material: "wood",
-    warranty: "lifetime",
-    origin: "local",
-    assembly: "included",
-    colors: [],
-  });
-  const auditEvents: AuditEvent[] = [];
+test("admin mutations pass actor context to the application service", async (t) => {
+  const { service, mutationContexts } = createService();
+  service.updateProduct = async (id, data, context) => {
+    mutationContexts.push(context);
+    return {
+      id,
+      name: "Test chair",
+      description: "Test description",
+      price: data.price ?? 100,
+      category: "seating",
+      image: "chair.jpg",
+      stock: data.stock ?? 2,
+      material: "wood",
+      warranty: "lifetime",
+      origin: "local",
+      assembly: "included",
+      colors: [],
+    };
+  };
   const baseUrl = await startHttpTestServer(
     t,
-    createAdminRouter(service, allowAdmin, (event) => auditEvents.push(event)),
+    createAdminRouter(service, allowAdmin),
     { mountPath: "/api/admin", userId: 42 },
   );
 
@@ -174,17 +183,7 @@ test("admin mutations emit audit events with actor and safe change metadata", as
   });
 
   assert.equal(response.status, 200);
-  assert.deepEqual(auditEvents, [{
-    event: "admin.product.updated",
-    actorId: 42,
-    productId: 7,
-    changedFields: ["price"],
-  }, {
-    event: "admin.order.status.updated",
-    actorId: 42,
-    orderId: 11,
-    status: "Delivered",
-  }]);
+  assert.deepEqual(mutationContexts, [{ actorId: 42 }, { actorId: 42 }]);
 });
 
 test("admin routes enforce the configured authorization middleware and map service errors", async (t) => {
