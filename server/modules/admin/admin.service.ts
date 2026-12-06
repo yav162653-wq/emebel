@@ -6,7 +6,7 @@ import {
   type AdminOrderListQuery,
   type OrderStatus,
 } from "../../../lib/api-zod/src";
-import { adminOrderSelect } from "../orders/orders.select";
+import { adminOrderSelect } from "../orders/infrastructure/orders.select";
 
 export const ORDER_STATUSES = orderStatusSchema.options;
 

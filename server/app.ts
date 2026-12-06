@@ -31,7 +31,7 @@ import {
 import productsRouter   from "./modules/products/products.router";
 import cartRouter       from "./modules/cart/cart.router";
 import adminRouter      from "./modules/admin/admin.router";
-import ordersRouter     from "./modules/orders/orders.router";
+import ordersRouter from "./modules/orders/orders.composition";
 import reviewsRouter    from "./modules/reviews/reviews.router";
 import statsRouter      from "./modules/stats/stats.router";
 import newsletterRouter from "./modules/newsletter/newsletter.router";

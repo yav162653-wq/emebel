@@ -9,7 +9,7 @@ import {
   type OrderTransactionRunner,
   type OrderWithItems,
 } from "./orders.service";
-import { ConflictError, ValidationError } from "../../utils/errors";
+import { ConflictError, ValidationError } from "../../../utils/errors";
 
 const input: CreateOrderInput = {
   total: 240,
