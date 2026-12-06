@@ -34,7 +34,7 @@ import adminRouter      from "./modules/admin/admin.composition";
 import ordersRouter from "./modules/orders/orders.composition";
 import reviewsRouter    from "./modules/reviews/reviews.composition";
 import statsRouter      from "./modules/stats/stats.router";
-import newsletterRouter from "./modules/newsletter/newsletter.router";
+import newsletterRouter from "./modules/newsletter/newsletter.composition";
 import wishlistRouter   from "./modules/wishlist/wishlist.composition";
 import shopifyRouter    from "./modules/shopify/shopify.composition";
 
