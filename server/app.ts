@@ -33,7 +33,7 @@ import cartRouter       from "./modules/cart/cart.composition";
 import adminRouter      from "./modules/admin/admin.composition";
 import ordersRouter from "./modules/orders/orders.composition";
 import reviewsRouter    from "./modules/reviews/reviews.composition";
-import statsRouter      from "./modules/stats/stats.router";
+import statsRouter      from "./modules/stats/stats.composition";
 import newsletterRouter from "./modules/newsletter/newsletter.composition";
 import wishlistRouter   from "./modules/wishlist/wishlist.composition";
 import shopifyRouter    from "./modules/shopify/shopify.composition";
