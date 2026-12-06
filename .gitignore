@@ -5,6 +5,7 @@ build/
 .env.*
 !.env.example
 !.env.compose.example
+!.env.staging.example
 /secrets/
 *.local
 *.log
