@@ -1,15 +1,30 @@
-import type {
-  AdminListQuery,
-  AdminOrderListQuery,
-  OrderStatus,
+import type { z } from "zod";
+import {
+  adminListQuerySchema,
+  adminOrderListQuerySchema,
+  adminOrderListResponseSchema,
+  adminOrderResponseSchema,
+  adminOrderStatusUpdateSchema,
+  adminProductUpdateSchema,
+  adminStatsResponseSchema,
+  adminUserListResponseSchema,
+  adminUserResponseSchema,
+  orderStatusSchema,
+  productResponseSchema,
 } from "../../../../lib/api-zod/src";
 import type { AuditEvent } from "../../audit/domain/audit.entity";
-import type { ProductUpdate } from "../domain/admin.entity";
 
-export type GetAdminUsersQuery = AdminListQuery;
-export type GetAdminOrdersQuery = AdminOrderListQuery;
-export type UpdateAdminProduct = ProductUpdate;
-export type UpdateAdminOrderStatus = OrderStatus;
+export type GetAdminUsersQuery = z.infer<typeof adminListQuerySchema>;
+export type GetAdminOrdersQuery = z.infer<typeof adminOrderListQuerySchema>;
+export type UpdateAdminProduct = z.infer<typeof adminProductUpdateSchema>;
+export type UpdateAdminOrderStatus = z.infer<typeof orderStatusSchema>;
+export type AdminOrderStatusUpdateDto = z.infer<typeof adminOrderStatusUpdateSchema>;
+export type AdminStatsResponseDto = z.infer<typeof adminStatsResponseSchema>;
+export type AdminUserResponseDto = z.infer<typeof adminUserResponseSchema>;
+export type AdminUsersResponseDto = z.infer<typeof adminUserListResponseSchema>;
+export type AdminOrderResponseDto = z.infer<typeof adminOrderResponseSchema>;
+export type AdminOrdersResponseDto = z.infer<typeof adminOrderListResponseSchema>;
+export type AdminProductResponseDto = z.infer<typeof productResponseSchema>;
 
 export interface AdminMutationContext {
   actorId: number;
