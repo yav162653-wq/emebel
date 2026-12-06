@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { startHttpTestServer } from "../../test-utils/http";
-import { createWishlistSynchronizer, WishlistService } from "./wishlist.service";
+import { startHttpTestServer } from "../../../test-utils/http";
 import { createWishlistRouter, type WishlistRouterService } from "./wishlist.router";
 
 function createService(): { service: WishlistRouterService; calls: string[] } {
@@ -24,46 +23,11 @@ function createService(): { service: WishlistRouterService; calls: string[] } {
       },
       async sync(userId, productIds) {
         calls.push(`sync:${userId}:${productIds.join(",")}`);
+        return [7];
       },
     },
   };
 }
-
-test("wishlist sync validates IDs then inserts all valid items idempotently in one batch", async () => {
-  const calls: unknown[] = [];
-  const sync = createWishlistSynchronizer(
-    async (ids) => ids.filter((id) => id !== 404).map((id) => ({ id })),
-    async (input) => {
-      calls.push(input);
-    },
-  );
-
-  await sync(42, [7, 404, 8]);
-
-  assert.deepEqual(calls, [{
-    data: [
-      { userId: 42, productId: 7 },
-      { userId: 42, productId: 8 },
-    ],
-    skipDuplicates: true,
-  }]);
-});
-
-test("wishlist sync skips empty inputs without querying", async () => {
-  let queries = 0;
-  const sync = createWishlistSynchronizer(
-    async () => {
-      queries += 1;
-      return [];
-    },
-    async () => {
-      queries += 1;
-    },
-  );
-
-  await sync(42, []);
-  assert.equal(queries, 0);
-});
 
 test("wishlist routes return and mutate the authenticated user's items", async (t) => {
   const { service, calls } = createService();
@@ -86,7 +50,22 @@ test("wishlist routes return and mutate the authenticated user's items", async (
   });
   assert.equal(sync.status, 200);
   assert.deepEqual(await sync.json(), [7]);
-  assert.deepEqual(calls, ["list:42", "add:42:8", "sync:42:", "list:42"]);
+  assert.deepEqual(calls, ["list:42", "add:42:8", "sync:42:"]);
+});
+
+test("wishlist remove and clear routes respond with 204 and stay user-scoped", async (t) => {
+  const { service, calls } = createService();
+  const baseUrl = await startHttpTestServer(t, createWishlistRouter(service), {
+    mountPath: "/api/wishlist",
+    userId: 42,
+  });
+
+  const remove = await fetch(`${baseUrl}/api/wishlist/8`, { method: "DELETE" });
+  const clear = await fetch(`${baseUrl}/api/wishlist`, { method: "DELETE" });
+
+  assert.equal(remove.status, 204);
+  assert.equal(clear.status, 204);
+  assert.deepEqual(calls, ["remove:42:8", "clear:42"]);
 });
 
 test("wishlist route rejects unauthenticated and invalid identifiers", async (t) => {
@@ -95,7 +74,27 @@ test("wishlist route rejects unauthenticated and invalid identifiers", async (t)
     mountPath: "/api/wishlist",
   });
   const unauthorized = await fetch(`${unauthorizedUrl}/api/wishlist`);
-  assert.equal(unauthorized.status, 401);
+  const unauthorizedSync = await fetch(`${unauthorizedUrl}/api/wishlist/sync`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ productIds: [] }),
+  });
+  const unauthorizedAdd = await fetch(`${unauthorizedUrl}/api/wishlist/8`, {
+    method: "POST",
+  });
+  const unauthorizedRemove = await fetch(`${unauthorizedUrl}/api/wishlist/8`, {
+    method: "DELETE",
+  });
+  const unauthorizedClear = await fetch(`${unauthorizedUrl}/api/wishlist`, {
+    method: "DELETE",
+  });
+  assert.deepEqual([
+    unauthorized.status,
+    unauthorizedSync.status,
+    unauthorizedAdd.status,
+    unauthorizedRemove.status,
+    unauthorizedClear.status,
+  ], [401, 401, 401, 401, 401]);
 
   const baseUrl = await startHttpTestServer(t, createWishlistRouter(service), {
     mountPath: "/api/wishlist",
