@@ -1,9 +1,12 @@
-import { db } from "../../db/client";
-import type { ReviewListQuery } from "../../../lib/api-zod/src";
+import { db } from "../../../db/client";
+import type { ReviewListQuery } from "../../../../lib/api-zod/src";
+import type { ReviewRepository } from "../domain/review.repository";
 
-export const ReviewsService = {
-  async getLatest(limit = 3) {
-    return db.review.findMany({
+export class PrismaReviewRepository implements ReviewRepository {
+  constructor(private readonly client = db) {}
+
+  getLatest(limit: number) {
+    return this.client.review.findMany({
       where: { body: { not: null }, rating: { gte: 4 } },
       include: {
         user: { select: { id: true, name: true, username: true } },
@@ -12,12 +15,12 @@ export const ReviewsService = {
       orderBy: { createdAt: "desc" },
       take: limit,
     });
-  },
+  }
 
   async getByProduct(productId: number, { page, pageSize }: ReviewListQuery) {
     const where = { productId };
     const [items, total] = await Promise.all([
-      db.review.findMany({
+      this.client.review.findMany({
         where,
         include: {
           user: { select: { id: true, name: true, username: true } },
@@ -26,45 +29,50 @@ export const ReviewsService = {
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),
-      db.review.count({ where }),
+      this.client.review.count({ where }),
     ]);
 
     return { items, total, page, pageSize };
-  },
+  }
 
   async getSummary(productId: number) {
-    const summary = await db.review.aggregate({
+    const summary = await this.client.review.aggregate({
       where: { productId },
       _avg: { rating: true },
       _count: { _all: true },
     });
-    const average = summary._avg.rating ?? 0;
     return {
       count: summary._count._all,
-      average: Math.round(average * 10) / 10,
+      average: summary._avg.rating,
     };
-  },
+  }
 
-  async getMyReview(userId: number, productId: number) {
-    return db.review.findUnique({
+  getMyReview(userId: number, productId: number) {
+    return this.client.review.findUnique({
       where: { productId_userId: { productId, userId } },
     });
-  },
+  }
 
-  async upsert(userId: number, productId: number, rating: number, body?: string) {
-    return db.review.upsert({
+  upsert(
+    userId: number,
+    productId: number,
+    rating: number,
+    body: string | undefined,
+    updatedAt: Date,
+  ) {
+    return this.client.review.upsert({
       where: { productId_userId: { productId, userId } },
       create: { productId, userId, rating, body },
-      update: { rating, body, createdAt: new Date() },
+      update: { rating, body, createdAt: updatedAt },
       include: {
         user: { select: { id: true, name: true, username: true } },
       },
     });
-  },
+  }
 
-  async remove(userId: number, productId: number) {
-    return db.review.deleteMany({
+  async remove(userId: number, productId: number): Promise<void> {
+    await this.client.review.deleteMany({
       where: { productId, userId },
     });
-  },
-};
+  }
+}
