@@ -3,6 +3,7 @@ import test from "node:test";
 import { apiErrorSchema } from "../../../../lib/api-zod/src";
 import type { PublicUser } from "../../../../packages/contracts/src";
 import { DomainError } from "../../../../packages/kernel/src";
+import { UnauthorizedError } from "../../../utils/errors";
 import type { IdentityRouterDependencies } from "./identity.router";
 import { createIdentityRouter } from "./identity.router";
 import { startHttpTestServer } from "../../../test-utils/http";
@@ -15,6 +16,7 @@ function publicUser(id: number): PublicUser {
     email: "member@example.test",
     emailVerified: false,
     role: "user",
+    permissions: [],
     createdAt: "2026-01-01T00:00:00.000Z",
     workspaces: [],
   };
@@ -78,11 +80,14 @@ function createDependencies(
 
   return {
     calls,
-    router: createIdentityRouter({
-      externalAuthService,
-      identityAppOrigin: "https://shop.example",
-      identityService,
-    }),
+    router: createIdentityRouter(
+      {
+        externalAuthService,
+        identityAppOrigin: "https://shop.example",
+        identityService,
+      },
+      (req, _res, next) => req.session.userId ? next() : next(new UnauthorizedError()),
+    ),
   };
 }
 

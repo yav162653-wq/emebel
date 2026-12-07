@@ -88,6 +88,7 @@ function publicUser(id: number): PublicUser {
     email: "member@example.com",
     emailVerified: true,
     role: "user",
+    permissions: [],
     createdAt: "2026-01-01T00:00:00.000Z",
     workspaces: [],
   };

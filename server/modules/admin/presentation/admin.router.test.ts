@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { RequestHandler } from "express";
+import type { AdminRole, AdminStaffCreate } from "../../../../lib/api-zod/src";
 import { startHttpTestServer } from "../../../test-utils/http";
 import { NotFoundError } from "../../../utils/errors";
 import type { CreateAdminProduct } from "../application/admin.dto";
 import type { AdminOrder } from "../domain/admin.entity";
 import type { AdminMutationContext } from "../application/admin.dto";
+import type { StaffMutationContext } from "../domain/staff.entity";
 import {
   createAdminRouter,
+  type AdminPermissionGuard,
   type AdminRouterService,
 } from "./admin.router";
 
@@ -25,12 +27,20 @@ const order = {
 function createService(): {
   service: AdminRouterService;
   createdProducts: CreateAdminProduct[];
+  createdStaff: AdminStaffCreate[];
+  staffContexts: StaffMutationContext[];
+  updatedStaffRoles: Array<{ id: number; role: AdminRole }>;
+  deactivatedStaffIds: number[];
   updatedStatuses: string[];
   listQueries: unknown[];
   mutationContexts: AdminMutationContext[];
 } {
   const updatedStatuses: string[] = [];
   const createdProducts: CreateAdminProduct[] = [];
+  const createdStaff: AdminStaffCreate[] = [];
+  const staffContexts: StaffMutationContext[] = [];
+  const updatedStaffRoles: Array<{ id: number; role: AdminRole }> = [];
+  const deactivatedStaffIds: number[] = [];
   const listQueries: unknown[] = [];
   const mutationContexts: AdminMutationContext[] = [];
   const service: AdminRouterService = {
@@ -57,6 +67,39 @@ function createService(): {
     async getUsers(query) {
       listQueries.push(query);
       return { items: [], total: 0, page: query.page, pageSize: query.pageSize };
+    },
+    async getStaff() {
+      return [];
+    },
+    async createStaff(input: AdminStaffCreate, context: StaffMutationContext) {
+      createdStaff.push(input);
+      staffContexts.push(context);
+      return {
+        id: 12,
+        username: input.username,
+        email: input.email,
+        name: input.name,
+        role: input.role,
+        isActive: true,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      };
+    },
+    async updateStaffRole(id: number, role: AdminRole, context: StaffMutationContext) {
+      updatedStaffRoles.push({ id, role });
+      staffContexts.push(context);
+      return {
+        id,
+        username: "staff",
+        email: "staff@example.test",
+        name: "Staff",
+        role,
+        isActive: true,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      };
+    },
+    async deactivateStaff(id: number, context: StaffMutationContext) {
+      deactivatedStaffIds.push(id);
+      staffContexts.push(context);
     },
     async getCustomers(query) {
       listQueries.push(query);
@@ -119,10 +162,20 @@ function createService(): {
       return { ...order, status };
     },
   };
-  return { service, createdProducts, updatedStatuses, listQueries, mutationContexts };
+  return {
+    service,
+    createdProducts,
+    createdStaff,
+    staffContexts,
+    updatedStaffRoles,
+    deactivatedStaffIds,
+    updatedStatuses,
+    listQueries,
+    mutationContexts,
+  };
 }
 
-const allowAdmin: RequestHandler = (_req, _res, next) => next();
+const allowAdmin: AdminPermissionGuard = () => (_req, _res, next) => next();
 
 test("admin routes return data and accept supported order status updates", async (t) => {
   const { service, updatedStatuses, listQueries } = createService();
@@ -379,6 +432,68 @@ test("admin routes enforce the configured authorization middleware and map servi
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ price: 99 }),
   });
+
   assert.equal(missing.status, 404);
   assert.equal((await missing.json()).code, "NOT_FOUND");
+});
+
+test("staff routes validate inputs, return password-free data, and pass actor context", async (t) => {
+  const { service, createdStaff, staffContexts, updatedStaffRoles, deactivatedStaffIds } = createService();
+  service.getStaff = async () => [{
+    id: 8,
+    username: "manager",
+    email: "manager@example.test",
+    name: "Manager",
+    role: "manager",
+    isActive: true,
+    createdAt: "2026-01-01T00:00:00.000Z",
+  }];
+  const baseUrl = await startHttpTestServer(
+    t,
+    createAdminRouter(service, allowAdmin),
+    { mountPath: "/api/admin", userId: 42 },
+  );
+
+  const list = await fetch(`${baseUrl}/api/admin/staff`);
+  assert.equal(list.status, 200);
+  assert.equal((await list.json())[0].role, "manager");
+
+  const invalid = await fetch(`${baseUrl}/api/admin/staff`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ username: "m", role: "manager" }),
+  });
+  assert.equal(invalid.status, 400);
+  assert.equal(createdStaff.length, 0);
+
+  const created = await fetch(`${baseUrl}/api/admin/staff`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      username: "manager-2",
+      email: "MANAGER2@example.test",
+      name: "Manager Two",
+      password: "temporary-password",
+      role: "manager",
+    }),
+  });
+  assert.equal(created.status, 201);
+  const createdPayload = await created.json();
+  assert.equal(createdPayload.email, "manager2@example.test");
+  assert.equal("password" in createdPayload, false);
+
+  const updated = await fetch(`${baseUrl}/api/admin/staff/8/role`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ role: "warehouse" }),
+  });
+  assert.equal(updated.status, 200);
+  assert.deepEqual(updatedStaffRoles, [{ id: 8, role: "warehouse" }]);
+
+  const deactivated = await fetch(`${baseUrl}/api/admin/staff/8`, { method: "DELETE" });
+  assert.equal(deactivated.status, 204);
+  assert.deepEqual(deactivatedStaffIds, [8]);
+  assert.equal(createdStaff[0]?.password, "temporary-password");
+  assert.equal(staffContexts.length, 3);
+  assert.ok(staffContexts.every(({ actorId }) => actorId === 42));
 });

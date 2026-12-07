@@ -1,8 +1,16 @@
-import { BarChart3, Boxes, ChevronRight, LogOut, Package, Settings, ShoppingBag, UserRound, Users } from "lucide-react";
+import { BarChart3, Boxes, ChevronRight, LogOut, Package, Settings, ShoppingBag, Shield, UserRound, Users } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 
-export type AdminTab = "overview" | "products" | "inventory" | "customers" | "users" | "orders" | "settings";
+export type AdminTab =
+  | "overview"
+  | "products"
+  | "inventory"
+  | "customers"
+  | "users"
+  | "staff"
+  | "orders"
+  | "settings";
 
 const NAV_ITEMS: { id: AdminTab; label: string; icon: React.ElementType }[] = [
   { id: "overview",  label: "Overview",  icon: BarChart3   },
@@ -10,9 +18,30 @@ const NAV_ITEMS: { id: AdminTab; label: string; icon: React.ElementType }[] = [
   { id: "inventory", label: "Inventory", icon: Boxes       },
   { id: "customers", label: "Customers", icon: UserRound   },
   { id: "orders",    label: "Orders",    icon: ShoppingBag },
+  { id: "staff",     label: "Staff",     icon: Shield      },
   { id: "users",     label: "Users",     icon: Users       },
   { id: "settings",  label: "Settings",  icon: Settings    },
 ];
+
+const TAB_PERMISSIONS: Partial<Record<AdminTab, string>> = {
+  overview: "stats.read",
+  products: "product.read",
+  inventory: "inventory.read",
+  customers: "customer.read",
+  users: "staff.manage",
+  staff: "staff.manage",
+  orders: "order.read",
+};
+
+export function getVisibleAdminTabs(permissions: string[]): AdminTab[] {
+  if (permissions.length === 0) return [];
+  return NAV_ITEMS
+    .filter(({ id }) => {
+      const requiredPermission = TAB_PERMISSIONS[id];
+      return !requiredPermission || permissions.includes(requiredPermission);
+    })
+    .map(({ id }) => id);
+}
 
 interface AdminSidebarProps {
   active: AdminTab;
@@ -21,6 +50,7 @@ interface AdminSidebarProps {
 
 export function AdminSidebar({ active, onSelect }: AdminSidebarProps) {
   const { user, logout } = useAuth();
+  const visibleTabs = new Set(getVisibleAdminTabs(user?.permissions ?? []));
 
   return (
     <aside className="w-60 shrink-0 flex flex-col border-r bg-card h-screen sticky top-0">
@@ -34,7 +64,7 @@ export function AdminSidebar({ active, onSelect }: AdminSidebarProps) {
 
       {/* Navigation */}
       <nav className="flex-1 px-3 py-4 space-y-0.5">
-        {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
+        {NAV_ITEMS.filter(({ id }) => visibleTabs.has(id)).map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             data-testid={`sidebar-nav-${id}`}

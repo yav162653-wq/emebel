@@ -15,6 +15,7 @@ import { CryptoOneTimeTokenService } from "../infrastructure/crypto-token.servic
 import { HmacOAuthProofFactory } from "../infrastructure/crypto-oauth-proof";
 import { ExternalAuthService } from "../application/external-auth.service";
 import { createHttpRequestLogger, createLogger } from "../../../config/logger";
+import { UnauthorizedError } from "../../../utils/errors";
 import {
   createIdentityRouter,
   type IdentityRouterDependencies,
@@ -170,11 +171,14 @@ async function createHarness(t: TestContext, transactionTtlMs = 10 * 60 * 1000):
   });
   app.use(
     "/api/auth",
-    createIdentityRouter({
-      externalAuthService,
-      identityAppOrigin: "https://shop.example",
-      identityService,
-    }),
+    createIdentityRouter(
+      {
+        externalAuthService,
+        identityAppOrigin: "https://shop.example",
+        identityService,
+      },
+      (req, _res, next) => req.session.userId ? next() : next(new UnauthorizedError()),
+    ),
   );
 
   const server = createServer(app);

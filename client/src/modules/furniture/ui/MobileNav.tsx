@@ -47,7 +47,7 @@ export function MobileNav() {
                 <div className="min-w-0">
                   <p className="text-sm font-semibold truncate">{user.name || user.username}</p>
                   <p className="text-xs text-muted-foreground capitalize">
-                    {user.role === "admin" ? t("common.admin") : t("common.user")}
+                    {user.role === "user" ? t("common.user") : user.role}
                   </p>
                 </div>
               </div>
@@ -91,7 +91,7 @@ export function MobileNav() {
                 {t("nav.wishlist")}
               </button>
             </Link>
-            {user?.role === "admin" && (
+            {(user?.permissions.length ?? 0) > 0 && (
               <Link href="/admin" onClick={() => setMobileNavOpen(false)}>
                 <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-sm text-sm font-medium text-foreground hover:bg-secondary/60 transition-colors">
                   <LayoutDashboard className="h-4 w-4" />

@@ -232,7 +232,7 @@ export function HeroHeader() {
                 <DropdownMenuLabel>
                   <p className="text-xs font-normal text-muted-foreground">{t("nav.signedInAs")}</p>
                   <p className="font-semibold text-sm truncate">{user?.name || user?.username}</p>
-                  {user?.role === "admin" && (
+                  {(user?.permissions.length ?? 0) > 0 && (
                     <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-accent/15 text-accent text-[10px] font-bold uppercase tracking-wider">
                       {t("common.admin")}
                     </span>
@@ -252,7 +252,7 @@ export function HeroHeader() {
                     )}
                   </DropdownMenuItem>
                 </Link>
-                {user?.role === "admin" && (
+                {(user?.permissions.length ?? 0) > 0 && (
                   <>
                     <DropdownMenuSeparator />
                     <Link href="/admin">

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { Router, type NextFunction, type Request, type Response } from "express";
+import { Router, type NextFunction, type Request, type RequestHandler, type Response } from "express";
 import { DomainError } from "../../../../packages/kernel/src";
 import {
   emailSchema,
@@ -121,7 +121,10 @@ function authOperation(req: Request): string {
   return "other";
 }
 
-export function createIdentityRouter(dependencies: IdentityRouterDependencies): Router {
+export function createIdentityRouter(
+  dependencies: IdentityRouterDependencies,
+  authenticate: RequestHandler = requireAuth,
+): Router {
   const router = Router();
   const { externalAuthService, identityAppOrigin, identityService } = dependencies;
 
@@ -157,7 +160,7 @@ router.get(
 
 router.get(
   "/external/:provider/link",
-  requireAuth,
+  authenticate,
   authLimiter,
   route(async (req, res) => {
     const provider = routeParam(req.params.provider);
@@ -311,7 +314,7 @@ router.post(
 
 router.get(
   "/me",
-  requireAuth,
+  authenticate,
   route(async (req, res) => {
     const user = await identityService.getById(getAuthenticatedUserId(req));
     if (!user) {
@@ -324,7 +327,7 @@ router.get(
 
 router.patch(
   "/profile",
-  requireAuth,
+  authenticate,
   route(async (req, res) => {
     const input = profileSchema.parse(req.body);
     const user = await identityService.updateProfile(getAuthenticatedUserId(req), input);
@@ -334,7 +337,7 @@ router.patch(
 
 router.post(
   "/password",
-  requireAuth,
+  authenticate,
   route(async (req, res) => {
     const input = passwordChangeSchema.parse(req.body);
     const userId = getAuthenticatedUserId(req);
@@ -346,7 +349,7 @@ router.post(
 
 router.get(
   "/identities",
-  requireAuth,
+  authenticate,
   route(async (req, res) => {
     res.json(await identityService.listIdentities(getAuthenticatedUserId(req)));
   }),
@@ -376,7 +379,7 @@ router.post(
 
 router.post(
   "/account-link/request",
-  requireAuth,
+  authenticate,
   authLimiter,
   route(async (req, res) => {
     const { email } = emailSchema.parse(req.body);

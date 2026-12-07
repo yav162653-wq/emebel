@@ -8,6 +8,7 @@ export interface IdentityAccount {
   email: string | null;
   emailVerifiedAt: Date | null;
   role: UserRole;
+  isActive: boolean;
   createdAt: Date;
   memberships: IdentityMembership[];
 }

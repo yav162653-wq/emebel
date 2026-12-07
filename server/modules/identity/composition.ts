@@ -9,6 +9,7 @@ import { PrismaExternalAuthTransactionStore } from "./infrastructure/prisma-exte
 import { createGoogleOidcProvider, createTelegramOidcProvider } from "./infrastructure/oidc-external-auth.provider";
 import { GitHubExternalAuthProvider } from "./infrastructure/github-external-auth.provider";
 import { ResendEmailSender } from "./infrastructure/resend-email.sender";
+import { permissionResolver } from "../rbac/rbac.composition";
 
 export const identityAppOrigin = (env.APP_ORIGIN ?? `http://localhost:${env.PORT}`)
   .split(",")[0]
@@ -23,6 +24,7 @@ export const identityService = new IdentityService({
   emailSender: new ResendEmailSender(env.AUTH_EMAIL_FROM),
   appOrigin: identityAppOrigin,
   magicLinkTtlMs: env.AUTH_MAGIC_LINK_TTL_MINUTES * 60 * 1000,
+  permissionsForRole: (role) => permissionResolver.resolve(role),
 });
 
 function externalCallbackUri(provider: "google" | "github" | "telegram") {

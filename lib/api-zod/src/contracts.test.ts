@@ -4,6 +4,9 @@ import { apiSpec } from "../../api-spec/src";
 import {
   apiErrorSchema,
   adminProductCreateSchema,
+  adminStaffCreateSchema,
+  permissionSchema,
+  rolePermissionsUpdateSchema,
   adminInventoryItemSchema,
   adminLowStockItemSchema,
   adminOutOfStockItemSchema,
@@ -111,6 +114,34 @@ test("admin product creation contract validates supported product fields", () =>
   assert.deepEqual(
     [apiSpec.admin.createProduct.method, apiSpec.admin.createProduct.path],
     ["POST", "/api/admin/products"],
+  );
+});
+
+test("RBAC contracts validate staff credentials and resource permission codes", () => {
+  const staff = {
+    username: "manager-1",
+    email: "MANAGER@example.test",
+    name: "Manager",
+    password: "temporary-password",
+    role: "manager",
+  };
+  assert.deepEqual(adminStaffCreateSchema.parse(staff), {
+    ...staff,
+    email: "manager@example.test",
+  });
+  assert.equal(adminStaffCreateSchema.safeParse({ ...staff, password: "short" }).success, false);
+  assert.equal(permissionSchema.safeParse("promo.*").success, true);
+  assert.equal(permissionSchema.safeParse("../secrets").success, false);
+  assert.equal(rolePermissionsUpdateSchema.safeParse({
+    permissions: ["product.read", "product.read"],
+  }).success, false);
+  assert.deepEqual(
+    [apiSpec.admin.staff.method, apiSpec.admin.staff.path],
+    ["GET", "/api/admin/staff"],
+  );
+  assert.deepEqual(
+    [apiSpec.rbac.updateRolePermissions.method, apiSpec.rbac.updateRolePermissions.path],
+    ["PUT", "/api/rbac/roles/:role/permissions"],
   );
 });
 

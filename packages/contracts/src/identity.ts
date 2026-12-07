@@ -22,6 +22,7 @@ export interface PublicUser {
   email: string | null;
   emailVerified: boolean;
   role: string;
+  permissions: string[];
   createdAt: string;
   workspaces: WorkspaceMembership[];
 }

@@ -1,6 +1,71 @@
 import { z } from "zod";
 
-export const userRoleSchema = z.enum(["user", "admin"]);
+export const adminRoleSchema = z.enum([
+  "admin",
+  "manager",
+  "operator",
+  "warehouse",
+  "accountant",
+]);
+
+export const userRoleSchema = z.enum(["user", ...adminRoleSchema.options]);
+
+export const permissionSchema = z.string()
+  .trim()
+  .min(3)
+  .max(100)
+  .regex(/^[a-z][a-z0-9_-]*\.(?:[a-z][a-z0-9_-]*|\*)$/);
+
+export const adminStaffCreateSchema = z.object({
+  username: z.string().trim().min(3).max(50),
+  email: z.string().trim().toLowerCase().email(),
+  name: z.string().trim().min(1).max(100),
+  password: z.string().min(8).max(100),
+  role: adminRoleSchema,
+});
+
+export const adminRoleUpdateSchema = z.object({
+  role: adminRoleSchema,
+});
+
+export const adminStaffResponseSchema = z.object({
+  id: z.number().int().positive(),
+  username: z.string().nullable(),
+  email: z.string().nullable(),
+  name: z.string(),
+  role: adminRoleSchema,
+  isActive: z.boolean(),
+  createdAt: z.string().datetime(),
+});
+
+export const adminStaffListResponseSchema = z.array(adminStaffResponseSchema);
+
+export const permissionResponseSchema = z.object({
+  code: permissionSchema,
+  description: z.string().nullable(),
+});
+
+export const permissionListResponseSchema = z.array(permissionResponseSchema);
+
+export const rolePermissionsResponseSchema = z.object({
+  role: adminRoleSchema,
+  permissions: z.array(permissionSchema),
+});
+
+export const rolePermissionsUpdateSchema = z.object({
+  permissions: z.array(permissionSchema).max(200).refine(
+    (permissions) => new Set(permissions).size === permissions.length,
+    "Permissions must be unique",
+  ),
+});
+
+export const staffIdParamSchema = z.object({
+  id: z.coerce.number().int().positive(),
+});
+
+export const roleParamSchema = z.object({
+  role: adminRoleSchema,
+});
 
 export const publicUserSchema = z.object({
   id: z.number().int().positive(),
@@ -9,6 +74,7 @@ export const publicUserSchema = z.object({
   email: z.string().nullable(),
   emailVerified: z.boolean(),
   role: userRoleSchema,
+  permissions: z.array(permissionSchema),
   createdAt: z.string(),
   workspaces: z.array(
     z.object({
@@ -445,6 +511,14 @@ export type AdminLowStockItem = z.infer<typeof adminLowStockItemSchema>;
 export type AdminOutOfStockItem = z.infer<typeof adminOutOfStockItemSchema>;
 export type AdminUserResponse = z.infer<typeof adminUserResponseSchema>;
 export type AdminUserListResponse = z.infer<typeof adminUserListResponseSchema>;
+export type AdminRole = z.infer<typeof adminRoleSchema>;
+export type Permission = z.infer<typeof permissionSchema>;
+export type AdminStaffCreate = z.infer<typeof adminStaffCreateSchema>;
+export type AdminRoleUpdate = z.infer<typeof adminRoleUpdateSchema>;
+export type AdminStaff = z.infer<typeof adminStaffResponseSchema>;
+export type AdminStaffListResponse = z.infer<typeof adminStaffListResponseSchema>;
+export type PermissionResponse = z.infer<typeof permissionResponseSchema>;
+export type RolePermissionsResponse = z.infer<typeof rolePermissionsResponseSchema>;
 export type AdminCustomerListQuery = z.infer<typeof adminCustomerListQuerySchema>;
 export type AdminCustomerResponse = z.infer<typeof adminCustomerResponseSchema>;
 export type AdminCustomerListResponse = z.infer<typeof adminCustomerListResponseSchema>;

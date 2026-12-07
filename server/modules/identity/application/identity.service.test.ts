@@ -31,6 +31,7 @@ class FakeRepository implements IdentityRepository {
     email?: string | null;
     emailVerified?: boolean;
     role?: IdentityAccount["role"];
+    isActive?: boolean;
   }): IdentityAccount {
     const id = this.nextUserId++;
     const account = this.account({
@@ -40,6 +41,7 @@ class FakeRepository implements IdentityRepository {
       email: input.email ?? null,
       emailVerifiedAt: input.emailVerified ? new Date("2026-01-01T00:00:00Z") : null,
       role: input.role ?? "user",
+      isActive: input.isActive ?? true,
       createdAt: new Date("2026-01-01T00:00:00Z"),
       memberships: [],
     });
@@ -291,6 +293,7 @@ function createService(repository = new FakeRepository()) {
     appOrigin: "https://space.example",
     magicLinkTtlMs: 15 * 60 * 1000,
     clock: { now: () => new Date("2026-02-01T00:00:00Z") },
+    permissionsForRole: async () => [],
   });
   return { service, repository, emails };
 }
@@ -344,6 +347,23 @@ test("password login checks the stored credential and returns a stable user", as
   const user = await service.login("MEMBER-1", "strong-password");
   assert.equal(user.username, "member-1");
   assert.equal(user.workspaces.length, 1);
+});
+
+test("inactive accounts cannot sign in or be resolved as the current user", async () => {
+  const repository = new FakeRepository();
+  const inactive = repository.seedAccount({
+    username: "inactive-member",
+    name: "Inactive Member",
+    isActive: false,
+  });
+  repository.passwordHashes.set("inactive-member", "hashed:correct-password");
+  const { service } = createService(repository);
+
+  await assert.rejects(
+    () => service.login("inactive-member", "correct-password"),
+    (error: unknown) => error instanceof DomainError && error.code === "INVALID_CREDENTIALS",
+  );
+  assert.equal(await service.getById(inactive.id), null);
 });
 
 test("password changes verify the current password and replace the local credential", async () => {

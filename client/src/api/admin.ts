@@ -9,6 +9,11 @@ import {
   type AdminOrderListResponse,
   type AdminOutOfStockItem,
   type AdminProductCreate,
+  type AdminRole,
+  type AdminRoleUpdate,
+  type AdminStaff,
+  type AdminStaffCreate,
+  type AdminStaffListResponse,
   type AdminStatsResponse,
   type AdminCustomerListQuery,
   type AdminCustomerListResponse,
@@ -17,9 +22,11 @@ import {
   type AdminUserListResponse,
   type AdminUserResponse,
   type OrderStatus,
+  type PermissionResponse,
   type Product,
+  type RolePermissionsResponse,
 } from "@shared/routes";
-import { apiFetchJson, apiRequestJson } from "./http";
+import { apiFetchJson, apiRequest, apiRequestJson } from "./http";
 
 export type AdminStats = AdminStatsResponse;
 export type AdminUser = AdminUserResponse;
@@ -118,5 +125,65 @@ export async function updateAdminOrderStatus(
     url,
     api.admin.updateOrderStatus.input.parse({ status }),
     api.admin.updateOrderStatus.responses[200],
+  );
+}
+
+export async function fetchAdminStaff(): Promise<AdminStaffListResponse> {
+  return apiFetchJson(api.admin.staff.path, api.admin.staff.responses[200]);
+}
+
+export async function createAdminStaff(input: AdminStaffCreate): Promise<AdminStaff> {
+  const data = api.admin.createStaff.input.parse(input);
+  return apiRequestJson(
+    api.admin.createStaff.method,
+    api.admin.createStaff.path,
+    data,
+    api.admin.createStaff.responses[201],
+  );
+}
+
+export async function updateAdminStaffRole(
+  id: number,
+  role: AdminRole,
+): Promise<AdminStaff> {
+  const url = buildUrl(api.admin.updateStaffRole.path, { id });
+  const input: AdminRoleUpdate = api.admin.updateStaffRole.input.parse({ role });
+  return apiRequestJson(
+    api.admin.updateStaffRole.method,
+    url,
+    input,
+    api.admin.updateStaffRole.responses[200],
+  );
+}
+
+export async function deactivateAdminStaff(id: number): Promise<void> {
+  const url = buildUrl(api.admin.deactivateStaff.path, { id });
+  await apiRequest(api.admin.deactivateStaff.method, url);
+}
+
+export async function fetchAdminRoles(): Promise<AdminRole[]> {
+  return apiFetchJson(api.rbac.roles.path, api.rbac.roles.responses[200]);
+}
+
+export async function fetchPermissions(): Promise<PermissionResponse[]> {
+  return apiFetchJson(api.rbac.permissions.path, api.rbac.permissions.responses[200]);
+}
+
+export async function fetchRolePermissions(role: AdminRole): Promise<RolePermissionsResponse> {
+  const url = buildUrl(api.rbac.rolePermissions.path, { role });
+  return apiFetchJson(url, api.rbac.rolePermissions.responses[200]);
+}
+
+export async function updateRolePermissions(
+  role: AdminRole,
+  permissions: string[],
+): Promise<RolePermissionsResponse> {
+  const url = buildUrl(api.rbac.updateRolePermissions.path, { role });
+  const input = api.rbac.updateRolePermissions.input.parse({ permissions });
+  return apiRequestJson(
+    api.rbac.updateRolePermissions.method,
+    url,
+    input,
+    api.rbac.updateRolePermissions.responses[200],
   );
 }

@@ -1,7 +1,6 @@
-import type { Request, Response, NextFunction } from "express";
-import { db } from "../db/client";
-import { UnauthorizedError, ForbiddenError } from "../utils/errors";
-import { userRoleSchema } from "../../lib/api-zod/src";
+import type { Request } from "express";
+import { UnauthorizedError } from "../utils/errors";
+import { requirePermission, requireRole, requireAuthentication } from "./rbac";
 
 declare module "express-session" {
   interface SessionData {
@@ -11,12 +10,7 @@ declare module "express-session" {
   }
 }
 
-export function requireAuth(req: Request, _res: Response, next: NextFunction) {
-  if (!req.session?.userId) {
-    return next(new UnauthorizedError());
-  }
-  next();
-}
+export const requireAuth = requireAuthentication;
 
 export function getAuthenticatedUserId(req: Request): number {
   const userId = req.session?.userId;
@@ -26,14 +20,5 @@ export function getAuthenticatedUserId(req: Request): number {
   return userId;
 }
 
-export async function requireAdmin(req: Request, _res: Response, next: NextFunction) {
-  if (!req.session?.userId) return next(new UnauthorizedError());
-  const user = await db.user.findUnique({
-    where: { id: req.session.userId },
-    select: { role: true },
-  });
-  if (!user || userRoleSchema.safeParse(user.role).data !== userRoleSchema.enum.admin) {
-    return next(new ForbiddenError());
-  }
-  next();
-}
+export const requireAdmin = requirePermission("staff.manage");
+export { requirePermission, requireRole };

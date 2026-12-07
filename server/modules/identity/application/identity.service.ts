@@ -18,6 +18,7 @@ import {
   normalizeExternalProfile,
   normalizeUsername,
 } from "../domain/identity";
+import type { UserRole } from "../../../../lib/api-zod/src";
 import type { IdentityAccount, IdentityRepository } from "../domain/identity.repository";
 
 export interface IdentityServiceDependencies {
@@ -28,9 +29,10 @@ export interface IdentityServiceDependencies {
   clock?: Clock;
   appOrigin: string;
   magicLinkTtlMs: number;
+  permissionsForRole(role: UserRole): Promise<string[]>;
 }
 
-function toPublicUser(account: IdentityAccount): PublicUser {
+function toPublicUser(account: IdentityAccount, permissions: string[]): PublicUser {
   return {
     id: account.id,
     username: account.username,
@@ -38,6 +40,7 @@ function toPublicUser(account: IdentityAccount): PublicUser {
     email: account.email,
     emailVerified: Boolean(account.emailVerifiedAt),
     role: account.role,
+    permissions,
     createdAt: account.createdAt.toISOString(),
     workspaces: account.memberships.map((membership) => ({
       id: membership.id,
@@ -91,7 +94,7 @@ export class IdentityService {
       email,
       passwordHash,
     });
-    return toPublicUser(account);
+    return this.toPublicUser(account);
   }
 
   async login(usernameInput: string, password: string): Promise<PublicUser> {
@@ -101,7 +104,12 @@ export class IdentityService {
       this.dependencies.repository.findLocalPasswordHash(username),
     ]);
 
-    if (!account || !passwordHash || !(await this.dependencies.passwordHasher.verify(password, passwordHash))) {
+    if (
+      !account
+      || !account.isActive
+      || !passwordHash
+      || !(await this.dependencies.passwordHasher.verify(password, passwordHash))
+    ) {
       throw new DomainError("INVALID_CREDENTIALS", "Invalid credentials");
     }
 
@@ -142,6 +150,7 @@ export class IdentityService {
 
   async getById(id: number): Promise<PublicUser | null> {
     const account = await this.dependencies.repository.findUserById(id);
+    if (account && !account.isActive) return null;
     if (account && account.memberships.length === 0) {
       await this.dependencies.repository.ensurePersonalWorkspace(id);
     }
@@ -149,7 +158,7 @@ export class IdentityService {
       account?.memberships.length === 0
         ? await this.dependencies.repository.findUserById(id)
         : account;
-    return refreshed ? toPublicUser(refreshed) : null;
+    return refreshed ? this.toPublicUser(refreshed) : null;
   }
 
   async updateProfile(
@@ -163,7 +172,7 @@ export class IdentityService {
       input = { ...input, email };
     }
     const account = await this.dependencies.repository.updateProfile(id, input);
-    return toPublicUser(account);
+    return this.toPublicUser(account);
   }
 
   async listIdentities(userId: number): Promise<PublicIdentity[]> {
@@ -218,7 +227,7 @@ export class IdentityService {
     } else {
       account = await this.dependencies.repository.createEmailAccount({ email: pending.email });
     }
-    return toPublicUser(account);
+    return this.toPublicUser(account);
   }
 
   async requestAccountLink(userId: number, emailInput: string): Promise<void> {
@@ -271,7 +280,7 @@ export class IdentityService {
       });
     }
 
-    return toPublicUser(
+    return this.toPublicUser(
       await this.dependencies.repository.markEmailVerified(pending.userId, pending.email),
     );
   }
@@ -285,7 +294,7 @@ export class IdentityService {
 
     if (existingIdentity) {
       await this.dependencies.repository.touchIdentity(existingIdentity.id, profile.credentials);
-      return this.requireAccount(existingIdentity.userId).then(toPublicUser);
+      return this.toPublicUser(await this.requireAccount(existingIdentity.userId));
     }
 
     const existingAccount = profile.email
@@ -306,7 +315,7 @@ export class IdentityService {
       emailVerified: profile.emailVerified,
       credentials: profile.credentials ?? {},
     });
-    return toPublicUser(account);
+    return this.toPublicUser(account);
   }
 
   async linkExternal(
@@ -377,7 +386,16 @@ export class IdentityService {
 
   private async requireAccount(id: number): Promise<IdentityAccount> {
     const account = await this.dependencies.repository.findUserById(id);
-    if (!account) throw new DomainError("ACCOUNT_NOT_FOUND", "Account not found");
+    if (!account || !account.isActive) {
+      throw new DomainError("ACCOUNT_NOT_FOUND", "Account not found");
+    }
     return account;
+  }
+
+  private async toPublicUser(account: IdentityAccount): Promise<PublicUser> {
+    return toPublicUser(
+      account,
+      await this.dependencies.permissionsForRole(account.role),
+    );
   }
 }

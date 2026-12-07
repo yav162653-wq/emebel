@@ -6,12 +6,13 @@ import { ArrowLeft, Eye, Menu } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { PremiumButton } from "@/shared/components/PremiumButton";
-import { AdminSidebar, type AdminTab } from "@/modules/admin/ui/AdminSidebar";
+import { AdminSidebar, getVisibleAdminTabs, type AdminTab } from "@/modules/admin/ui/AdminSidebar";
 import { OverviewTab } from "@/modules/admin/ui/OverviewTab";
 import { ProductsTab } from "@/modules/admin/ui/ProductsTab";
 import { InventoryTab } from "@/modules/admin/ui/InventoryTab";
 import { CustomersTab } from "@/modules/admin/ui/CustomersTab";
 import { UsersTab } from "@/modules/admin/ui/UsersTab";
+import { StaffTab } from "@/modules/admin/ui/StaffTab";
 import { OrdersTab } from "@/modules/admin/ui/OrdersTab";
 import { AccountSettingsTab, type AccountSettingsTabProps } from "@/pages/Account/sections/AccountSettingsTab";
 import { changePassword, requestAccountLink, updateProfile } from "@/api/account";
@@ -22,6 +23,7 @@ function TabContent({ tab, settings }: { tab: AdminTab; settings: AccountSetting
   if (tab === "inventory") return <InventoryTab />;
   if (tab === "customers") return <CustomersTab />;
   if (tab === "users")    return <UsersTab />;
+  if (tab === "staff")    return <StaffTab />;
   if (tab === "orders")   return <OrdersTab />;
   if (tab === "settings") {
     return (
@@ -35,7 +37,7 @@ function TabContent({ tab, settings }: { tab: AdminTab; settings: AccountSetting
 
 export default function AdminDashboard() {
   const { t } = useTranslation();
-  const { user } = useAuth();
+  const { user, isLoading } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
@@ -45,6 +47,8 @@ export default function AdminDashboard() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const visibleTabs = getVisibleAdminTabs(user?.permissions ?? []);
+  const displayedTab = visibleTabs.includes(activeTab) ? activeTab : visibleTabs[0];
 
   const updateProfileMutation = useMutation({
     mutationFn: updateProfile,
@@ -107,7 +111,11 @@ export default function AdminDashboard() {
       changePasswordMutation.mutate({ current: currentPassword, next: newPassword }),
   };
 
-  if (user?.role !== "admin") {
+  if (isLoading) {
+    return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Loading…</div>;
+  }
+
+  if (!displayedTab) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center px-6">
         <div className="text-center space-y-4">
@@ -128,7 +136,7 @@ export default function AdminDashboard() {
     <div className="flex h-screen overflow-hidden bg-background">
       {/* Desktop sidebar */}
       <div className="hidden lg:flex">
-        <AdminSidebar active={activeTab} onSelect={setActiveTab} />
+        <AdminSidebar active={displayedTab} onSelect={setActiveTab} />
       </div>
 
       {/* Mobile sidebar overlay */}
@@ -140,7 +148,7 @@ export default function AdminDashboard() {
           />
           <div className="relative z-10">
             <AdminSidebar
-              active={activeTab}
+              active={displayedTab}
               onSelect={(tab) => { setActiveTab(tab); setMobileSidebarOpen(false); }}
             />
           </div>
@@ -172,7 +180,7 @@ export default function AdminDashboard() {
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <span className="font-display font-bold text-foreground">SPACE.</span>
             <span>/</span>
-            <span className="capitalize">{activeTab}</span>
+            <span className="capitalize">{displayedTab}</span>
           </div>
           <Link href="/shop">
             <button className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
@@ -184,7 +192,7 @@ export default function AdminDashboard() {
 
         {/* Scrollable content */}
         <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-8">
-          <TabContent tab={activeTab} settings={settings} />
+          <TabContent tab={displayedTab} settings={settings} />
         </main>
       </div>
     </div>

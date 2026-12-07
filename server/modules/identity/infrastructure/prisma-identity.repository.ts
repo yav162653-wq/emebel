@@ -17,6 +17,7 @@ type DbUser = {
   email: string | null;
   emailVerifiedAt: Date | null;
   role: string;
+  isActive: boolean;
   createdAt: Date;
   memberships?: Array<{
     id: string;
@@ -51,6 +52,7 @@ function mapUser(user: DbUser): IdentityAccount {
     email: user.email,
     emailVerifiedAt: user.emailVerifiedAt,
     role: userRoleSchema.parse(user.role),
+    isActive: user.isActive,
     createdAt: user.createdAt,
     memberships: (user.memberships ?? []).map(mapMembership),
   };

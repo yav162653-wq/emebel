@@ -25,9 +25,27 @@ export async function startHttpTestServer(
     }),
   );
 
-  if (options.userId !== undefined) {
+  const testUserId = options.userId;
+  if (testUserId !== undefined) {
     app.use((req, _res, next) => {
-      req.session.userId = options.userId;
+      req.session.userId = testUserId;
+      req.user = {
+        id: testUserId,
+        role: "admin",
+        permissions: [
+          "staff.manage",
+          "role.manage",
+          "product.*",
+          "inventory.*",
+          "order.*",
+          "customer.*",
+          "stats.read",
+          "promo.*",
+          "category.*",
+          "finance.*",
+        ],
+        attributes: null,
+      };
       next();
     });
   }

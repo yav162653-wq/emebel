@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { AdminAuditEvent } from "./admin.dto";
-import { createAdminService, ORDER_STATUSES } from "./admin.service";
+import {
+  createAdminService as createAdminServiceImplementation,
+  ORDER_STATUSES,
+  type AdminServiceDependencies,
+} from "./admin.service";
 import type {
   AdminOrder,
   AdminOrderListCriteria,
@@ -9,7 +13,10 @@ import type {
   ProductCreate,
 } from "../domain/admin.entity";
 import type { AdminRepository } from "../domain/admin.repository";
-import { ValidationError } from "../../../utils/errors";
+import type { StaffRepository } from "../domain/staff.repository";
+import type { PasswordHasher } from "../../../../packages/platform/src";
+import { ConflictError, ForbiddenError, ValidationError } from "../../../utils/errors";
+import { LastActiveAdminError } from "../domain/staff.errors";
 
 const product: AdminProduct = {
   id: 7,
@@ -102,6 +109,38 @@ function createRepository(
     },
     ...overrides,
   };
+}
+
+const defaultStaffRepository: StaffRepository = {
+  async findStaff() {
+    return [];
+  },
+  async createStaff(input) {
+    const { passwordHash: _passwordHash, ...staff } = input;
+    return { ...staff, id: 1, isActive: true, createdAt: new Date("2026-01-01T00:00:00.000Z") };
+  },
+  async updateStaffRole() {
+    return null;
+  },
+  async deactivateStaff() {
+    return null;
+  },
+};
+
+const defaultPasswordHasher: PasswordHasher = {
+  hash: async (value) => `hashed:${value}`,
+  verify: async (value, hash) => hash === `hashed:${value}`,
+};
+
+function createAdminService(
+  dependencies: Pick<AdminServiceDependencies, "repository" | "audit">
+    & Partial<Pick<AdminServiceDependencies, "staffRepository" | "passwordHasher">>,
+) {
+  return createAdminServiceImplementation({
+    ...dependencies,
+    staffRepository: dependencies.staffRepository ?? defaultStaffRepository,
+    passwordHasher: dependencies.passwordHasher ?? defaultPasswordHasher,
+  });
 }
 
 test("admin customer service combines list counts and serializes customer dates", async () => {
@@ -310,4 +349,114 @@ test("admin order status rejects unsupported values as a validation error", asyn
 
 test("admin order status accepts only the supported workflow states", () => {
   assert.deepEqual(ORDER_STATUSES, ["Processing", "Shipped", "Delivered"]);
+});
+
+test("staff creation hashes the password and maps unique conflicts without returning credentials", async () => {
+  let savedPasswordHash = "";
+  const service = createAdminService({
+    repository: createRepository(),
+    staffRepository: {
+      ...defaultStaffRepository,
+      async createStaff(input) {
+        savedPasswordHash = input.passwordHash;
+        const { passwordHash: _passwordHash, ...staff } = input;
+        return {
+          ...staff,
+          id: 8,
+          isActive: true,
+          createdAt: new Date("2026-01-01T00:00:00.000Z"),
+        };
+      },
+    },
+    passwordHasher: {
+      ...defaultPasswordHasher,
+      async hash(value) {
+        return `secure-hash:${value}`;
+      },
+    },
+    audit: () => undefined,
+  });
+
+  const staff = await service.createStaff({
+    username: "manager-1",
+    email: "manager@example.test",
+    name: "Manager One",
+    password: "correct-horse",
+    role: "manager",
+  }, { actorId: 7 });
+
+  assert.equal(savedPasswordHash, "secure-hash:correct-horse");
+  assert.deepEqual(staff, {
+    id: 8,
+    username: "manager-1",
+    email: "manager@example.test",
+    name: "Manager One",
+    role: "manager",
+    isActive: true,
+    createdAt: "2026-01-01T00:00:00.000Z",
+  });
+  assert.equal("password" in staff, false);
+
+  const conflictService = createAdminService({
+    repository: createRepository(),
+    staffRepository: {
+      ...defaultStaffRepository,
+      async createStaff() {
+        throw { code: "P2002" };
+      },
+    },
+    passwordHasher: defaultPasswordHasher,
+    audit: () => undefined,
+  });
+  await assert.rejects(
+    conflictService.createStaff({
+      username: "manager-1",
+      email: "manager@example.test",
+      name: "Manager One",
+      password: "correct-horse",
+      role: "manager",
+    }, { actorId: 7 }),
+    (error: unknown) => error instanceof ConflictError && error.statusCode === 409,
+  );
+});
+
+test("staff updates enforce self-protection and last-active-admin protection", async () => {
+  let updatedRole = false;
+  const service = createAdminService({
+    repository: createRepository(),
+    staffRepository: {
+      ...defaultStaffRepository,
+      async updateStaffRole() {
+        updatedRole = true;
+        throw new LastActiveAdminError();
+      },
+      async deactivateStaff() {
+        throw new LastActiveAdminError();
+      },
+    },
+    audit: () => undefined,
+  });
+
+  await assert.rejects(
+    service.updateStaffRole(7, "manager", { actorId: 7 }),
+    (error: unknown) => error instanceof ForbiddenError && error.statusCode === 403,
+  );
+  await assert.rejects(
+    service.updateStaffRole(7, "admin", { actorId: 7 }),
+    (error: unknown) => error instanceof ForbiddenError && error.statusCode === 403,
+  );
+  assert.equal(updatedRole, false);
+
+  await assert.rejects(
+    service.updateStaffRole(8, "manager", { actorId: 7 }),
+    (error: unknown) => error instanceof ValidationError && error.statusCode === 400,
+  );
+  await assert.rejects(
+    service.deactivateStaff(8, { actorId: 7 }),
+    (error: unknown) => error instanceof ValidationError && error.statusCode === 400,
+  );
+  await assert.rejects(
+    service.deactivateStaff(7, { actorId: 7 }),
+    (error: unknown) => error instanceof ForbiddenError && error.statusCode === 403,
+  );
 });

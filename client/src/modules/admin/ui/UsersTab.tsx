@@ -74,7 +74,7 @@ export function UsersTab() {
                       <div className="flex items-center gap-3">
                         <div className={cn(
                           "h-8 w-8 rounded-full shrink-0 flex items-center justify-center text-xs font-bold",
-                          user.role === "admin"
+                          user.role !== "user"
                             ? "bg-accent/15 text-accent"
                             : "bg-secondary text-muted-foreground"
                         )}>
@@ -91,12 +91,12 @@ export function UsersTab() {
                     <td className="px-5 py-4 text-right">
                       <span className={cn(
                         "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider",
-                        user.role === "admin"
+                        user.role !== "user"
                           ? "bg-accent/15 text-accent"
                           : "bg-secondary text-muted-foreground"
                       )}>
-                        {user.role === "admin"
-                          ? <><Shield className="h-2.5 w-2.5" /> Admin</>
+                        {user.role !== "user"
+                          ? <><Shield className="h-2.5 w-2.5" /> {user.role}</>
                           : <><User className="h-2.5 w-2.5" /> User</>
                         }
                       </span>

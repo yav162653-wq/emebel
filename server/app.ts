@@ -37,6 +37,7 @@ import statsRouter      from "./modules/stats/stats.composition";
 import newsletterRouter from "./modules/newsletter/newsletter.composition";
 import wishlistRouter   from "./modules/wishlist/wishlist.composition";
 import shopifyRouter    from "./modules/shopify/shopify.composition";
+import rbacRouter from "./modules/rbac/presentation/rbac.composition";
 
 const isProd = env.NODE_ENV === "production";
 
@@ -133,6 +134,7 @@ export function createApp() {
   app.use("/api/products",   productsRouter);
   app.use("/api/cart",       cartRouter);
   app.use("/api/admin",      adminRouter);
+  app.use("/api/rbac",       rbacRouter);
   app.use("/api/orders",     ordersRouter);
   app.use("/api/reviews",    reviewsRouter);
   app.use("/api/stats",      statsRouter);
