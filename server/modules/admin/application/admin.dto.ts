@@ -5,6 +5,7 @@ import {
   adminOrderListResponseSchema,
   adminOrderResponseSchema,
   adminOrderStatusUpdateSchema,
+  adminProductCreateSchema,
   adminProductUpdateSchema,
   adminStatsResponseSchema,
   adminUserListResponseSchema,
@@ -16,6 +17,7 @@ import type { AuditEvent } from "../../audit/domain/audit.entity";
 
 export type GetAdminUsersQuery = z.infer<typeof adminListQuerySchema>;
 export type GetAdminOrdersQuery = z.infer<typeof adminOrderListQuerySchema>;
+export type CreateAdminProduct = z.infer<typeof adminProductCreateSchema>;
 export type UpdateAdminProduct = z.infer<typeof adminProductUpdateSchema>;
 export type UpdateAdminOrderStatus = z.infer<typeof orderStatusSchema>;
 export type AdminOrderStatusUpdateDto = z.infer<typeof adminOrderStatusUpdateSchema>;
@@ -33,7 +35,7 @@ export interface AdminMutationContext {
 
 export type AdminAuditEvent = Extract<
   AuditEvent,
-  { event: "admin.product.updated" | "admin.order.status.updated" }
+  { event: "admin.product.created" | "admin.product.updated" | "admin.order.status.updated" }
 >;
 
 export type AdminAuditPort = (event: AdminAuditEvent) => void;

@@ -6,6 +6,7 @@ import type {
   AdminOrder,
   AdminOrderListCriteria,
   AdminProduct,
+  ProductCreate,
 } from "../domain/admin.entity";
 import type { AdminRepository } from "../domain/admin.repository";
 import { ValidationError } from "../../../utils/errors";
@@ -53,6 +54,9 @@ function createRepository(
     },
     async getUsers(query) {
       return { items: [], total: 0, page: query.page, pageSize: query.pageSize };
+    },
+    async createProduct(data) {
+      return { ...product, ...data };
     },
     async updateProduct() {
       return product;
@@ -156,6 +160,49 @@ test("admin mutations audit only successful updates with actor and safe metadata
     { code: "NOT_FOUND" },
   );
   assert.equal(events.length, 2);
+});
+
+test("admin product creation maps price cents and audits the created product", async () => {
+  const createInputs: ProductCreate[] = [];
+  const events: AdminAuditEvent[] = [];
+  const service = createAdminService({
+    repository: createRepository({
+      async createProduct(data) {
+        createInputs.push(data);
+        return { ...product, ...data };
+      },
+    }),
+    audit: (event) => events.push(event),
+  });
+  const input = {
+    name: "New chair",
+    description: "A new chair",
+    priceCents: 12500,
+    category: "Seating" as const,
+    image: "https://example.com/chair.jpg",
+    stock: 4,
+  };
+
+  const created = await service.createProduct(input, {
+    actorId: 42,
+    requestId: "req-create",
+  });
+
+  assert.equal(created.price, 12500);
+  assert.deepEqual(createInputs, [{
+    name: input.name,
+    description: input.description,
+    price: input.priceCents,
+    category: input.category,
+    image: input.image,
+    stock: input.stock,
+  }]);
+  assert.deepEqual(events, [{
+    event: "admin.product.created",
+    actorId: 42,
+    requestId: "req-create",
+    productId: created.id,
+  }]);
 });
 
 test("admin order status rejects unsupported values as a validation error", async () => {

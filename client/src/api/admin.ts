@@ -5,6 +5,7 @@ import {
   type AdminOrder,
   type AdminOrderListQuery,
   type AdminOrderListResponse,
+  type AdminProductCreate,
   type AdminStatsResponse,
   type AdminUserListResponse,
   type AdminUserResponse,
@@ -54,6 +55,16 @@ export async function updateAdminProduct(
     url,
     api.admin.updateProduct.input.parse(values),
     api.admin.updateProduct.responses[200],
+  );
+}
+
+export async function createAdminProduct(values: AdminProductCreate): Promise<Product> {
+  const input = api.admin.createProduct.input.parse(values);
+  return apiRequestJson(
+    api.admin.createProduct.method,
+    api.admin.createProduct.path,
+    input,
+    api.admin.createProduct.responses[201],
   );
 }
 

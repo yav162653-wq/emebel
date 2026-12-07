@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Check, Pencil, Search, X } from "lucide-react";
+import { Check, Pencil, Plus, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { useAdminProductUpdate } from "../hooks/use-admin";
 import { cn } from "@/lib/utils";
 import type { Product } from "@shared/schema";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
+import { CreateProductDialog } from "./CreateProductDialog";
 
 function StockEditor({
   product,
@@ -82,6 +83,7 @@ const CATEGORIES = ["All", "Seating", "Tables", "Lighting", "Storage", "Bedroom"
 export function ProductsTab() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const {
     data: products,
     total,
@@ -111,13 +113,24 @@ export function ProductsTab() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-        <p className="text-xs font-mono uppercase tracking-widest text-accent mb-1">Catalog</p>
-        <h1 className="font-display text-3xl font-medium">Products</h1>
-        <p className="text-muted-foreground text-sm mt-1">
-          Manage {total ?? 0} matching products — hover a row to edit stock.
-        </p>
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
+      >
+        <div>
+          <p className="text-xs font-mono uppercase tracking-widest text-accent mb-1">Catalog</p>
+          <h1 className="font-display text-3xl font-medium">Products</h1>
+          <p className="text-muted-foreground text-sm mt-1">
+            Manage {total ?? 0} matching products — hover a row to edit stock.
+          </p>
+        </div>
+        <Button onClick={() => setCreateDialogOpen(true)} data-testid="button-add-product">
+          <Plus className="h-4 w-4" />
+          Add Product
+        </Button>
       </motion.div>
+      <CreateProductDialog open={createDialogOpen} onOpenChange={setCreateDialogOpen} />
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">

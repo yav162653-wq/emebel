@@ -28,6 +28,7 @@ export type {
   AdminStatsResponse,
   AdminListQuery,
   AdminOrderListQuery,
+  AdminProductCreate,
   AdminUserListResponse,
   AdminUserResponse,
   LatestReviewResponse,

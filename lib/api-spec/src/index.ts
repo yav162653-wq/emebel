@@ -4,6 +4,7 @@ import {
   adminOrderListResponseSchema,
   adminOrderStatusUpdateSchema,
   adminListQuerySchema,
+  adminProductCreateSchema,
   adminProductUpdateSchema,
   adminStatsResponseSchema,
   adminUserListResponseSchema,
@@ -274,6 +275,12 @@ export const apiSpec = {
       path: "/api/admin/orders",
       query: adminOrderListQuerySchema,
       responses: { 200: adminOrderListResponseSchema, 401: apiErrorSchema, 403: apiErrorSchema },
+    },
+    createProduct: {
+      method: "POST" as const,
+      path: "/api/admin/products",
+      input: adminProductCreateSchema,
+      responses: { 201: productResponseSchema, 400: apiErrorSchema, 401: apiErrorSchema, 403: apiErrorSchema },
     },
     updateProduct: {
       method: "PATCH" as const,

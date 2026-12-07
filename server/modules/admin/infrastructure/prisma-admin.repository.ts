@@ -6,6 +6,7 @@ import type {
   AdminOrderListCriteria,
   AdminProduct,
   AdminUser,
+  ProductCreate,
   ProductUpdate,
 } from "../domain/admin.entity";
 import type { AdminRepository } from "../domain/admin.repository";
@@ -40,6 +41,7 @@ export interface AdminPrismaClient {
     }): Promise<AdminUser[]>;
   };
   product: {
+    create(args: { data: ProductCreate }): Promise<AdminProduct>;
     findUnique(args: { where: { id: number } }): Promise<AdminProduct | null>;
     update(args: { where: { id: number }; data: ProductUpdate }): Promise<AdminProduct>;
   };
@@ -72,6 +74,7 @@ const defaultClient: AdminPrismaClient = {
     findMany: (args) => db.user.findMany(args),
   },
   product: {
+    create: (args) => db.product.create(args),
     findUnique: (args) => db.product.findUnique(args),
     update: (args) => db.product.update(args),
   },
@@ -153,6 +156,10 @@ export class PrismaAdminRepository implements AdminRepository {
     ]);
 
     return { items, total, page, pageSize };
+  }
+
+  createProduct(data: ProductCreate) {
+    return this.client.product.create({ data });
   }
 
   async updateProduct(id: number, data: ProductUpdate) {

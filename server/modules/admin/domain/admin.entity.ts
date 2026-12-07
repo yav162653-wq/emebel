@@ -65,6 +65,20 @@ export interface ProductUpdate {
   price?: number;
 }
 
+export interface ProductCreate {
+  name: string;
+  description: string;
+  price: number;
+  category: string;
+  image: string;
+  stock: number;
+  material?: string;
+  warranty?: string;
+  origin?: string;
+  assembly?: string;
+  colors?: string[];
+}
+
 export interface AdminOrderListCriteria {
   page: number;
   pageSize: number;

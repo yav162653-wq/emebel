@@ -4,6 +4,7 @@ import { asyncHandler } from "../../../utils/asyncHandler";
 import { getAuthenticatedUserId, requireAdmin } from "../../../middleware/auth";
 import { adminLimiter } from "../../../middleware/rateLimiter";
 import {
+  adminProductCreateSchema,
   adminProductUpdateSchema,
   adminOrderStatusUpdateSchema,
   adminListQuerySchema,
@@ -35,6 +36,18 @@ export function createAdminRouter(
       const query = adminListQuerySchema.parse(_req.query);
       const users = await service.getUsers(query);
       res.json(users);
+    })
+  );
+
+  router.post(
+    "/products",
+    asyncHandler(async (req, res) => {
+      const data = adminProductCreateSchema.parse(req.body);
+      const product = await service.createProduct(data, {
+        actorId: getAuthenticatedUserId(req),
+        ...(typeof req.id === "string" ? { requestId: req.id } : {}),
+      });
+      res.status(201).json(product);
     })
   );
 

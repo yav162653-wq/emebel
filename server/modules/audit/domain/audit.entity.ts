@@ -2,6 +2,12 @@ import type { OrderStatus } from "../../../../lib/api-zod/src";
 
 export type AuditEvent =
   | {
+      event: "admin.product.created";
+      actorId: number;
+      requestId?: string;
+      productId: number;
+    }
+  | {
       event: "admin.product.updated";
       actorId: number;
       requestId?: string;

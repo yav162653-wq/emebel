@@ -8,10 +8,26 @@ import {
   type AdminPrismaClient,
   type InventoryAggregate,
 } from "./prisma-admin.repository";
+import type { AdminProduct, ProductCreate } from "../domain/admin.entity";
 
 function createClient() {
+  const createdProduct: AdminProduct = {
+    id: 8,
+    name: "New chair",
+    description: "A new chair",
+    price: 12500,
+    category: "Seating",
+    image: "https://example.com/chair.jpg",
+    stock: 4,
+    material: "Premium Grade",
+    warranty: "Lifetime",
+    origin: "Studio Crafted",
+    assembly: "White Glove",
+    colors: [],
+  };
   const calls: {
     rawSql?: string;
+    productCreateData?: ProductCreate;
     orderQuery?: Parameters<AdminPrismaClient["order"]["findMany"]>[0];
     orderCounts: Array<Parameters<AdminPrismaClient["order"]["count"]>[0]>;
   } = { orderCounts: [] };
@@ -30,6 +46,10 @@ function createClient() {
       findMany: async () => [],
     },
     product: {
+      create: async ({ data }) => {
+        calls.productCreateData = data;
+        return { ...createdProduct, ...data };
+      },
       findUnique: async () => null,
       update: async () => {
         throw new Error("Unexpected product update");
@@ -63,6 +83,30 @@ function createClient() {
   };
   return { client, calls };
 }
+
+test("product creation persists the domain product fields through Prisma", async () => {
+  const { client, calls } = createClient();
+  const repository = new PrismaAdminRepository(client);
+  const data: ProductCreate = {
+    name: "New chair",
+    description: "A new chair",
+    price: 12500,
+    category: "Seating",
+    image: "https://example.com/chair.jpg",
+    stock: 4,
+  };
+
+  assert.deepEqual(await repository.createProduct(data), {
+    id: 8,
+    ...data,
+    material: "Premium Grade",
+    warranty: "Lifetime",
+    origin: "Studio Crafted",
+    assembly: "White Glove",
+    colors: [],
+  });
+  assert.deepEqual(calls.productCreateData, data);
+});
 
 test("inventory aggregate uses numeric price-times-stock SQL and returns parsed stats", async () => {
   const { client, calls } = createClient();

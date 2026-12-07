@@ -3,6 +3,7 @@ import test from "node:test";
 import type { RequestHandler } from "express";
 import { startHttpTestServer } from "../../../test-utils/http";
 import { NotFoundError } from "../../../utils/errors";
+import type { CreateAdminProduct } from "../application/admin.dto";
 import type { AdminOrder } from "../domain/admin.entity";
 import type { AdminMutationContext } from "../application/admin.dto";
 import {
@@ -23,11 +24,13 @@ const order = {
 
 function createService(): {
   service: AdminRouterService;
+  createdProducts: CreateAdminProduct[];
   updatedStatuses: string[];
   listQueries: unknown[];
   mutationContexts: AdminMutationContext[];
 } {
   const updatedStatuses: string[] = [];
+  const createdProducts: CreateAdminProduct[] = [];
   const listQueries: unknown[] = [];
   const mutationContexts: AdminMutationContext[] = [];
   const service: AdminRouterService = {
@@ -45,6 +48,24 @@ function createService(): {
     async getUsers(query) {
       listQueries.push(query);
       return { items: [], total: 0, page: query.page, pageSize: query.pageSize };
+    },
+    async createProduct(data, context) {
+      createdProducts.push(data);
+      mutationContexts.push(context);
+      return {
+        id: 8,
+        name: data.name,
+        description: data.description,
+        price: data.priceCents,
+        category: data.category,
+        image: data.image,
+        stock: data.stock,
+        material: data.material ?? "Premium Grade",
+        warranty: data.warranty ?? "Lifetime",
+        origin: data.origin ?? "Studio Crafted",
+        assembly: data.assembly ?? "White Glove",
+        colors: data.colors ?? [],
+      };
     },
     async updateProduct(_id, _data, context) {
       mutationContexts.push(context);
@@ -72,7 +93,7 @@ function createService(): {
       return { ...order, status };
     },
   };
-  return { service, updatedStatuses, listQueries, mutationContexts };
+  return { service, createdProducts, updatedStatuses, listQueries, mutationContexts };
 }
 
 const allowAdmin: RequestHandler = (_req, _res, next) => next();
@@ -120,8 +141,49 @@ test("admin routes return data and accept supported order status updates", async
   assert.deepEqual(updatedStatuses, ["Shipped"]);
 });
 
+test("admin product creation validates input, passes actor context, and returns 201", async (t) => {
+  const { service, createdProducts, mutationContexts } = createService();
+  const baseUrl = await startHttpTestServer(
+    t,
+    createAdminRouter(service, allowAdmin),
+    { mountPath: "/api/admin", userId: 42 },
+  );
+  const input = {
+    name: "Test Product",
+    description: "Test description",
+    priceCents: 10000,
+    category: "Seating",
+    image: "https://example.com/image.jpg",
+    stock: 10,
+  };
+
+  const response = await fetch(`${baseUrl}/api/admin/products`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(input),
+  });
+
+  assert.equal(response.status, 201);
+  assert.deepEqual(await response.json(), {
+    id: 8,
+    name: input.name,
+    description: input.description,
+    price: input.priceCents,
+    category: input.category,
+    image: input.image,
+    stock: input.stock,
+    material: "Premium Grade",
+    warranty: "Lifetime",
+    origin: "Studio Crafted",
+    assembly: "White Glove",
+    colors: [],
+  });
+  assert.deepEqual(createdProducts, [input]);
+  assert.deepEqual(mutationContexts, [{ actorId: 42 }]);
+});
+
 test("admin routes reject invalid status and product inputs before service calls", async (t) => {
-  const { service, updatedStatuses } = createService();
+  const { service, createdProducts, updatedStatuses } = createService();
   const baseUrl = await startHttpTestServer(
     t,
     createAdminRouter(service, allowAdmin),
@@ -142,6 +204,21 @@ test("admin routes reject invalid status and product inputs before service calls
     body: JSON.stringify({ stock: -1 }),
   });
   assert.equal(product.status, 400);
+
+  const invalidCreate = await fetch(`${baseUrl}/api/admin/products`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      name: "",
+      description: "Test",
+      priceCents: 10000,
+      category: "Unknown",
+      image: "not-a-url",
+      stock: -1,
+    }),
+  });
+  assert.equal(invalidCreate.status, 400);
+  assert.deepEqual(createdProducts, []);
 });
 
 test("admin mutations pass actor context to the application service", async (t) => {

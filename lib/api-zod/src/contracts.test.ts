@@ -3,6 +3,7 @@ import test from "node:test";
 import { apiSpec } from "../../api-spec/src";
 import {
   apiErrorSchema,
+  adminProductCreateSchema,
   createOrderHeadersSchema,
   csrfTokenResponseSchema,
   externalIdentitySchema,
@@ -81,6 +82,30 @@ test("admin order response contract accepts nullable usernames", () => {
   };
 
   assert.deepEqual(apiSpec.admin.orders.responses[200].parse(payload), payload);
+});
+
+test("admin product creation contract validates supported product fields", () => {
+  const input = {
+    name: "Test Product",
+    description: "Test description",
+    priceCents: 10000,
+    category: "Seating",
+    image: "https://example.com/image.jpg",
+    stock: 10,
+  };
+  assert.deepEqual(adminProductCreateSchema.parse(input), input);
+  assert.equal(adminProductCreateSchema.safeParse({
+    ...input,
+    priceCents: 0,
+  }).success, false);
+  assert.equal(adminProductCreateSchema.safeParse({
+    ...input,
+    category: "Other",
+  }).success, false);
+  assert.deepEqual(
+    [apiSpec.admin.createProduct.method, apiSpec.admin.createProduct.path],
+    ["POST", "/api/admin/products"],
+  );
 });
 
 test("product list contract validates cursor filters and page metadata", () => {

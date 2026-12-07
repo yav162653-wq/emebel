@@ -1,7 +1,11 @@
 import { orderStatusSchema } from "../../../../lib/api-zod/src";
 import { NotFoundError, ValidationError } from "../../../utils/errors";
 import type { AdminRepository } from "../domain/admin.repository";
-import type { AdminMutationContext, AdminAuditPort } from "./admin.dto";
+import type {
+  AdminMutationContext,
+  AdminAuditPort,
+  CreateAdminProduct,
+} from "./admin.dto";
 import type {
   AdminOrderListCriteria,
   ProductUpdate,
@@ -23,6 +27,23 @@ export function createAdminService({ repository, audit }: AdminServiceDependenci
 
     getUsers(query: AdminListQuery) {
       return repository.getUsers(query);
+    },
+
+    async createProduct(
+      data: CreateAdminProduct,
+      context: AdminMutationContext,
+    ) {
+      const { priceCents, ...productData } = data;
+      const product = await repository.createProduct({
+        ...productData,
+        price: priceCents,
+      });
+      audit({
+        event: "admin.product.created",
+        ...context,
+        productId: product.id,
+      });
+      return product;
     },
 
     async updateProduct(

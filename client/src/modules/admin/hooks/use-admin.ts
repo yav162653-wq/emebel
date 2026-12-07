@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import {
+  createAdminProduct,
   fetchAdminStats,
   fetchAdminUsers,
   updateAdminProduct,
@@ -39,6 +40,23 @@ export function useAdminProductUpdate() {
     },
     onError: () => {
       toast({ variant: "destructive", title: "Error", description: "Could not update product." });
+    },
+  });
+}
+
+export function useAdminProductCreate() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: createAdminProduct,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
+      toast({ title: "Product created", description: "Product was added to the catalog." });
+    },
+    onError: () => {
+      toast({ variant: "destructive", title: "Error", description: "Could not create product." });
     },
   });
 }

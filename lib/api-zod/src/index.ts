@@ -216,6 +216,22 @@ export const adminProductUpdateSchema = z.object({
   price: z.number().int().positive().optional(),
 });
 
+export const adminProductCreateSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  description: z.string().trim().min(1).max(2000),
+  priceCents: z.number().int().positive(),
+  category: z.enum(["Seating", "Tables", "Lighting", "Storage", "Bedroom", "Outdoor", "Decor"]),
+  image: z.string().url(),
+  stock: z.number().int().min(0),
+  material: z.string().trim().min(1).max(200).optional(),
+  warranty: z.string().trim().min(1).max(100).optional(),
+  origin: z.string().trim().min(1).max(100).optional(),
+  assembly: z.string().trim().min(1).max(200).optional(),
+  colors: z.array(z.string().trim().min(1).max(100)).max(20).optional(),
+});
+
+export type AdminProductCreate = z.infer<typeof adminProductCreateSchema>;
+
 export const idempotencyKeySchema = z.string()
   .trim()
   .min(16)
