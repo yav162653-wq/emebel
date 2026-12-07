@@ -17,14 +17,20 @@ GRANT SELECT, INSERT, DELETE ON TABLE public.wishlists TO emebel_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.reviews TO emebel_app;
 GRANT SELECT, INSERT ON TABLE public.newsletters TO emebel_app;
 
+GRANT SELECT ON TABLE public.permissions TO emebel_app;
+GRANT SELECT, INSERT, DELETE ON TABLE public.role_permissions TO emebel_app;
+GRANT SELECT, INSERT ON TABLE public.staff_audit_logs TO emebel_app;
+
 GRANT USAGE
 ON SEQUENCE public.users_id_seq,
             public.identities_id_seq,
+            public.permissions_id_seq,
             public.newsletters_id_seq,
             public.order_items_id_seq,
             public.orders_id_seq,
             public.cart_items_id_seq,
             public.products_id_seq,
             public.reviews_id_seq,
-            public.wishlists_id_seq
+            public.wishlists_id_seq,
+            public.staff_audit_logs_id_seq
 TO emebel_app;
