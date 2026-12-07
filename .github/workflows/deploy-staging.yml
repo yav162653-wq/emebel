@@ -1,0 +1,199 @@
+name: Deploy Staging
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy-staging:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the tested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+
+      - name: Validate deployment secrets and branch
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          STAGING_PATH: ${{ secrets.STAGING_PATH }}
+        run: |
+          set -euo pipefail
+          for name in SSH_PRIVATE_KEY SSH_HOST SSH_USER STAGING_PATH; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Required Actions secret is missing: $name"
+              exit 1
+            fi
+          done
+          if [[ "$SSH_HOST" != "15.135.178.112" ||
+                "$SSH_USER" != "ubuntu" ||
+                "$STAGING_PATH" != "/home/ubuntu/emebel" ]]; then
+            echo "::error::Deployment target does not match the approved staging host and path."
+            exit 1
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" &&
+                "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::Manual staging deployment must be dispatched from main."
+            exit 1
+          fi
+
+      - name: Set up pinned SSH access
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+        run: |
+          set -euo pipefail
+          key_file="$RUNNER_TEMP/staging_deploy_key"
+          known_hosts_file="$RUNNER_TEMP/staging_known_hosts"
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$key_file"
+          chmod 600 "$key_file"
+          ssh-keygen -y -f "$key_file" >/dev/null
+
+          ssh-keyscan -T 10 -t ed25519 "$SSH_HOST" > "$known_hosts_file"
+          fingerprint="$(ssh-keygen -lf "$known_hosts_file" -E sha256 | awk '{print $2}' | sort -u)"
+          expected_fingerprint="SHA256:GQIXfMBS1Dv9ah33HToUj2K28KvK4bWaPcrDz+y7FNQ"
+          if [[ "$fingerprint" != "$expected_fingerprint" ]]; then
+            echo "::error::Staging SSH host key fingerprint did not match the pinned key."
+            exit 1
+          fi
+
+      - name: Package the checked-out commit
+        run: |
+          set -euo pipefail
+          git archive --format=tar HEAD | gzip -n > "$RUNNER_TEMP/staging_source.tar.gz"
+          echo "DEPLOY_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Upload source archive
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          set -euo pipefail
+          archive="/tmp/emebel-staging-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tar.gz"
+          scp \
+            -i "$RUNNER_TEMP/staging_deploy_key" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o "UserKnownHostsFile=$RUNNER_TEMP/staging_known_hosts" \
+            "$RUNNER_TEMP/staging_source.tar.gz" \
+            "$SSH_USER@$SSH_HOST:$archive"
+          echo "REMOTE_ARCHIVE=$archive" >> "$GITHUB_ENV"
+
+      - name: Deploy to staging
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          STAGING_PATH: ${{ secrets.STAGING_PATH }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ||
+                ! "$REMOTE_ARCHIVE" =~ ^/tmp/emebel-staging-[0-9]+-[0-9]+\.tar\.gz$ ]]; then
+            echo "::error::Invalid deployment identifier."
+            exit 1
+          fi
+          ssh \
+            -i "$RUNNER_TEMP/staging_deploy_key" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o "UserKnownHostsFile=$RUNNER_TEMP/staging_known_hosts" \
+            "$SSH_USER@$SSH_HOST" \
+            "bash -s -- '$STAGING_PATH' '$DEPLOY_SHA' '$REMOTE_ARCHIVE'" <<'REMOTE'
+          set -euo pipefail
+          staging_path="$1"
+          deploy_sha="$2"
+          archive="$3"
+          if [[ "$staging_path" != "/home/ubuntu/emebel" ||
+                ! "$deploy_sha" =~ ^[0-9a-f]{40}$ ||
+                ! "$archive" =~ ^/tmp/emebel-staging-[0-9]+-[0-9]+\.tar\.gz$ ]]; then
+            echo "Invalid staging deployment parameters." >&2
+            exit 1
+          fi
+          test -r "$staging_path/docker-compose.staging.yml"
+          test -r /etc/emebel/staging-app.env
+          test -r /etc/emebel/staging-migrate.env
+          test -f "$archive"
+
+          release_root="${staging_path%/}-staging-releases"
+          mkdir -p "$release_root"
+          release_dir="$(mktemp -d "$release_root/${deploy_sha}.XXXXXX")"
+          cleanup() {
+            rm -rf -- "$release_dir"
+            rm -f -- "$archive"
+          }
+          trap cleanup EXIT
+
+          tar -xzf "$archive" -C "$release_dir"
+          cp "$staging_path/docker-compose.staging.yml" "$release_dir/docker-compose.staging.yml"
+          compose=(sudo docker compose -p emebel-staging --env-file /etc/emebel/staging-app.env -f "$release_dir/docker-compose.staging.yml")
+          "${compose[@]}" --profile migrate config --quiet
+
+          valkey_container="$("${compose[@]}" ps -q valkey)"
+          test -n "$valkey_container"
+          test "$(sudo docker inspect -f '{{.State.Health.Status}}' "$valkey_container")" = healthy
+
+          "${compose[@]}" --profile migrate build app migrate
+          "${compose[@]}" --profile migrate run --rm migrate
+          "${compose[@]}" up -d --no-deps --force-recreate app
+
+          ready=false
+          for attempt in $(seq 1 18); do
+            if curl -fsS -o /dev/null http://127.0.0.1:5000/api/health &&
+               curl -fsS -o /dev/null http://127.0.0.1:5000/api/ready; then
+              ready=true
+              break
+            fi
+            sleep 5
+          done
+          if [[ "$ready" != true ]]; then
+            echo "Staging did not become healthy; inspect the staging app logs." >&2
+            exit 1
+          fi
+          REMOTE
+
+      - name: Verify public staging health
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 18); do
+            if curl -fsS -o /dev/null https://staging.emebelpro.uz/api/health &&
+               curl -fsS -o /dev/null https://staging.emebelpro.uz/api/ready; then
+              echo "Staging health and readiness checks passed."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Staging health or readiness check failed."
+          exit 1
+
+      - name: Report deployment failure
+        if: failure()
+        run: echo "::error::Staging deployment failed; production was not targeted."
+
+      - name: Remove temporary SSH material
+        if: always()
+        run: |
+          rm -f \
+            "$RUNNER_TEMP/staging_deploy_key" \
+            "$RUNNER_TEMP/staging_known_hosts" \
+            "$RUNNER_TEMP/staging_source.tar.gz"
