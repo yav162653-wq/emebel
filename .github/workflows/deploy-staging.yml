@@ -110,8 +110,8 @@ jobs:
 
           staging_path="/home/ubuntu/emebel"
           test -r "$staging_path/docker-compose.staging.yml"
-          test -r /etc/emebel/staging-app.env
-          test -r /etc/emebel/staging-migrate.env
+          sudo test -r /etc/emebel/staging-app.env
+          sudo test -r /etc/emebel/staging-migrate.env
 
           artifact_dir="$(mktemp -d /tmp/emebel-staging.XXXXXX)"
           release_root="${staging_path%/}-staging-releases"
