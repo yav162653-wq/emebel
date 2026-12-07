@@ -88,6 +88,27 @@ test("runtime app role can perform its reviewed CRUD operations", async () => {
   }
 });
 
+test("runtime app role can insert products", async () => {
+  assertDisposableConnection(runtimeUrl, "emebel_app");
+  assert.equal(process.env.DATABASE_URL, runtimeUrl);
+
+  try {
+    const product = await db.product.create({
+      data: {
+        name: `Role Insert Probe ${process.pid}-${Date.now()}`,
+        description: "Disposable runtime role insert probe",
+        price: 10_000,
+        category: "Seating",
+        image: "https://example.com/role-test-product.jpg",
+        stock: 10,
+      },
+    });
+    assert.ok(product.id > 0);
+  } finally {
+    await db.$disconnect();
+  }
+});
+
 test("runtime app role cannot perform DDL or access the migration journal", async () => {
   try {
     await assert.rejects(
@@ -96,12 +117,6 @@ test("runtime app role cannot perform DDL or access the migration journal", asyn
     );
     await assert.rejects(
       db.$queryRawUnsafe("SELECT migration_name FROM public._prisma_migrations"),
-      /permission denied/i,
-    );
-    await assert.rejects(
-      db.$executeRawUnsafe(
-        "INSERT INTO public.products (name, description, price, category, image) VALUES ('Forbidden', '', 1, 'test', '')",
-      ),
       /permission denied/i,
     );
   } finally {

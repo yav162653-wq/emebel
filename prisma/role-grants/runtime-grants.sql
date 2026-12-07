@@ -9,7 +9,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE
 ON TABLE public.auth_tokens, public.external_auth_transactions, public.session
 TO emebel_app;
 
-GRANT SELECT, UPDATE ON TABLE public.products TO emebel_app;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.products TO emebel_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.cart_items TO emebel_app;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.orders TO emebel_app;
 GRANT SELECT, INSERT ON TABLE public.order_items TO emebel_app;
@@ -24,6 +24,7 @@ ON SEQUENCE public.users_id_seq,
             public.order_items_id_seq,
             public.orders_id_seq,
             public.cart_items_id_seq,
+            public.products_id_seq,
             public.reviews_id_seq,
             public.wishlists_id_seq
 TO emebel_app;
