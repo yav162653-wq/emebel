@@ -45,6 +45,15 @@ function createService(): {
         outOfStock: 0,
       };
     },
+    async getInventory() {
+      return [];
+    },
+    async getLowStock() {
+      return [];
+    },
+    async getOutOfStock() {
+      return [];
+    },
     async getUsers(query) {
       listQueries.push(query);
       return { items: [], total: 0, page: query.page, pageSize: query.pageSize };
@@ -139,6 +148,42 @@ test("admin routes return data and accept supported order status updates", async
   assert.equal(status.status, 200);
   assert.equal((await status.json()).status, "Shipped");
   assert.deepEqual(updatedStatuses, ["Shipped"]);
+});
+
+test("admin inventory routes return inventory, low-stock, and out-of-stock items", async (t) => {
+  const { service } = createService();
+  service.getInventory = async () => [
+    { id: 8, name: "Low stock chair", stock: 2, priceCents: 12500 },
+  ];
+  service.getLowStock = async () => [
+    { id: 8, name: "Low stock chair", stock: 2, priceCents: 12500, threshold: 5 },
+  ];
+  service.getOutOfStock = async () => [
+    { id: 9, name: "Sold out lamp", priceCents: 5000 },
+  ];
+  const baseUrl = await startHttpTestServer(
+    t,
+    createAdminRouter(service, allowAdmin),
+    { mountPath: "/api/admin", userId: 42 },
+  );
+
+  const inventory = await fetch(`${baseUrl}/api/admin/inventory`);
+  assert.equal(inventory.status, 200);
+  assert.deepEqual(await inventory.json(), [
+    { id: 8, name: "Low stock chair", stock: 2, priceCents: 12500 },
+  ]);
+
+  const lowStock = await fetch(`${baseUrl}/api/admin/inventory/low-stock`);
+  assert.equal(lowStock.status, 200);
+  assert.deepEqual(await lowStock.json(), [
+    { id: 8, name: "Low stock chair", stock: 2, priceCents: 12500, threshold: 5 },
+  ]);
+
+  const outOfStock = await fetch(`${baseUrl}/api/admin/inventory/out-of-stock`);
+  assert.equal(outOfStock.status, 200);
+  assert.deepEqual(await outOfStock.json(), [
+    { id: 9, name: "Sold out lamp", priceCents: 5000 },
+  ]);
 });
 
 test("admin product creation validates input, passes actor context, and returns 201", async (t) => {

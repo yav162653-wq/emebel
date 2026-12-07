@@ -6,6 +6,8 @@ import type {
   AdminOrderListCriteria,
   AdminProduct,
   AdminUser,
+  AdminInventoryItem,
+  AdminOutOfStockItem,
   ProductCreate,
   ProductUpdate,
 } from "../domain/admin.entity";
@@ -29,6 +31,13 @@ export interface AdminOrderWhere {
   >;
 }
 
+interface AdminInventoryProductRecord {
+  id: number;
+  name: string;
+  stock: number;
+  price: number;
+}
+
 export interface AdminPrismaClient {
   $queryRaw(query: TemplateStringsArray): Promise<InventoryAggregate[]>;
   user: {
@@ -42,6 +51,11 @@ export interface AdminPrismaClient {
   };
   product: {
     create(args: { data: ProductCreate }): Promise<AdminProduct>;
+    findMany(args: {
+      select: { id: true; name: true; stock: true; price: true };
+      where?: { stock: { lte?: number; gt?: number; equals?: number } };
+      orderBy?: { stock: "asc" };
+    }): Promise<AdminInventoryProductRecord[]>;
     findUnique(args: { where: { id: number } }): Promise<AdminProduct | null>;
     update(args: { where: { id: number }; data: ProductUpdate }): Promise<AdminProduct>;
   };
@@ -75,6 +89,7 @@ const defaultClient: AdminPrismaClient = {
   },
   product: {
     create: (args) => db.product.create(args),
+    findMany: (args) => db.product.findMany(args),
     findUnique: (args) => db.product.findUnique(args),
     update: (args) => db.product.update(args),
   },
@@ -156,6 +171,42 @@ export class PrismaAdminRepository implements AdminRepository {
     ]);
 
     return { items, total, page, pageSize };
+  }
+
+  async getInventory(): Promise<AdminInventoryItem[]> {
+    const products = await this.client.product.findMany({
+      select: { id: true, name: true, stock: true, price: true },
+      orderBy: { stock: "asc" },
+    });
+    return products.map(({ price, ...product }) => ({
+      ...product,
+      priceCents: price,
+    }));
+  }
+
+  async getLowStock(threshold: number): Promise<AdminInventoryItem[]> {
+    const products = await this.client.product.findMany({
+      select: { id: true, name: true, stock: true, price: true },
+      where: { stock: { lte: threshold, gt: 0 } },
+      orderBy: { stock: "asc" },
+    });
+    return products.map(({ price, ...product }) => ({
+      ...product,
+      priceCents: price,
+    }));
+  }
+
+  async getOutOfStock(): Promise<AdminOutOfStockItem[]> {
+    const products = await this.client.product.findMany({
+      select: { id: true, name: true, stock: true, price: true },
+      where: { stock: { equals: 0 } },
+      orderBy: { stock: "asc" },
+    });
+    return products.map(({ id, name, price }) => ({
+      id,
+      name,
+      priceCents: price,
+    }));
   }
 
   createProduct(data: ProductCreate) {

@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createAdminProduct } from "./admin";
+import {
+  createAdminProduct,
+  fetchAdminInventory,
+  fetchAdminLowStock,
+  fetchAdminOutOfStock,
+} from "./admin";
 
 function response(payload: unknown, status = 200): Response {
   return {
@@ -56,6 +61,33 @@ describe("createAdminProduct", () => {
       category: "Seating",
       image: "https://example.com/image.jpg",
       stock: 10,
+    });
+  });
+
+  describe("admin inventory API", () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("fetches and validates all inventory endpoint responses", async () => {
+      const inventory = [{ id: 8, name: "Chair", stock: 2, priceCents: 12500 }];
+      const lowStock = [{ ...inventory[0], threshold: 5 }];
+      const outOfStock = [{ id: 9, name: "Lamp", priceCents: 5000 }];
+      const fetchMock = vi.fn<typeof fetch>()
+        .mockResolvedValueOnce(response(inventory))
+        .mockResolvedValueOnce(response(lowStock))
+        .mockResolvedValueOnce(response(outOfStock));
+      vi.stubGlobal("fetch", fetchMock);
+
+      await expect(fetchAdminInventory()).resolves.toEqual(inventory);
+      await expect(fetchAdminLowStock()).resolves.toEqual(lowStock);
+      await expect(fetchAdminOutOfStock()).resolves.toEqual(outOfStock);
+
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+        "/api/admin/inventory",
+        "/api/admin/inventory/low-stock",
+        "/api/admin/inventory/out-of-stock",
+      ]);
     });
   });
 });

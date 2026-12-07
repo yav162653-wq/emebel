@@ -7,6 +7,19 @@ import type {
 export type AdminStats = AdminStatsResponse;
 export type AdminProduct = ProductResponse;
 
+export interface AdminInventoryItem {
+  id: number;
+  name: string;
+  stock: number;
+  priceCents: number;
+}
+
+export interface AdminOutOfStockItem {
+  id: number;
+  name: string;
+  priceCents: number;
+}
+
 export interface AdminOrder {
   id: number;
   userId: number;

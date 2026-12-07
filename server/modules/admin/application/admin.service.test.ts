@@ -52,6 +52,15 @@ function createRepository(
         outOfStock: 0,
       };
     },
+    async getInventory() {
+      return [];
+    },
+    async getLowStock() {
+      return [];
+    },
+    async getOutOfStock() {
+      return [];
+    },
     async getUsers(query) {
       return { items: [], total: 0, page: query.page, pageSize: query.pageSize };
     },
@@ -82,6 +91,36 @@ function createRepository(
     ...overrides,
   };
 }
+
+test("admin inventory service delegates lists and annotates the low-stock threshold", async () => {
+  const inventory = [
+    { id: 1, name: "Chair", stock: 2, priceCents: 15000 },
+    { id: 2, name: "Table", stock: 10, priceCents: 32000 },
+  ];
+  const outOfStock = [{ id: 3, name: "Lamp", priceCents: 8000 }];
+  const thresholds: number[] = [];
+  const service = createAdminService({
+    repository: createRepository({
+      async getInventory() {
+        return inventory;
+      },
+      async getLowStock(threshold) {
+        thresholds.push(threshold);
+        return [inventory[0]!];
+      },
+      async getOutOfStock() {
+        return outOfStock;
+      },
+    }),
+    audit: () => undefined,
+  });
+
+  assert.deepEqual(await service.getInventory(), inventory);
+  assert.deepEqual(await service.getLowStock(), [{ ...inventory[0], threshold: 5 }]);
+  assert.deepEqual(await service.getLowStock(3), [{ ...inventory[0], threshold: 3 }]);
+  assert.deepEqual(await service.getOutOfStock(), outOfStock);
+  assert.deepEqual(thresholds, [5, 3]);
+});
 
 test("admin order search maps SP-prefixed and zero-padded IDs to the repository", async () => {
   const criteria: AdminOrderListCriteria[] = [];

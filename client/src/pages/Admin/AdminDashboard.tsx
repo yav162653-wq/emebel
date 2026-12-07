@@ -9,6 +9,7 @@ import { PremiumButton } from "@/shared/components/PremiumButton";
 import { AdminSidebar, type AdminTab } from "@/modules/admin/ui/AdminSidebar";
 import { OverviewTab } from "@/modules/admin/ui/OverviewTab";
 import { ProductsTab } from "@/modules/admin/ui/ProductsTab";
+import { InventoryTab } from "@/modules/admin/ui/InventoryTab";
 import { UsersTab } from "@/modules/admin/ui/UsersTab";
 import { OrdersTab } from "@/modules/admin/ui/OrdersTab";
 import { AccountSettingsTab, type AccountSettingsTabProps } from "@/pages/Account/sections/AccountSettingsTab";
@@ -17,6 +18,7 @@ import { changePassword, requestAccountLink, updateProfile } from "@/api/account
 function TabContent({ tab, settings }: { tab: AdminTab; settings: AccountSettingsTabProps }) {
   if (tab === "overview") return <OverviewTab />;
   if (tab === "products") return <ProductsTab />;
+  if (tab === "inventory") return <InventoryTab />;
   if (tab === "users")    return <UsersTab />;
   if (tab === "orders")   return <OrdersTab />;
   if (tab === "settings") {

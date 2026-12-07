@@ -36,6 +36,9 @@ export function useAdminProductUpdate() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/products"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/inventory"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/inventory/low-stock"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/inventory/out-of-stock"] });
       toast({ title: "Product updated", description: "Changes saved successfully." });
     },
     onError: () => {
@@ -53,6 +56,9 @@ export function useAdminProductCreate() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/products"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/inventory"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/inventory/low-stock"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/inventory/out-of-stock"] });
       toast({ title: "Product created", description: "Product was added to the catalog." });
     },
     onError: () => {

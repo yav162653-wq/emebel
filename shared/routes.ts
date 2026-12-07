@@ -26,6 +26,9 @@ export type {
 export type {
   CreateOrderHeaders,
   AdminStatsResponse,
+  AdminInventoryItem,
+  AdminLowStockItem,
+  AdminOutOfStockItem,
   AdminListQuery,
   AdminOrderListQuery,
   AdminProductCreate,

@@ -4,6 +4,9 @@ import { apiSpec } from "../../api-spec/src";
 import {
   apiErrorSchema,
   adminProductCreateSchema,
+  adminInventoryItemSchema,
+  adminLowStockItemSchema,
+  adminOutOfStockItemSchema,
   createOrderHeadersSchema,
   csrfTokenResponseSchema,
   externalIdentitySchema,
@@ -105,6 +108,29 @@ test("admin product creation contract validates supported product fields", () =>
   assert.deepEqual(
     [apiSpec.admin.createProduct.method, apiSpec.admin.createProduct.path],
     ["POST", "/api/admin/products"],
+  );
+});
+
+test("admin inventory contracts validate the three inventory response shapes", () => {
+  const item = { id: 8, name: "Chair", stock: 2, priceCents: 12500 };
+  const lowStockItem = { ...item, threshold: 5 };
+  const outOfStockItem = { id: 9, name: "Lamp", priceCents: 5000 };
+
+  assert.deepEqual(adminInventoryItemSchema.parse(item), item);
+  assert.deepEqual(adminLowStockItemSchema.parse(lowStockItem), lowStockItem);
+  assert.deepEqual(adminOutOfStockItemSchema.parse(outOfStockItem), outOfStockItem);
+  assert.equal(adminLowStockItemSchema.safeParse({ ...item, threshold: 0 }).success, false);
+  assert.deepEqual(
+    [
+      apiSpec.admin.inventory.path,
+      apiSpec.admin.lowStock.path,
+      apiSpec.admin.outOfStock.path,
+    ],
+    [
+      "/api/admin/inventory",
+      "/api/admin/inventory/low-stock",
+      "/api/admin/inventory/out-of-stock",
+    ],
   );
 });
 

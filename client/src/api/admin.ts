@@ -2,9 +2,12 @@ import {
   api,
   buildUrl,
   type AdminListQuery,
+  type AdminInventoryItem,
+  type AdminLowStockItem,
   type AdminOrder,
   type AdminOrderListQuery,
   type AdminOrderListResponse,
+  type AdminOutOfStockItem,
   type AdminProductCreate,
   type AdminStatsResponse,
   type AdminUserListResponse,
@@ -27,6 +30,18 @@ function queryUrl(path: string, values: Record<string, string | number | undefin
 
 export async function fetchAdminStats(): Promise<AdminStats> {
   return apiFetchJson(api.admin.stats.path, api.admin.stats.responses[200]);
+}
+
+export async function fetchAdminInventory(): Promise<AdminInventoryItem[]> {
+  return apiFetchJson(api.admin.inventory.path, api.admin.inventory.responses[200]);
+}
+
+export async function fetchAdminLowStock(): Promise<AdminLowStockItem[]> {
+  return apiFetchJson(api.admin.lowStock.path, api.admin.lowStock.responses[200]);
+}
+
+export async function fetchAdminOutOfStock(): Promise<AdminOutOfStockItem[]> {
+  return apiFetchJson(api.admin.outOfStock.path, api.admin.outOfStock.responses[200]);
 }
 
 export async function fetchAdminUsers(

@@ -27,10 +27,16 @@ function createClient() {
   };
   const calls: {
     rawSql?: string;
+    inventoryQueries: unknown[];
     productCreateData?: ProductCreate;
     orderQuery?: Parameters<AdminPrismaClient["order"]["findMany"]>[0];
     orderCounts: Array<Parameters<AdminPrismaClient["order"]["count"]>[0]>;
-  } = { orderCounts: [] };
+  } = { inventoryQueries: [], orderCounts: [] };
+  const inventoryProducts = [
+    { id: 2, name: "Sold out table", stock: 0, price: 50000 },
+    { id: 3, name: "Low stock chair", stock: 2, price: 15000 },
+    { id: 1, name: "Available lamp", stock: 10, price: 8000 },
+  ];
   const client: AdminPrismaClient = {
     $queryRaw: async (query) => {
       calls.rawSql = query.join("");
@@ -49,6 +55,17 @@ function createClient() {
       create: async ({ data }) => {
         calls.productCreateData = data;
         return { ...createdProduct, ...data };
+      },
+      findMany: async (args) => {
+        calls.inventoryQueries.push(args);
+        const stockFilter = args.where?.stock;
+        return inventoryProducts
+          .filter(({ stock }) => {
+            if (stockFilter?.equals !== undefined) return stock === stockFilter.equals;
+            return (stockFilter?.gt === undefined || stock > stockFilter.gt)
+              && (stockFilter?.lte === undefined || stock <= stockFilter.lte);
+          })
+          .sort((left, right) => left.stock - right.stock);
       },
       findUnique: async () => null,
       update: async () => {
@@ -83,6 +100,40 @@ function createClient() {
   };
   return { client, calls };
 }
+
+test("inventory repository selects, filters, sorts, and maps product prices to cents", async () => {
+  const { client, calls } = createClient();
+  const repository = new PrismaAdminRepository(client);
+  const select = { id: true, name: true, stock: true, price: true };
+
+  assert.deepEqual(await repository.getInventory(), [
+    { id: 2, name: "Sold out table", stock: 0, priceCents: 50000 },
+    { id: 3, name: "Low stock chair", stock: 2, priceCents: 15000 },
+    { id: 1, name: "Available lamp", stock: 10, priceCents: 8000 },
+  ]);
+  assert.deepEqual(calls.inventoryQueries[0], {
+    select,
+    orderBy: { stock: "asc" },
+  });
+
+  assert.deepEqual(await repository.getLowStock(5), [
+    { id: 3, name: "Low stock chair", stock: 2, priceCents: 15000 },
+  ]);
+  assert.deepEqual(calls.inventoryQueries[1], {
+    select,
+    where: { stock: { lte: 5, gt: 0 } },
+    orderBy: { stock: "asc" },
+  });
+
+  assert.deepEqual(await repository.getOutOfStock(), [
+    { id: 2, name: "Sold out table", priceCents: 50000 },
+  ]);
+  assert.deepEqual(calls.inventoryQueries[2], {
+    select,
+    where: { stock: { equals: 0 } },
+    orderBy: { stock: "asc" },
+  });
+});
 
 test("product creation persists the domain product fields through Prisma", async () => {
   const { client, calls } = createClient();

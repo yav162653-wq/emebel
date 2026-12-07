@@ -25,6 +25,19 @@ export function createAdminService({ repository, audit }: AdminServiceDependenci
       return repository.getStats();
     },
 
+    getInventory() {
+      return repository.getInventory();
+    },
+
+    async getLowStock(threshold = 5) {
+      const items = await repository.getLowStock(threshold);
+      return items.map((item) => ({ ...item, threshold }));
+    },
+
+    getOutOfStock() {
+      return repository.getOutOfStock();
+    },
+
     getUsers(query: AdminListQuery) {
       return repository.getUsers(query);
     },

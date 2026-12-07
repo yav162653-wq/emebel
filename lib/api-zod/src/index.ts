@@ -192,6 +192,23 @@ export const adminStatsResponseSchema = z.object({
   outOfStock: z.number().int().nonnegative(),
 });
 
+export const adminInventoryItemSchema = z.object({
+  id: z.number().int().positive(),
+  name: z.string(),
+  stock: z.number().int().nonnegative(),
+  priceCents: z.number().nonnegative(),
+});
+
+export const adminLowStockItemSchema = adminInventoryItemSchema.extend({
+  threshold: z.number().int().positive(),
+});
+
+export const adminOutOfStockItemSchema = z.object({
+  id: z.number().int().positive(),
+  name: z.string(),
+  priceCents: z.number().nonnegative(),
+});
+
 export const adminUserResponseSchema = z.object({
   id: z.number().int().positive(),
   username: z.string().nullable(),
@@ -389,6 +406,9 @@ export type OrderResponse = z.infer<typeof orderResponseSchema>;
 export type OrderListResponse = z.infer<typeof orderListResponseSchema>;
 export type AdminOrderResponse = z.infer<typeof adminOrderResponseSchema>;
 export type AdminStatsResponse = z.infer<typeof adminStatsResponseSchema>;
+export type AdminInventoryItem = z.infer<typeof adminInventoryItemSchema>;
+export type AdminLowStockItem = z.infer<typeof adminLowStockItemSchema>;
+export type AdminOutOfStockItem = z.infer<typeof adminOutOfStockItemSchema>;
 export type AdminUserResponse = z.infer<typeof adminUserResponseSchema>;
 export type AdminUserListResponse = z.infer<typeof adminUserListResponseSchema>;
 export type AdminOrderListResponse = z.infer<typeof adminOrderListResponseSchema>;

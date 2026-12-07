@@ -31,6 +31,30 @@ export function createAdminRouter(
   );
 
   router.get(
+    "/inventory",
+    asyncHandler(async (_req, res) => {
+      const inventory = await service.getInventory();
+      res.json(inventory);
+    })
+  );
+
+  router.get(
+    "/inventory/low-stock",
+    asyncHandler(async (_req, res) => {
+      const lowStock = await service.getLowStock();
+      res.json(lowStock);
+    })
+  );
+
+  router.get(
+    "/inventory/out-of-stock",
+    asyncHandler(async (_req, res) => {
+      const outOfStock = await service.getOutOfStock();
+      res.json(outOfStock);
+    })
+  );
+
+  router.get(
     "/users",
     asyncHandler(async (_req, res) => {
       const query = adminListQuerySchema.parse(_req.query);

@@ -14,6 +14,10 @@ import {
   productResponseSchema,
 } from "../../../../lib/api-zod/src";
 import type { AuditEvent } from "../../audit/domain/audit.entity";
+import type {
+  AdminInventoryItem,
+  AdminOutOfStockItem,
+} from "../domain/admin.entity";
 
 export type GetAdminUsersQuery = z.infer<typeof adminListQuerySchema>;
 export type GetAdminOrdersQuery = z.infer<typeof adminOrderListQuerySchema>;
@@ -27,6 +31,11 @@ export type AdminUsersResponseDto = z.infer<typeof adminUserListResponseSchema>;
 export type AdminOrderResponseDto = z.infer<typeof adminOrderResponseSchema>;
 export type AdminOrdersResponseDto = z.infer<typeof adminOrderListResponseSchema>;
 export type AdminProductResponseDto = z.infer<typeof productResponseSchema>;
+export type InventoryItemDto = AdminInventoryItem;
+export interface LowStockItemDto extends InventoryItemDto {
+  threshold: number;
+}
+export type OutOfStockItemDto = AdminOutOfStockItem;
 
 export interface AdminMutationContext {
   actorId: number;

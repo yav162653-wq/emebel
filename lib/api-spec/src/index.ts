@@ -4,6 +4,9 @@ import {
   adminOrderListResponseSchema,
   adminOrderStatusUpdateSchema,
   adminListQuerySchema,
+  adminInventoryItemSchema,
+  adminLowStockItemSchema,
+  adminOutOfStockItemSchema,
   adminProductCreateSchema,
   adminProductUpdateSchema,
   adminStatsResponseSchema,
@@ -263,6 +266,21 @@ export const apiSpec = {
       method: "GET" as const,
       path: "/api/admin/stats",
       responses: { 200: adminStatsResponseSchema, 401: apiErrorSchema, 403: apiErrorSchema },
+    },
+    inventory: {
+      method: "GET" as const,
+      path: "/api/admin/inventory",
+      responses: { 200: z.array(adminInventoryItemSchema), 401: apiErrorSchema, 403: apiErrorSchema },
+    },
+    lowStock: {
+      method: "GET" as const,
+      path: "/api/admin/inventory/low-stock",
+      responses: { 200: z.array(adminLowStockItemSchema), 401: apiErrorSchema, 403: apiErrorSchema },
+    },
+    outOfStock: {
+      method: "GET" as const,
+      path: "/api/admin/inventory/out-of-stock",
+      responses: { 200: z.array(adminOutOfStockItemSchema), 401: apiErrorSchema, 403: apiErrorSchema },
     },
     users: {
       method: "GET" as const,
