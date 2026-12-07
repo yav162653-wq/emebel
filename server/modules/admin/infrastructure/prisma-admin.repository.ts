@@ -1,6 +1,10 @@
 import { db } from "../../../db/client";
 import { adminOrderSelect } from "../../orders/infrastructure/orders.select";
-import type { AdminListQuery, OrderStatus } from "../../../../lib/api-zod/src";
+import type {
+  AdminCustomerListQuery,
+  AdminListQuery,
+  OrderStatus,
+} from "../../../../lib/api-zod/src";
 import type {
   AdminOrder,
   AdminOrderListCriteria,
@@ -8,10 +12,49 @@ import type {
   AdminUser,
   AdminInventoryItem,
   AdminOutOfStockItem,
+  AdminCustomerOrder,
   ProductCreate,
   ProductUpdate,
 } from "../domain/admin.entity";
 import type { AdminRepository } from "../domain/admin.repository";
+
+type AdminCustomerWhere = {
+  id?: number;
+  role: "user";
+  OR?: Array<
+    | { name: { contains: string; mode: "insensitive" } }
+    | { email: { contains: string; mode: "insensitive" } }
+    | { username: { contains: string; mode: "insensitive" } }
+  >;
+};
+
+const adminCustomerSelect = {
+  id: true,
+  username: true,
+  email: true,
+  name: true,
+  createdAt: true,
+  _count: { select: { orders: true } },
+} as const;
+
+const adminCustomerOrderSelect = {
+  id: true,
+  status: true,
+  total: true,
+  createdAt: true,
+  items: { select: { productId: true, quantity: true, price: true } },
+} as const;
+
+interface AdminCustomerRecord {
+  id: number;
+  username: string | null;
+  email: string | null;
+  name: string;
+  createdAt: Date;
+  _count: { orders: number };
+}
+
+type AdminCustomerOrderRecord = AdminCustomerOrder;
 
 export type InventoryAggregate = {
   productCount: string;
@@ -41,13 +84,24 @@ interface AdminInventoryProductRecord {
 export interface AdminPrismaClient {
   $queryRaw(query: TemplateStringsArray): Promise<InventoryAggregate[]>;
   user: {
-    count(): Promise<number>;
-    findMany(args: {
+    count(args?: { where?: AdminCustomerWhere }): Promise<number>;
+    findManyUsers(args: {
       select: { id: true; username: true; name: true; role: true };
       orderBy: { id: "asc" };
       skip: number;
       take: number;
     }): Promise<AdminUser[]>;
+    findManyCustomers(args: {
+      where: AdminCustomerWhere;
+      select: typeof adminCustomerSelect;
+      orderBy: { createdAt: "desc" };
+      skip: number;
+      take: number;
+    }): Promise<AdminCustomerRecord[]>;
+    findFirst(args: {
+      where: { id: number; role: "user" };
+      select: typeof adminCustomerSelect;
+    }): Promise<AdminCustomerRecord | null>;
   };
   product: {
     create(args: { data: ProductCreate }): Promise<AdminProduct>;
@@ -60,7 +114,12 @@ export interface AdminPrismaClient {
     update(args: { where: { id: number }; data: ProductUpdate }): Promise<AdminProduct>;
   };
   order: {
-    findMany(args: {
+    findManyCustomerOrders(args: {
+      where: { userId: number };
+      select: typeof adminCustomerOrderSelect;
+      orderBy: { createdAt: "desc" };
+    }): Promise<AdminCustomerOrderRecord[]>;
+    findManyAdminOrders(args: {
       where: AdminOrderWhere;
       select: typeof adminOrderSelect;
       orderBy: Array<{ createdAt: "desc" } | { id: "desc" }>;
@@ -84,8 +143,10 @@ export interface AdminPrismaClient {
 const defaultClient: AdminPrismaClient = {
   $queryRaw: (query) => db.$queryRaw<InventoryAggregate[]>(query),
   user: {
-    count: () => db.user.count(),
-    findMany: (args) => db.user.findMany(args),
+    count: (args) => db.user.count(args),
+    findManyUsers: (args) => db.user.findMany(args),
+    findManyCustomers: (args) => db.user.findMany(args),
+    findFirst: (args) => db.user.findFirst(args),
   },
   product: {
     create: (args) => db.product.create(args),
@@ -94,7 +155,8 @@ const defaultClient: AdminPrismaClient = {
     update: (args) => db.product.update(args),
   },
   order: {
-    findMany: (args) => db.order.findMany(args),
+    findManyCustomerOrders: (args) => db.order.findMany(args),
+    findManyAdminOrders: (args) => db.order.findMany(args),
     count: (args) => db.order.count(args),
     aggregate: (args) => db.order.aggregate(args),
     findUnique: (args) => db.order.findUnique(args),
@@ -161,7 +223,7 @@ export class PrismaAdminRepository implements AdminRepository {
 
   async getUsers({ page, pageSize }: AdminListQuery) {
     const [items, total] = await Promise.all([
-      this.client.user.findMany({
+      this.client.user.findManyUsers({
         select: { id: true, username: true, name: true, role: true },
         orderBy: { id: "asc" },
         skip: (page - 1) * pageSize,
@@ -171,6 +233,62 @@ export class PrismaAdminRepository implements AdminRepository {
     ]);
 
     return { items, total, page, pageSize };
+  }
+
+  async findCustomers({ page, pageSize, search }: AdminCustomerListQuery) {
+    const where: AdminCustomerWhere = {
+      role: "user",
+      ...(search ? {
+        OR: [
+          { name: { contains: search, mode: "insensitive" } },
+          { email: { contains: search, mode: "insensitive" } },
+          { username: { contains: search, mode: "insensitive" } },
+        ],
+      } : {}),
+    };
+    const customers = await this.client.user.findManyCustomers({
+      where,
+      select: adminCustomerSelect,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    });
+    return customers.map(({ _count, ...customer }) => ({
+      ...customer,
+      orderCount: _count.orders,
+    }));
+  }
+
+  countCustomers({ search }: AdminCustomerListQuery) {
+    const where: AdminCustomerWhere = {
+      role: "user",
+      ...(search ? {
+        OR: [
+          { name: { contains: search, mode: "insensitive" } },
+          { email: { contains: search, mode: "insensitive" } },
+          { username: { contains: search, mode: "insensitive" } },
+        ],
+      } : {}),
+    };
+    return this.client.user.count({ where });
+  }
+
+  async findCustomerById(id: number) {
+    const customer = await this.client.user.findFirst({
+      where: { id, role: "user" },
+      select: adminCustomerSelect,
+    });
+    if (!customer) return null;
+    const { _count, ...record } = customer;
+    return { ...record, orderCount: _count.orders };
+  }
+
+  findCustomerOrders(id: number) {
+    return this.client.order.findManyCustomerOrders({
+      where: { userId: id },
+      select: adminCustomerOrderSelect,
+      orderBy: { createdAt: "desc" },
+    });
   }
 
   async getInventory(): Promise<AdminInventoryItem[]> {
@@ -239,7 +357,7 @@ export class PrismaAdminRepository implements AdminRepository {
       shippedCount,
       deliveredCount,
     ] = await Promise.all([
-      this.client.order.findMany({
+      this.client.order.findManyAdminOrders({
         where,
         select: adminOrderSelect,
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],

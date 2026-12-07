@@ -7,6 +7,9 @@ import {
   adminInventoryItemSchema,
   adminLowStockItemSchema,
   adminOutOfStockItemSchema,
+  adminCustomerListQuerySchema,
+  adminCustomerListResponseSchema,
+  adminCustomerOrdersResponseSchema,
   createOrderHeadersSchema,
   csrfTokenResponseSchema,
   externalIdentitySchema,
@@ -108,6 +111,44 @@ test("admin product creation contract validates supported product fields", () =>
   assert.deepEqual(
     [apiSpec.admin.createProduct.method, apiSpec.admin.createProduct.path],
     ["POST", "/api/admin/products"],
+  );
+});
+
+test("admin customer contracts validate list queries and customer order shapes", () => {
+  assert.deepEqual(
+    adminCustomerListQuerySchema.parse({ page: "2", pageSize: "10", search: "member" }),
+    { page: 2, pageSize: 10, search: "member" },
+  );
+  assert.equal(adminCustomerListQuerySchema.safeParse({ pageSize: "101" }).success, false);
+  const payload = {
+    customers: [{
+      id: 42,
+      username: "member",
+      email: "member@example.com",
+      name: "Member",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      orderCount: 2,
+    }],
+    total: 1,
+    page: 1,
+    pageSize: 25,
+  };
+  assert.deepEqual(adminCustomerListResponseSchema.parse(payload), payload);
+  assert.deepEqual(
+    adminCustomerOrdersResponseSchema.parse([{
+      id: 11,
+      status: "Processing",
+      total: 2500,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      items: [{ productId: 8, quantity: 1, price: 2500 }],
+    }]),
+    [{
+      id: 11,
+      status: "Processing",
+      total: 2500,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      items: [{ productId: 8, quantity: 1, price: 2500 }],
+    }],
   );
 });
 

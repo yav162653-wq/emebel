@@ -5,6 +5,7 @@ import type {
   AdminMutationContext,
   AdminAuditPort,
   CreateAdminProduct,
+  CustomerListQueryDto,
 } from "./admin.dto";
 import type {
   AdminOrderListCriteria,
@@ -40,6 +41,38 @@ export function createAdminService({ repository, audit }: AdminServiceDependenci
 
     getUsers(query: AdminListQuery) {
       return repository.getUsers(query);
+    },
+
+    async getCustomers(query: CustomerListQueryDto) {
+      const [customers, total] = await Promise.all([
+        repository.findCustomers(query),
+        repository.countCustomers(query),
+      ]);
+      return {
+        customers: customers.map(({ createdAt, ...customer }) => ({
+          ...customer,
+          createdAt: createdAt.toISOString(),
+        })),
+        total,
+        page: query.page,
+        pageSize: query.pageSize,
+      };
+    },
+
+    async getCustomerById(id: number) {
+      const customer = await repository.findCustomerById(id);
+      if (!customer) throw new NotFoundError("Customer");
+      return { ...customer, createdAt: customer.createdAt.toISOString() };
+    },
+
+    async getCustomerOrders(id: number) {
+      const customer = await repository.findCustomerById(id);
+      if (!customer) throw new NotFoundError("Customer");
+      const orders = await repository.findCustomerOrders(id);
+      return orders.map(({ createdAt, ...order }) => ({
+        ...order,
+        createdAt: createdAt.toISOString(),
+      }));
     },
 
     async createProduct(

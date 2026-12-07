@@ -1,4 +1,8 @@
-import type { AdminListQuery, OrderStatus } from "../../../../lib/api-zod/src";
+import type {
+  AdminCustomerListQuery,
+  AdminListQuery,
+  OrderStatus,
+} from "../../../../lib/api-zod/src";
 import type {
   AdminOrder,
   AdminOrderListCriteria,
@@ -6,6 +10,8 @@ import type {
   AdminStats,
   AdminInventoryItem,
   AdminOutOfStockItem,
+  AdminCustomer,
+  AdminCustomerOrder,
   OrderListResult,
   ProductCreate,
   ProductUpdate,
@@ -18,6 +24,10 @@ export interface AdminRepository {
   getLowStock(threshold: number): Promise<AdminInventoryItem[]>;
   getOutOfStock(): Promise<AdminOutOfStockItem[]>;
   getUsers(query: AdminListQuery): Promise<UserListResult>;
+  findCustomers(query: AdminCustomerListQuery): Promise<AdminCustomer[]>;
+  countCustomers(query: AdminCustomerListQuery): Promise<number>;
+  findCustomerById(id: number): Promise<AdminCustomer | null>;
+  findCustomerOrders(id: number): Promise<AdminCustomerOrder[]>;
   createProduct(data: ProductCreate): Promise<AdminProduct>;
   updateProduct(id: number, data: ProductUpdate): Promise<AdminProduct | null>;
   getAllOrders(criteria: AdminOrderListCriteria): Promise<OrderListResult>;

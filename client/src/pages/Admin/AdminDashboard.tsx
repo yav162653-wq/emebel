@@ -10,6 +10,7 @@ import { AdminSidebar, type AdminTab } from "@/modules/admin/ui/AdminSidebar";
 import { OverviewTab } from "@/modules/admin/ui/OverviewTab";
 import { ProductsTab } from "@/modules/admin/ui/ProductsTab";
 import { InventoryTab } from "@/modules/admin/ui/InventoryTab";
+import { CustomersTab } from "@/modules/admin/ui/CustomersTab";
 import { UsersTab } from "@/modules/admin/ui/UsersTab";
 import { OrdersTab } from "@/modules/admin/ui/OrdersTab";
 import { AccountSettingsTab, type AccountSettingsTabProps } from "@/pages/Account/sections/AccountSettingsTab";
@@ -19,6 +20,7 @@ function TabContent({ tab, settings }: { tab: AdminTab; settings: AccountSetting
   if (tab === "overview") return <OverviewTab />;
   if (tab === "products") return <ProductsTab />;
   if (tab === "inventory") return <InventoryTab />;
+  if (tab === "customers") return <CustomersTab />;
   if (tab === "users")    return <UsersTab />;
   if (tab === "orders")   return <OrdersTab />;
   if (tab === "settings") {

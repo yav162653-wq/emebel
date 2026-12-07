@@ -49,7 +49,9 @@ function createClient() {
     },
     user: {
       count: async () => 4,
-      findMany: async () => [],
+      findManyUsers: async () => [],
+      findManyCustomers: async () => [],
+      findFirst: async () => null,
     },
     product: {
       create: async ({ data }) => {
@@ -73,7 +75,8 @@ function createClient() {
       },
     },
     order: {
-      findMany: async (query) => {
+      findManyCustomerOrders: async () => [],
+      findManyAdminOrders: async (query) => {
         calls.orderQuery = query;
         return [];
       },

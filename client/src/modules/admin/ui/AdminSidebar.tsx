@@ -1,13 +1,14 @@
-import { BarChart3, Boxes, ChevronRight, LogOut, Package, Settings, ShoppingBag, Users } from "lucide-react";
+import { BarChart3, Boxes, ChevronRight, LogOut, Package, Settings, ShoppingBag, UserRound, Users } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 
-export type AdminTab = "overview" | "products" | "inventory" | "users" | "orders" | "settings";
+export type AdminTab = "overview" | "products" | "inventory" | "customers" | "users" | "orders" | "settings";
 
 const NAV_ITEMS: { id: AdminTab; label: string; icon: React.ElementType }[] = [
   { id: "overview",  label: "Overview",  icon: BarChart3   },
   { id: "products",  label: "Products",  icon: Package     },
   { id: "inventory", label: "Inventory", icon: Boxes       },
+  { id: "customers", label: "Customers", icon: UserRound   },
   { id: "orders",    label: "Orders",    icon: ShoppingBag },
   { id: "users",     label: "Users",     icon: Users       },
   { id: "settings",  label: "Settings",  icon: Settings    },

@@ -58,6 +58,23 @@ function createService(): {
       listQueries.push(query);
       return { items: [], total: 0, page: query.page, pageSize: query.pageSize };
     },
+    async getCustomers(query) {
+      listQueries.push(query);
+      return { customers: [], total: 0, page: query.page, pageSize: query.pageSize };
+    },
+    async getCustomerById(id) {
+      return {
+        id,
+        username: "member",
+        email: "member@example.com",
+        name: "Member",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        orderCount: 1,
+      };
+    },
+    async getCustomerOrders(id) {
+      return [{ id, status: "Processing", total: 2500, createdAt: "2026-01-01T00:00:00.000Z", items: [] }];
+    },
     async createProduct(data, context) {
       createdProducts.push(data);
       mutationContexts.push(context);
@@ -148,6 +165,40 @@ test("admin routes return data and accept supported order status updates", async
   assert.equal(status.status, 200);
   assert.equal((await status.json()).status, "Shipped");
   assert.deepEqual(updatedStatuses, ["Shipped"]);
+});
+
+test("admin customer routes return paginated customers, detail, and orders", async (t) => {
+  const { service } = createService();
+  service.getCustomers = async (query) => ({
+    customers: [{
+      id: 42,
+      username: "member",
+      email: "member@example.com",
+      name: "Member",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      orderCount: 2,
+    }],
+    total: 1,
+    page: query.page,
+    pageSize: query.pageSize,
+  });
+  const baseUrl = await startHttpTestServer(
+    t,
+    createAdminRouter(service, allowAdmin),
+    { mountPath: "/api/admin", userId: 42 },
+  );
+
+  const customers = await fetch(`${baseUrl}/api/admin/customers?page=1&pageSize=25&search=member`);
+  assert.equal(customers.status, 200);
+  assert.equal((await customers.json()).total, 1);
+
+  const detail = await fetch(`${baseUrl}/api/admin/customers/42`);
+  assert.equal(detail.status, 200);
+  assert.equal((await detail.json()).name, "Member");
+
+  const orders = await fetch(`${baseUrl}/api/admin/customers/42/orders`);
+  assert.equal(orders.status, 200);
+  assert.equal((await orders.json()).length, 1);
 });
 
 test("admin inventory routes return inventory, low-stock, and out-of-stock items", async (t) => {

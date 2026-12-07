@@ -8,6 +8,7 @@ import {
   adminProductUpdateSchema,
   adminOrderStatusUpdateSchema,
   adminListQuerySchema,
+  adminCustomerListQuerySchema,
   adminOrderListQuerySchema,
   idParamSchema,
 } from "../../../../lib/api-zod/src";
@@ -60,6 +61,33 @@ export function createAdminRouter(
       const query = adminListQuerySchema.parse(_req.query);
       const users = await service.getUsers(query);
       res.json(users);
+    })
+  );
+
+  router.get(
+    "/customers",
+    asyncHandler(async (req, res) => {
+      const query = adminCustomerListQuerySchema.parse(req.query);
+      const customers = await service.getCustomers(query);
+      res.json(customers);
+    })
+  );
+
+  router.get(
+    "/customers/:id/orders",
+    asyncHandler(async (req, res) => {
+      const id = idParamSchema.parse(req.params.id);
+      const orders = await service.getCustomerOrders(id);
+      res.json(orders);
+    })
+  );
+
+  router.get(
+    "/customers/:id",
+    asyncHandler(async (req, res) => {
+      const id = idParamSchema.parse(req.params.id);
+      const customer = await service.getCustomerById(id);
+      res.json(customer);
     })
   );
 

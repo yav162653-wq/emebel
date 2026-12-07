@@ -1,6 +1,9 @@
 import type { z } from "zod";
 import {
   adminListQuerySchema,
+  adminCustomerListQuerySchema,
+  adminCustomerResponseSchema,
+  adminCustomerOrderSchema,
   adminOrderListQuerySchema,
   adminOrderListResponseSchema,
   adminOrderResponseSchema,
@@ -20,6 +23,9 @@ import type {
 } from "../domain/admin.entity";
 
 export type GetAdminUsersQuery = z.infer<typeof adminListQuerySchema>;
+export type CustomerListQueryDto = z.infer<typeof adminCustomerListQuerySchema>;
+export type CustomerDto = z.infer<typeof adminCustomerResponseSchema>;
+export type CustomerOrderDto = z.infer<typeof adminCustomerOrderSchema>;
 export type GetAdminOrdersQuery = z.infer<typeof adminOrderListQuerySchema>;
 export type CreateAdminProduct = z.infer<typeof adminProductCreateSchema>;
 export type UpdateAdminProduct = z.infer<typeof adminProductUpdateSchema>;

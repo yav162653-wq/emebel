@@ -50,6 +50,27 @@ export interface AdminUser {
   role: string;
 }
 
+export interface AdminCustomer {
+  id: number;
+  username: string | null;
+  email: string | null;
+  name: string;
+  createdAt: Date;
+  orderCount: number;
+}
+
+export interface AdminCustomerOrder {
+  id: number;
+  status: string;
+  total: number;
+  createdAt: Date;
+  items: Array<{
+    productId: number;
+    quantity: number;
+    price: number;
+  }>;
+}
+
 export interface UserListResult {
   items: AdminUser[];
   total: number;

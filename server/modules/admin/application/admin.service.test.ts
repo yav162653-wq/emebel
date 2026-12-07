@@ -64,6 +64,18 @@ function createRepository(
     async getUsers(query) {
       return { items: [], total: 0, page: query.page, pageSize: query.pageSize };
     },
+    async findCustomers(query) {
+      return [];
+    },
+    async countCustomers(query) {
+      return 0;
+    },
+    async findCustomerById() {
+      return null;
+    },
+    async findCustomerOrders() {
+      return [];
+    },
     async createProduct(data) {
       return { ...product, ...data };
     },
@@ -91,6 +103,44 @@ function createRepository(
     ...overrides,
   };
 }
+
+test("admin customer service combines list counts and serializes customer dates", async () => {
+  const service = createAdminService({
+    repository: createRepository({
+      async findCustomers(query) {
+        return [{
+          id: 42,
+          username: "member",
+          email: "member@example.com",
+          name: "Member",
+          createdAt: new Date("2026-01-01T00:00:00.000Z"),
+          orderCount: 2,
+        }];
+      },
+      async countCustomers() {
+        return 1;
+      },
+    }),
+    audit: () => undefined,
+  });
+
+  assert.deepEqual(
+    await service.getCustomers({ page: 2, pageSize: 10, search: "member" }),
+    {
+      customers: [{
+        id: 42,
+        username: "member",
+        email: "member@example.com",
+        name: "Member",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        orderCount: 2,
+      }],
+      total: 1,
+      page: 2,
+      pageSize: 10,
+    },
+  );
+});
 
 test("admin inventory service delegates lists and annotates the low-stock threshold", async () => {
   const inventory = [

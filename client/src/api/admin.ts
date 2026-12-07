@@ -10,6 +10,10 @@ import {
   type AdminOutOfStockItem,
   type AdminProductCreate,
   type AdminStatsResponse,
+  type AdminCustomerListQuery,
+  type AdminCustomerListResponse,
+  type AdminCustomerOrdersResponse,
+  type AdminCustomerResponse,
   type AdminUserListResponse,
   type AdminUserResponse,
   type OrderStatus,
@@ -19,6 +23,7 @@ import { apiFetchJson, apiRequestJson } from "./http";
 
 export type AdminStats = AdminStatsResponse;
 export type AdminUser = AdminUserResponse;
+export type AdminCustomer = AdminCustomerResponse;
 
 function queryUrl(path: string, values: Record<string, string | number | undefined>) {
   const params = new URLSearchParams();
@@ -50,6 +55,26 @@ export async function fetchAdminUsers(
   const query = api.admin.users.query.parse(input);
   const url = queryUrl(api.admin.users.path, query);
   return apiFetchJson(url, api.admin.users.responses[200]);
+}
+
+export async function fetchAdminCustomers(
+  input: Partial<AdminCustomerListQuery> = {},
+): Promise<AdminCustomerListResponse> {
+  const query = api.admin.customers.query.parse(input);
+  const url = queryUrl(api.admin.customers.path, query);
+  return apiFetchJson(url, api.admin.customers.responses[200]);
+}
+
+export async function fetchAdminCustomer(id: number): Promise<AdminCustomer> {
+  const url = buildUrl(api.admin.customer.path, { id });
+  return apiFetchJson(url, api.admin.customer.responses[200]);
+}
+
+export async function fetchAdminCustomerOrders(
+  id: number,
+): Promise<AdminCustomerOrdersResponse> {
+  const url = buildUrl(api.admin.customerOrders.path, { id });
+  return apiFetchJson(url, api.admin.customerOrders.responses[200]);
 }
 
 export async function fetchAdminOrders(

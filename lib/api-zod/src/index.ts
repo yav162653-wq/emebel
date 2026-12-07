@@ -228,6 +228,40 @@ export const adminUserListResponseSchema = z.object({
   pageSize: z.number().int().positive(),
 });
 
+export const adminCustomerListQuerySchema = adminListQuerySchema.extend({
+  search: z.string().trim().max(100).optional(),
+});
+
+export const adminCustomerResponseSchema = z.object({
+  id: z.number().int().positive(),
+  username: z.string().nullable(),
+  email: z.string().nullable(),
+  name: z.string(),
+  createdAt: z.string().datetime(),
+  orderCount: z.number().int().nonnegative(),
+});
+
+export const adminCustomerListResponseSchema = z.object({
+  customers: z.array(adminCustomerResponseSchema),
+  total: z.number().int().nonnegative(),
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive(),
+});
+
+export const adminCustomerOrderSchema = z.object({
+  id: z.number().int().positive(),
+  status: z.string(),
+  total: z.number().int().nonnegative(),
+  createdAt: z.string().datetime(),
+  items: z.array(z.object({
+    productId: z.number().int().positive(),
+    quantity: z.number().int().positive(),
+    price: z.number().int().nonnegative(),
+  })),
+});
+
+export const adminCustomerOrdersResponseSchema = z.array(adminCustomerOrderSchema);
+
 export const adminProductUpdateSchema = z.object({
   stock: z.number().int().min(0).optional(),
   price: z.number().int().positive().optional(),
@@ -411,6 +445,11 @@ export type AdminLowStockItem = z.infer<typeof adminLowStockItemSchema>;
 export type AdminOutOfStockItem = z.infer<typeof adminOutOfStockItemSchema>;
 export type AdminUserResponse = z.infer<typeof adminUserResponseSchema>;
 export type AdminUserListResponse = z.infer<typeof adminUserListResponseSchema>;
+export type AdminCustomerListQuery = z.infer<typeof adminCustomerListQuerySchema>;
+export type AdminCustomerResponse = z.infer<typeof adminCustomerResponseSchema>;
+export type AdminCustomerListResponse = z.infer<typeof adminCustomerListResponseSchema>;
+export type AdminCustomerOrder = z.infer<typeof adminCustomerOrderSchema>;
+export type AdminCustomerOrdersResponse = z.infer<typeof adminCustomerOrdersResponseSchema>;
 export type AdminOrderListResponse = z.infer<typeof adminOrderListResponseSchema>;
 export type AdminListQuery = z.infer<typeof adminListQuerySchema>;
 export type AdminOrderListQuery = z.infer<typeof adminOrderListQuerySchema>;
