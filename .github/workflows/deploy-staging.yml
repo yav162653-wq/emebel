@@ -138,7 +138,11 @@ jobs:
           "${compose[@]}" --profile migrate build --no-cache --pull --build-arg "DEPLOY_SHA=${deploy_sha}" app migrate
           "${compose[@]}" --profile migrate run --rm migrate
 
-          old_app_container="$("${compose[@]}" ps -q app)"
+          old_app_container="$(
+            sudo docker ps --quiet \
+              --filter "label=com.docker.compose.project=emebel-staging" \
+              --filter "label=com.docker.compose.service=app"
+          )"
           if [[ -n "$old_app_container" ]]; then
             sudo docker rm -f "$old_app_container"
           fi
