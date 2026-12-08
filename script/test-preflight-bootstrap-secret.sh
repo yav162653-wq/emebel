@@ -77,8 +77,19 @@ allowed_app = {
 }
 allowed_app_env = {
     "NODE_ENV", "PORT", "DATABASE_URL", "SESSION_SECRET", "APP_ORIGIN",
+    "SESSION_IDLE_TIMEOUT_SECONDS", "SESSION_ABSOLUTE_TIMEOUT_HOURS",
+    "SESSION_MAX_CONCURRENT", "SESSION_TOUCH_INTERVAL_SECONDS",
+    "RATE_LIMIT_STORE", "RATE_LIMIT_PREFIX", "VALKEY_URL",
     "METRICS_TOKEN", "LOG_LEVEL", "AUTH_EMAIL_FROM",
-    "AUTH_MAGIC_LINK_TTL_MINUTES", "RESEND_API_KEY", "GOOGLE_CLIENT_ID",
+    "AUTH_MAGIC_LINK_TTL_MINUTES", "ACCOUNT_LINKING_POLICY",
+    "AUTH_OTP_TTL_SECONDS", "AUTH_OTP_MAX_ATTEMPTS",
+    "AUTH_OTP_DESTINATION_MAX_REQUESTS", "AUTH_OTP_DESTINATION_WINDOW_SECONDS",
+    "AUTH_OTP_IP_MAX_REQUESTS", "AUTH_OTP_IP_WINDOW_SECONDS",
+    "AUTH_LOGIN_RATE_LIMIT_MAX", "AUTH_LOGIN_RATE_LIMIT_WINDOW_SECONDS",
+    "AUTH_OTP_REQUEST_RATE_LIMIT_MAX", "AUTH_OTP_REQUEST_RATE_LIMIT_WINDOW_SECONDS",
+    "AUTH_OTP_VERIFY_RATE_LIMIT_MAX", "AUTH_OTP_VERIFY_RATE_LIMIT_WINDOW_SECONDS",
+    "AUTH_PASSWORD_RESET_RATE_LIMIT_MAX", "AUTH_PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS",
+    "AUTH_OTP_DEV_CODE", "RESEND_API_KEY", "GOOGLE_CLIENT_ID",
     "GOOGLE_CLIENT_SECRET", "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET",
     "TELEGRAM_CLIENT_ID", "TELEGRAM_CLIENT_SECRET", "SHOPIFY_SHOP_DOMAIN",
     "SHOPIFY_STOREFRONT_ACCESS_TOKEN", "OTEL_SERVICE_NAME",
@@ -110,7 +121,7 @@ project_root = next(
     None,
 )
 valid = (
-    set(services) == {"app", "bootstrap", "migrate", "postgres"}
+    set(services) == {"app", "bootstrap", "migrate", "postgres", "valkey"}
     and not config.get("configs")
     and set(config.get("secrets", {})) == {"initial_admin_password"}
     and secret.get("file") == expected_path
@@ -120,6 +131,9 @@ valid = (
     and set(app) <= allowed_app
     and isinstance(app.get("environment"), dict)
     and set(app["environment"]) <= allowed_app_env
+    and app["environment"].get("RATE_LIMIT_STORE") == "valkey"
+    and app["environment"].get("VALKEY_URL", "").startswith(("redis://", "rediss://"))
+    and app["environment"].get("AUTH_OTP_DEV_CODE", "") == ""
     and bootstrap.get("build", {}).get("context") == project_root
     and bootstrap_build.get("target") == "runtime"
     and set(bootstrap_build) <= {"context", "target"}
@@ -218,6 +232,8 @@ POSTGRES_ADMIN_PASSWORD=fake-only
 EMEBEL_APP_PASSWORD=fake-only
 EMEBEL_MIGRATOR_PASSWORD=fake-only
 POSTGRES_DB=emebel_test
+VALKEY_PASSWORD=fake-only
+RATE_LIMIT_PREFIX=preflight-fixture
 SESSION_SECRET=fake-only
 APP_ORIGIN=https://example.invalid
 METRICS_TOKEN=fake-only
@@ -231,6 +247,8 @@ services:
     image: postgres:16
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?required}
+  valkey:
+    image: valkey/valkey:8-alpine
   app:
     build:
       context: .
@@ -240,11 +258,34 @@ services:
       PORT: 5000
       DATABASE_URL: postgresql://emebel_app:${EMEBEL_APP_PASSWORD:?required}@postgres:5432/${POSTGRES_DB:-emebel}
       SESSION_SECRET: ${SESSION_SECRET:?required}
+      SESSION_IDLE_TIMEOUT_SECONDS: "1800"
+      SESSION_ABSOLUTE_TIMEOUT_HOURS: "12"
+      SESSION_MAX_CONCURRENT: "5"
+      SESSION_TOUCH_INTERVAL_SECONDS: "60"
+      RATE_LIMIT_STORE: valkey
+      RATE_LIMIT_PREFIX: ${RATE_LIMIT_PREFIX:?required}
+      VALKEY_URL: redis://default:${VALKEY_PASSWORD:?required}@valkey:6379
       APP_ORIGIN: ${APP_ORIGIN:?required}
       METRICS_TOKEN: ${METRICS_TOKEN:?required}
       LOG_LEVEL: info
       AUTH_EMAIL_FROM: ""
       AUTH_MAGIC_LINK_TTL_MINUTES: 15
+      ACCOUNT_LINKING_POLICY: manual
+      AUTH_OTP_TTL_SECONDS: 300
+      AUTH_OTP_MAX_ATTEMPTS: 5
+      AUTH_OTP_DESTINATION_MAX_REQUESTS: 3
+      AUTH_OTP_DESTINATION_WINDOW_SECONDS: 900
+      AUTH_OTP_IP_MAX_REQUESTS: 10
+      AUTH_OTP_IP_WINDOW_SECONDS: 3600
+      AUTH_LOGIN_RATE_LIMIT_MAX: 10
+      AUTH_LOGIN_RATE_LIMIT_WINDOW_SECONDS: 900
+      AUTH_OTP_REQUEST_RATE_LIMIT_MAX: 5
+      AUTH_OTP_REQUEST_RATE_LIMIT_WINDOW_SECONDS: 900
+      AUTH_OTP_VERIFY_RATE_LIMIT_MAX: 10
+      AUTH_OTP_VERIFY_RATE_LIMIT_WINDOW_SECONDS: 900
+      AUTH_PASSWORD_RESET_RATE_LIMIT_MAX: 5
+      AUTH_PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS: 900
+      AUTH_OTP_DEV_CODE: ""
       RESEND_API_KEY: ""
       GOOGLE_CLIENT_ID: ""
       GOOGLE_CLIENT_SECRET: ""
@@ -315,9 +356,17 @@ app_environment = {
     "PORT": "5000",
     "DATABASE_URL": "postgresql://fake",
     "SESSION_SECRET": "not-a-real-secret",
+    "SESSION_IDLE_TIMEOUT_SECONDS": "1800",
+    "SESSION_ABSOLUTE_TIMEOUT_HOURS": "12",
+    "SESSION_MAX_CONCURRENT": "5",
+    "SESSION_TOUCH_INTERVAL_SECONDS": "60",
+    "RATE_LIMIT_STORE": "valkey",
+    "RATE_LIMIT_PREFIX": "preflight-fixture",
+    "VALKEY_URL": "redis://default:fake-only@valkey:6379",
     "APP_ORIGIN": "https://example.invalid",
     "METRICS_TOKEN": "fake",
     "LOG_LEVEL": "info",
+    "AUTH_OTP_DEV_CODE": "",
 }
 model = {
     "secrets": {
@@ -327,6 +376,7 @@ model = {
     },
     "services": {
         "postgres": {},
+        "valkey": {},
         "migrate": {},
         "bootstrap": {
             "profiles": ["bootstrap"],
@@ -459,6 +509,20 @@ with open(path, "w", encoding="utf-8") as file:
 PY
 }
 
+set_app_environment_value() {
+  python3 - "$fixture_json" "$1" "$2" <<'PY'
+import json
+import sys
+
+path, key, value = sys.argv[1:]
+with open(path, encoding="utf-8") as file:
+    model = json.load(file)
+model["services"]["app"]["environment"][key] = value
+with open(path, "w", encoding="utf-8") as file:
+    json.dump(model, file)
+PY
+}
+
 add_other_service_secret_volume() {
   python3 - "$fixture_json" "$fixture_secret" <<'PY'
 import json
@@ -515,7 +579,7 @@ import sys
 path, root = sys.argv[1:]
 with open(path, encoding="utf-8") as file:
     model = json.load(file)
-assert set(model["services"]) == {"app", "bootstrap", "migrate", "postgres"}
+assert set(model["services"]) == {"app", "bootstrap", "migrate", "postgres", "valkey"}
 assert not model.get("configs")
 app = model["services"]["app"]
 bootstrap = model["services"]["bootstrap"]
@@ -532,6 +596,9 @@ assert set(bootstrap.get("networks", {})) == {"default"}
 assert app.get("command") is None
 assert app.get("entrypoint") is None
 assert set(app.get("networks", {})) == {"default"}
+assert app["environment"]["RATE_LIMIT_STORE"] == "valkey"
+assert app["environment"]["VALKEY_URL"].startswith(("redis://", "rediss://"))
+assert app["environment"].get("AUTH_OTP_DEV_CODE", "") == ""
 allowed_app = {
     "build", "command", "depends_on", "entrypoint", "environment",
     "healthcheck", "init", "networks", "ports", "read_only", "tmpfs",
@@ -542,8 +609,19 @@ if unexpected_app_keys:
     raise SystemExit(f"unexpected normalized app keys: {unexpected_app_keys}")
 allowed_app_environment = {
     "NODE_ENV", "PORT", "DATABASE_URL", "SESSION_SECRET", "APP_ORIGIN",
+    "SESSION_IDLE_TIMEOUT_SECONDS", "SESSION_ABSOLUTE_TIMEOUT_HOURS",
+    "SESSION_MAX_CONCURRENT", "SESSION_TOUCH_INTERVAL_SECONDS",
+    "RATE_LIMIT_STORE", "RATE_LIMIT_PREFIX", "VALKEY_URL",
     "METRICS_TOKEN", "LOG_LEVEL", "AUTH_EMAIL_FROM",
-    "AUTH_MAGIC_LINK_TTL_MINUTES", "RESEND_API_KEY", "GOOGLE_CLIENT_ID",
+    "AUTH_MAGIC_LINK_TTL_MINUTES", "ACCOUNT_LINKING_POLICY",
+    "AUTH_OTP_TTL_SECONDS", "AUTH_OTP_MAX_ATTEMPTS",
+    "AUTH_OTP_DESTINATION_MAX_REQUESTS", "AUTH_OTP_DESTINATION_WINDOW_SECONDS",
+    "AUTH_OTP_IP_MAX_REQUESTS", "AUTH_OTP_IP_WINDOW_SECONDS",
+    "AUTH_LOGIN_RATE_LIMIT_MAX", "AUTH_LOGIN_RATE_LIMIT_WINDOW_SECONDS",
+    "AUTH_OTP_REQUEST_RATE_LIMIT_MAX", "AUTH_OTP_REQUEST_RATE_LIMIT_WINDOW_SECONDS",
+    "AUTH_OTP_VERIFY_RATE_LIMIT_MAX", "AUTH_OTP_VERIFY_RATE_LIMIT_WINDOW_SECONDS",
+    "AUTH_PASSWORD_RESET_RATE_LIMIT_MAX", "AUTH_PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS",
+    "AUTH_OTP_DEV_CODE", "RESEND_API_KEY", "GOOGLE_CLIENT_ID",
     "GOOGLE_CLIENT_SECRET", "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET",
     "TELEGRAM_CLIENT_ID", "TELEGRAM_CLIENT_SECRET", "SHOPIFY_SHOP_DOMAIN",
     "SHOPIFY_STOREFRONT_ACCESS_TOKEN", "OTEL_SERVICE_NAME",
@@ -679,6 +757,18 @@ run_case "secret bind mount on non-bootstrap service" FAIL
 new_fixture
 add_unexpected_service
 run_case "unexpected Compose service" FAIL
+
+new_fixture
+set_app_environment_value "RATE_LIMIT_STORE" "memory"
+run_case "production in-memory rate limiter" FAIL
+
+new_fixture
+set_app_environment_value "VALKEY_URL" "https://example.invalid"
+run_case "invalid Valkey URL scheme" FAIL
+
+new_fixture
+set_app_environment_value "AUTH_OTP_DEV_CODE" "123456"
+run_case "development OTP code in production" FAIL
 
 new_fixture
 run_case "missing app-environment review attestation" NOT_VERIFIED normal approved missing-app-env

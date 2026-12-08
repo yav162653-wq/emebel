@@ -130,7 +130,7 @@ resolved_secret_path="$(realpath -e -- "$secret_path" 2>/dev/null)" \
 
 if ! jq -e --arg secret_path "$secret_path" --arg project_root "$project_root" '
   def keys_within($allowed): ((keys - $allowed) | length) == 0;
-  ([.services | keys[]] | sort) == ["app", "bootstrap", "migrate", "postgres"]
+  ([.services | keys[]] | sort) == ["app", "bootstrap", "migrate", "postgres", "valkey"]
   and ((.configs // {}) | length == 0)
   and (.secrets | keys == ["initial_admin_password"])
   and .secrets.initial_admin_password.file == $secret_path
@@ -184,14 +184,34 @@ if ! jq -e --arg secret_path "$secret_path" --arg project_root "$project_root" '
     (.services.app.environment | type == "object")
     and (.services.app.environment | keys_within(
       ["NODE_ENV", "PORT", "DATABASE_URL", "SESSION_SECRET", "APP_ORIGIN",
+       "SESSION_IDLE_TIMEOUT_SECONDS", "SESSION_ABSOLUTE_TIMEOUT_HOURS",
+       "SESSION_MAX_CONCURRENT", "SESSION_TOUCH_INTERVAL_SECONDS",
+       "RATE_LIMIT_STORE", "RATE_LIMIT_PREFIX", "VALKEY_URL",
        "METRICS_TOKEN", "LOG_LEVEL", "AUTH_EMAIL_FROM",
-       "AUTH_MAGIC_LINK_TTL_MINUTES", "RESEND_API_KEY", "GOOGLE_CLIENT_ID",
+       "AUTH_MAGIC_LINK_TTL_MINUTES", "ACCOUNT_LINKING_POLICY",
+       "AUTH_OTP_TTL_SECONDS", "AUTH_OTP_MAX_ATTEMPTS",
+       "AUTH_OTP_DESTINATION_MAX_REQUESTS", "AUTH_OTP_DESTINATION_WINDOW_SECONDS",
+       "AUTH_OTP_IP_MAX_REQUESTS", "AUTH_OTP_IP_WINDOW_SECONDS",
+       "AUTH_LOGIN_RATE_LIMIT_MAX", "AUTH_LOGIN_RATE_LIMIT_WINDOW_SECONDS",
+       "AUTH_OTP_REQUEST_RATE_LIMIT_MAX", "AUTH_OTP_REQUEST_RATE_LIMIT_WINDOW_SECONDS",
+       "AUTH_OTP_VERIFY_RATE_LIMIT_MAX", "AUTH_OTP_VERIFY_RATE_LIMIT_WINDOW_SECONDS",
+       "AUTH_PASSWORD_RESET_RATE_LIMIT_MAX", "AUTH_PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS",
+       "AUTH_OTP_DEV_CODE", "RESEND_API_KEY", "GOOGLE_CLIENT_ID",
        "GOOGLE_CLIENT_SECRET", "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET",
        "TELEGRAM_CLIENT_ID", "TELEGRAM_CLIENT_SECRET", "SHOPIFY_SHOP_DOMAIN",
        "SHOPIFY_STOREFRONT_ACCESS_TOKEN", "OTEL_SERVICE_NAME",
        "OTEL_EXPORTER_OTLP_ENDPOINT"]
     ))
   )
+  and .services.app.environment.RATE_LIMIT_STORE == "valkey"
+  and (
+    (.services.app.environment.VALKEY_URL | type == "string")
+    and (
+      (.services.app.environment.VALKEY_URL | startswith("redis://"))
+      or (.services.app.environment.VALKEY_URL | startswith("rediss://"))
+    )
+  )
+  and ((.services.app.environment.AUTH_OTP_DEV_CODE // "") == "")
   and (
     [.services | to_entries[]
       | select(.key != "bootstrap")
