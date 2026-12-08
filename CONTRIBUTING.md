@@ -19,3 +19,7 @@ npm run build
 ```
 
 Do not commit `.env` files, secrets, `node_modules`, build output, database dumps, or generated cache files.
+
+## Review policy
+
+- TODO: As the team grows, retain the requirement for at least one approval on `main` and add eligible reviewers to avoid a single-reviewer bottleneck.
