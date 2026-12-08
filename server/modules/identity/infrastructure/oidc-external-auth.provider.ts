@@ -77,7 +77,7 @@ export class OidcExternalAuthProvider implements ExternalAuthProvider {
     return url.toString();
   }
 
-  async authenticate(input: {
+  async verify(input: {
     code: string;
     codeVerifier: string;
     nonce: string;

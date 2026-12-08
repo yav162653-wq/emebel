@@ -1,13 +1,21 @@
 import { env } from "../../config/env";
 import { IdentityService } from "./application/identity.service";
+import { IdentitySessionService } from "./application/identity-session.service";
+import { OtpService } from "./application/otp.service";
 import { ExternalAuthService } from "./application/external-auth.service";
 import { PrismaIdentityRepository } from "./infrastructure/prisma-identity.repository";
+import { PrismaIdentitySessionRepository } from "./infrastructure/prisma-identity-session.repository";
 import { BcryptPasswordHasher } from "./infrastructure/bcrypt-password.hasher";
 import { CryptoOneTimeTokenService } from "./infrastructure/crypto-token.service";
 import { HmacOAuthProofFactory } from "./infrastructure/crypto-oauth-proof";
 import { PrismaExternalAuthTransactionStore } from "./infrastructure/prisma-external-auth-transaction.store";
 import { createGoogleOidcProvider, createTelegramOidcProvider } from "./infrastructure/oidc-external-auth.provider";
 import { GitHubExternalAuthProvider } from "./infrastructure/github-external-auth.provider";
+import { AppleIdentityProvider } from "./infrastructure/apple-identity.provider";
+import { HmacOtpSecretHasher } from "./infrastructure/crypto-otp-hasher";
+import { PrismaOtpChallengeRepository } from "./infrastructure/prisma-otp.repository";
+import { SmsOtpProvider } from "./infrastructure/sms-otp.provider";
+import { TelegramOtpProvider } from "./infrastructure/telegram-otp.provider";
 import { ResendEmailSender } from "./infrastructure/resend-email.sender";
 import { permissionResolver } from "../rbac/rbac.composition";
 
@@ -16,6 +24,25 @@ export const identityAppOrigin = (env.APP_ORIGIN ?? `http://localhost:${env.PORT
   .trim();
 
 const tokenService = new CryptoOneTimeTokenService();
+export const identitySessionService = new IdentitySessionService(
+  new PrismaIdentitySessionRepository(),
+);
+
+export const otpService = new OtpService({
+  repository: new PrismaOtpChallengeRepository(),
+  providers: [new TelegramOtpProvider(), new SmsOtpProvider()],
+  hasher: new HmacOtpSecretHasher(env.SESSION_SECRET),
+  config: {
+    ttlSeconds: env.AUTH_OTP_TTL_SECONDS,
+    maxAttempts: env.AUTH_OTP_MAX_ATTEMPTS,
+    limits: {
+      destinationMaxRequests: env.AUTH_OTP_DESTINATION_MAX_REQUESTS,
+      destinationWindowMs: env.AUTH_OTP_DESTINATION_WINDOW_SECONDS * 1000,
+      ipMaxRequests: env.AUTH_OTP_IP_MAX_REQUESTS,
+      ipWindowMs: env.AUTH_OTP_IP_WINDOW_SECONDS * 1000,
+    },
+  },
+});
 
 export const identityService = new IdentityService({
   repository: new PrismaIdentityRepository(),
@@ -25,6 +52,7 @@ export const identityService = new IdentityService({
   appOrigin: identityAppOrigin,
   magicLinkTtlMs: env.AUTH_MAGIC_LINK_TTL_MINUTES * 60 * 1000,
   permissionsForRole: (role) => permissionResolver.resolve(role),
+  accountLinkingPolicy: env.ACCOUNT_LINKING_POLICY,
 });
 
 function externalCallbackUri(provider: "google" | "github" | "telegram") {
@@ -35,6 +63,7 @@ function externalCallbackUri(provider: "google" | "github" | "telegram") {
 }
 
 const externalProviders = [
+  new AppleIdentityProvider(),
   createGoogleOidcProvider({
     clientId: env.GOOGLE_CLIENT_ID,
     clientSecret: env.GOOGLE_CLIENT_SECRET,

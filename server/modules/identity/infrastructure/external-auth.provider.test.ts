@@ -56,7 +56,7 @@ test("GitHub login accepts only an API-verified email and stores no bearer token
     redirectUri: "https://space.example/api/auth/external/github/callback",
   }, fetcher);
 
-  const profile = await provider.authenticate({
+  const profile = await provider.verify({
     code: "one-time-code",
     codeVerifier: "verifier",
     nonce: "unused-for-github",

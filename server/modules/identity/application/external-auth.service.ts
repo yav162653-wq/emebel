@@ -9,8 +9,15 @@ import type {
 } from "../domain/external-auth";
 
 interface IdentityUseCases {
-  signInExternal(profile: ExternalIdentityProfile): Promise<PublicUser>;
-  linkExternal(userId: number, profile: ExternalIdentityProfile): Promise<PublicUser>;
+  signInExternal(
+    profile: ExternalIdentityProfile,
+    context?: { ip?: string | null },
+  ): Promise<PublicUser>;
+  linkExternal(
+    userId: number,
+    profile: ExternalIdentityProfile,
+    context?: { ip?: string | null },
+  ): Promise<PublicUser>;
 }
 
 export interface ExternalAuthServiceDependencies {
@@ -61,8 +68,8 @@ export class ExternalAuthService {
 
   async complete(
     providerName: string,
-    input: { code: string; state: string; currentUserId?: number },
-  ): Promise<{ user: PublicUser; linked: boolean }> {
+    input: { code: string; state: string; currentUserId?: number; ip?: string | null },
+  ): Promise<{ user: PublicUser; linked: boolean; providerId: string }> {
     const provider = this.getConfiguredProvider(providerName);
     if (!input.code || !input.state) {
       throw new DomainError("INVALID_EXTERNAL_AUTH_STATE", "Invalid external sign-in response");
@@ -83,7 +90,7 @@ export class ExternalAuthService {
     }
 
     const proof = this.dependencies.proofFactory.derive(input.state);
-    const profile = await provider.authenticate({
+    const profile = await provider.verify({
       code: input.code,
       codeVerifier: proof.codeVerifier,
       nonce: proof.nonce,
@@ -91,14 +98,20 @@ export class ExternalAuthService {
 
     if (transaction.userId !== null) {
       return {
-        user: await this.dependencies.identity.linkExternal(transaction.userId, profile),
+        user: await this.dependencies.identity.linkExternal(
+          transaction.userId,
+          profile,
+          { ip: input.ip },
+        ),
         linked: true,
+        providerId: profile.providerId,
       };
     }
 
     return {
-      user: await this.dependencies.identity.signInExternal(profile),
+      user: await this.dependencies.identity.signInExternal(profile, { ip: input.ip }),
       linked: false,
+      providerId: profile.providerId,
     };
   }
 

@@ -1,12 +1,9 @@
 import type {
   ExternalIdentityProfile,
-  IdentityProvider,
+  OAuthIdentityProvider,
 } from "../../../../packages/contracts/src";
 
-export type ExternalAuthProviderName = Extract<
-  IdentityProvider,
-  "google" | "github" | "telegram"
->;
+export type ExternalAuthProviderName = OAuthIdentityProvider;
 
 export interface ExternalAuthTransaction {
   provider: ExternalAuthProviderName;
@@ -38,8 +35,18 @@ export interface OAuthProofFactory {
   challenge(codeVerifier: string): string;
 }
 
-export interface ExternalAuthProvider {
+export interface OAuthVerificationToken {
+  code: string;
+  codeVerifier: string;
+  nonce: string;
+}
+
+export interface IdentityProviderService {
   readonly provider: ExternalAuthProviderName;
+  verify(token: OAuthVerificationToken): Promise<ExternalIdentityProfile>;
+}
+
+export interface ExternalAuthProvider extends IdentityProviderService {
   readonly redirectUri: string | undefined;
   isConfigured(): boolean;
   authorizationUrl(input: {
@@ -47,9 +54,4 @@ export interface ExternalAuthProvider {
     nonce: string;
     codeChallenge: string;
   }): Promise<string>;
-  authenticate(input: {
-    code: string;
-    codeVerifier: string;
-    nonce: string;
-  }): Promise<ExternalIdentityProfile>;
 }

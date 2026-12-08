@@ -128,6 +128,19 @@ Without credentials:
 - Resend email delivery is unavailable.
 - Magic-link delivery requires Resend and `AUTH_EMAIL_FROM`.
 - OAuth providers remain disabled until each provider has credentials.
+- `ACCOUNT_LINKING_POLICY` defaults to `manual`; use `auto` only when the
+  external provider confirms the email address, or `deny` to require the
+  `staff.manage` permission for linking.
+- OTP challenge persistence, verification, attempt limits, and rate limits are
+  implemented, but Telegram and SMS delivery adapters intentionally return
+  `501` until a real delivery integration is configured. The verification
+  endpoint confirms a challenge only; it does not yet create a login session
+  or provision/link a user.
+
+The identity foundation migration invalidates legacy browser sessions because
+those sessions did not identify which sign-in method created them. Users must
+sign in again after that migration. New sessions are bound to an identity and
+are revoked on logout.
 - Shopify checkout and catalog sync remain unavailable.
 
 ## Troubleshooting

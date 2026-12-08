@@ -3,7 +3,17 @@ export type IdentityProvider =
   | "email"
   | "google"
   | "github"
-  | "telegram";
+  | "telegram"
+  | "apple"
+  | "telegram_otp"
+  | "sms_otp";
+
+export type OAuthIdentityProvider = Exclude<
+  IdentityProvider,
+  "local" | "email" | "telegram_otp" | "sms_otp"
+>;
+
+export type AccountLinkingPolicy = "auto" | "manual" | "deny";
 
 export interface WorkspaceMembership {
   id: string;
@@ -35,11 +45,15 @@ export interface PublicIdentity {
   lastUsedAt: string | null;
 }
 
-export interface ExternalIdentityProfile {
-  provider: Exclude<IdentityProvider, "local" | "email">;
+export interface ProviderProfile {
+  provider: OAuthIdentityProvider;
   providerId: string;
   name: string;
   email?: string;
   emailVerified: boolean;
   credentials?: Record<string, unknown>;
+  metadata?: Record<string, unknown>;
+  attributes?: Record<string, unknown>;
 }
+
+export type ExternalIdentityProfile = ProviderProfile;

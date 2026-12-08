@@ -26,7 +26,7 @@ export interface IdentityMembership {
 export interface StoredIdentity {
   id: number;
   userId: number;
-  provider: IdentityProvider | string;
+  provider: IdentityProvider;
   providerId: string;
   createdAt: Date;
   lastUsedAt: Date | null;
@@ -44,8 +44,8 @@ export interface IdentityRepository {
   findUserById(id: number): Promise<IdentityAccount | null>;
   findUserByUsername(username: string): Promise<IdentityAccount | null>;
   findUserByEmail(email: string): Promise<IdentityAccount | null>;
-  findIdentity(provider: string, providerId: string): Promise<StoredIdentity | null>;
-  findIdentityForUser(userId: number, provider: string): Promise<StoredIdentity | null>;
+  findIdentity(provider: IdentityProvider, providerId: string): Promise<StoredIdentity | null>;
+  findIdentityForUser(userId: number, provider: IdentityProvider): Promise<StoredIdentity | null>;
   findLocalPasswordHash(username: string): Promise<string | null>;
   updateLocalPasswordHash(username: string, passwordHash: string): Promise<void>;
   ensurePersonalWorkspace(userId: number): Promise<void>;
@@ -64,13 +64,22 @@ export interface IdentityRepository {
     email: string | null;
     emailVerified: boolean;
     credentials: Record<string, unknown>;
+    metadata?: Record<string, unknown>;
+    attributes?: Record<string, unknown>;
   }): Promise<IdentityAccount>;
   addIdentity(input: {
     userId: number;
-    provider: string;
+    provider: IdentityProvider;
     providerId: string;
     credentials?: Record<string, unknown>;
+    verifiedAt?: Date | null;
+    metadata?: Record<string, unknown>;
+    attributes?: Record<string, unknown>;
+    actorId?: number | null;
+    ip?: string | null;
+    verifiedEmail?: string;
   }): Promise<StoredIdentity>;
+  removeIdentity(userId: number, identityId: number, ip?: string | null): Promise<StoredIdentity>;
   touchIdentity(id: number, credentials?: Record<string, unknown>): Promise<void>;
   updateProfile(id: number, input: { name?: string; email?: string }): Promise<IdentityAccount>;
   markEmailVerified(id: number, email: string): Promise<IdentityAccount>;

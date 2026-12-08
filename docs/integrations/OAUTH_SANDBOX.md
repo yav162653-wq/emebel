@@ -19,6 +19,11 @@ Set only the selected provider's `*_CLIENT_ID` and `*_CLIENT_SECRET` in the
 ignored local environment or secret manager. Provider consoles may require an
 HTTPS staging origin; use a separate isolated staging app in that case.
 
+Account linking is controlled by `ACCOUNT_LINKING_POLICY` and defaults to
+`manual`. The `auto` policy links only when the provider asserts a verified
+email; `deny` requires the `staff.manage` permission. Avoid testing `auto` with
+provider accounts whose email-verification state is unknown.
+
 ## Verification
 
 1. Run the credential-free OAuth suites:

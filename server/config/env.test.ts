@@ -41,6 +41,25 @@ test("production accepts a Valkey URL and an explicit install prefix", () => {
   }
 });
 
+test("identity linking and OTP limits have safe, validated defaults", () => {
+  const parsed = envSchema.safeParse(productionEnvironment);
+
+  assert.equal(parsed.success, true);
+  if (!parsed.success) return;
+  assert.equal(parsed.data.ACCOUNT_LINKING_POLICY, "manual");
+  assert.equal(parsed.data.AUTH_OTP_TTL_SECONDS, 300);
+  assert.equal(parsed.data.AUTH_OTP_MAX_ATTEMPTS, 5);
+  assert.equal(parsed.data.AUTH_OTP_DESTINATION_MAX_REQUESTS, 3);
+  assert.equal(parsed.data.AUTH_OTP_IP_MAX_REQUESTS, 10);
+
+  const invalid = envSchema.safeParse({
+    ...productionEnvironment,
+    ACCOUNT_LINKING_POLICY: "automatic",
+    AUTH_OTP_MAX_ATTEMPTS: "11",
+  });
+  assert.equal(invalid.success, false);
+});
+
 test("Valkey mode rejects missing URLs and non-Redis protocols", () => {
   for (const valkeyUrl of [undefined, "https://valkey.example.com"]) {
     const parsed = envSchema.safeParse({

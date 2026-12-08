@@ -27,6 +27,7 @@ function createDependencies(
     async () => {},
 ) {
   const calls: string[] = [];
+  let sessionNumber = 0;
   const identityService: IdentityRouterDependencies["identityService"] = {
     async login(username, password) {
       calls.push(`login:${username}:${password}`);
@@ -54,6 +55,12 @@ function createDependencies(
     async listIdentities() {
       return [];
     },
+    async getIdentityIdForUser() {
+      return 1;
+    },
+    async unlinkIdentity() {
+      return [];
+    },
     async requestMagicLink(email) {
       calls.push(`magic:${email}`);
     },
@@ -71,11 +78,39 @@ function createDependencies(
       throw new Error("not used");
     },
     async complete() {
-      return { user: publicUser(7), linked: false };
+      return { user: publicUser(7), linked: false, providerId: "provider-user" };
     },
     async cancel() {
       return false;
     },
+  };
+  const identitySessionService: IdentityRouterDependencies["identitySessionService"] = {
+    async create(input) {
+      calls.push(`session-create:${input.userId}:${input.identityId}`);
+      sessionNumber += 1;
+      return { id: `auth-session-${input.userId}-${sessionNumber}` };
+    },
+    async list() {
+      return [];
+    },
+    async revokeSession(_userId, sessionId) {
+      calls.push(`session-revoke:${sessionId}`);
+    },
+    async revokeIdentitySessions() {
+      return 0;
+    },
+    async revokeAllSessions() {
+      return 0;
+    },
+    async revokeCurrentSession(sessionId) {
+      calls.push(`session-revoke:${sessionId}`);
+    },
+  };
+  const otpService: IdentityRouterDependencies["otpService"] = {
+    async request() {
+      return { challengeId: "challenge", expiresAt: new Date("2026-01-01T00:05:00Z") };
+    },
+    async verify() {},
   };
 
   return {
@@ -83,8 +118,10 @@ function createDependencies(
     router: createIdentityRouter(
       {
         externalAuthService,
+        identitySessionService,
         identityAppOrigin: "https://shop.example",
         identityService,
+        otpService,
       },
       (req, _res, next) => req.session.userId ? next() : next(new UnauthorizedError()),
     ),
@@ -98,7 +135,7 @@ function sessionCookie(response: Response): string {
 }
 
 test("register and login establish sessions, and logout invalidates them", async (t) => {
-  const { router } = createDependencies();
+  const { calls, router } = createDependencies();
   const baseUrl = await startHttpTestServer(t, router, { mountPath: "/api/auth" });
 
   const registered = await fetch(`${baseUrl}/api/auth/register`, {
@@ -131,6 +168,7 @@ test("register and login establish sessions, and logout invalidates them", async
     headers: { cookie: loginCookie },
   });
   assert.equal(logout.status, 200);
+  assert.ok(calls.includes("session-revoke:auth-session-7-2"));
 
   const afterLogout = await fetch(`${baseUrl}/api/auth/me`, {
     headers: { cookie: loginCookie },
@@ -191,7 +229,13 @@ test("password changes require authentication and rotate the current session", a
   });
   assert.equal(changed.status, 200);
   assert.deepEqual(await changed.json(), { ok: true });
-  assert.deepEqual(calls, ["login:member-7:correct-password", "change-password:correct-password:new-password"]);
+  assert.deepEqual(calls, [
+    "login:member-7:correct-password",
+    "session-create:7:1",
+    "change-password:correct-password:new-password",
+    "session-create:7:1",
+    "session-revoke:auth-session-7-1",
+  ]);
 
   const newCookie = sessionCookie(changed);
   const me = await fetch(`${baseUrl}/api/auth/me`, { headers: { cookie: newCookie } });

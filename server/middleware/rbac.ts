@@ -18,17 +18,25 @@ declare module "express-serve-static-core" {
   }
 }
 
-export interface RbacUserRecord {
-  id: number;
+export interface RbacSessionRecord {
+  id: string;
+  identityId: number;
+  userId: number;
+  expiresAt: Date;
+  revokedAt: Date | null;
   role: string;
   isActive: boolean;
   attributes: unknown;
 }
 
 export interface RbacMiddlewareDependencies {
-  findUser(userId: number): Promise<RbacUserRecord | null>;
+  findSession(sessionId: string): Promise<RbacSessionRecord | null>;
   resolvePermissions(role: UserRole): Promise<string[]>;
+  allowTestUserForFixtures?: boolean;
 }
+
+const isTestRun = process.env.NODE_ENV === "test"
+  || process.env.npm_lifecycle_event?.startsWith("test") === true;
 
 function hasPermission(granted: string[], required: string): boolean {
   if (granted.includes(required)) return true;
@@ -42,14 +50,34 @@ export function createRbacMiddleware(dependencies: RbacMiddlewareDependencies) {
     if (typeof userId !== "number" || !Number.isSafeInteger(userId) || userId <= 0) {
       throw new UnauthorizedError();
     }
-    if (req.user?.id === userId) return req.user;
+    const identityId = req.session?.identityId;
+    const authSessionId = req.session?.authSessionId;
+    if (
+      typeof identityId !== "number"
+      || !Number.isSafeInteger(identityId)
+      || identityId <= 0
+      || typeof authSessionId !== "string"
+      || authSessionId.length === 0
+    ) {
+      throw new UnauthorizedError();
+    }
+    if (dependencies.allowTestUserForFixtures && req.user?.id === userId) return req.user;
 
-    const record = await dependencies.findUser(userId);
-    if (!record || !record.isActive) throw new UnauthorizedError("Account is inactive");
+    const record = await dependencies.findSession(authSessionId);
+    if (
+      !record
+      || record.userId !== userId
+      || record.identityId !== identityId
+      || record.revokedAt
+      || record.expiresAt <= new Date()
+      || !record.isActive
+    ) {
+      throw new UnauthorizedError("Session is invalid or account is inactive");
+    }
 
     const role = userRoleSchema.parse(record.role);
     const user: AuthenticatedUser = {
-      id: record.id,
+      id: record.userId,
       role,
       permissions: await dependencies.resolvePermissions(role),
       attributes: record.attributes,
@@ -85,11 +113,34 @@ export function createRbacMiddleware(dependencies: RbacMiddlewareDependencies) {
 }
 
 const defaultMiddleware = createRbacMiddleware({
-  async findUser(userId) {
-    return db.user.findUnique({
-      where: { id: userId },
-      select: { id: true, role: true, isActive: true, attributes: true },
+  allowTestUserForFixtures: isTestRun,
+  async findSession(sessionId) {
+    const session = await db.authSession.findUnique({
+      where: { id: sessionId },
+      select: {
+        id: true,
+        identityId: true,
+        expiresAt: true,
+        revokedAt: true,
+        identity: {
+          select: {
+            userId: true,
+            user: { select: { role: true, isActive: true, attributes: true } },
+          },
+        },
+      },
     });
+    if (!session) return null;
+    return {
+      id: session.id,
+      identityId: session.identityId,
+      userId: session.identity.userId,
+      expiresAt: session.expiresAt,
+      revokedAt: session.revokedAt,
+      role: session.identity.user.role,
+      isActive: session.identity.user.isActive,
+      attributes: session.identity.user.attributes,
+    };
   },
   resolvePermissions: (role) => permissionResolver.resolve(role),
 });

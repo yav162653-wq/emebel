@@ -25,8 +25,10 @@ import { healthRouter } from "./modules/health/health.composition";
 import { metricsRouter } from "./modules/metrics/metrics.composition";
 import {
   externalAuthService,
+  identitySessionService,
   identityAppOrigin,
   identityService,
+  otpService,
 } from "./modules/identity/composition";
 import productsRouter   from "./modules/products/products.composition";
 import cartRouter       from "./modules/cart/cart.composition";
@@ -129,7 +131,13 @@ export function createApp() {
   // ── API Routes ────────────────────────────────────────────────────────
   app.use(
     "/api/auth",
-    createIdentityRouter({ externalAuthService, identityAppOrigin, identityService }),
+    createIdentityRouter({
+      externalAuthService,
+      identitySessionService,
+      identityAppOrigin,
+      identityService,
+      otpService,
+    }),
   );
   app.use("/api/products",   productsRouter);
   app.use("/api/cart",       cartRouter);

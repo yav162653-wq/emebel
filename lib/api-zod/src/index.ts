@@ -10,6 +10,19 @@ export const adminRoleSchema = z.enum([
 
 export const userRoleSchema = z.enum(["user", ...adminRoleSchema.options]);
 
+export const identityProviderSchema = z.enum([
+  "local",
+  "email",
+  "google",
+  "telegram",
+  "apple",
+  "github",
+  "telegram_otp",
+  "sms_otp",
+]);
+
+export const otpChannelSchema = z.enum(["telegram_otp", "sms_otp"]);
+
 export const permissionSchema = z.string()
   .trim()
   .min(3)
@@ -91,10 +104,25 @@ export const publicUserSchema = z.object({
 
 export const publicIdentitySchema = z.object({
   id: z.number().int().positive(),
-  provider: z.string(),
+  provider: identityProviderSchema,
   providerId: z.string(),
   createdAt: z.string().datetime(),
   lastUsedAt: z.string().datetime().nullable(),
+});
+
+export const identityIdParamSchema = z.object({
+  identityId: z.coerce.number().int().positive(),
+});
+
+export const otpRequestSchema = z.object({
+  channel: otpChannelSchema,
+  destination: z.string().trim().min(3).max(254),
+  purpose: z.enum(["sign_in", "link", "verify"]),
+});
+
+export const otpVerifySchema = z.object({
+  challengeId: z.string().trim().min(1).max(64),
+  code: z.string().trim().regex(/^\d{6}$/),
 });
 
 export const loginSchema = z.object({

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DomainError } from "../../../../packages/kernel/src";
+import type { AccountLinkingPolicy } from "../../../../packages/contracts/src";
 import type { ExternalIdentityProfile } from "../../../../packages/contracts/src";
 import type {
   EmailMessage,
@@ -167,6 +168,8 @@ class FakeRepository implements IdentityRepository {
     provider: string;
     providerId: string;
     credentials?: Record<string, unknown>;
+    verifiedEmail?: string;
+    verifiedAt?: Date | null;
   }) {
     if (await this.findIdentity(input.provider, input.providerId)) {
       throw new Error("duplicate identity");
@@ -176,6 +179,24 @@ class FakeRepository implements IdentityRepository {
       credentials: input.credentials ?? {},
     };
     this.identities.push(identity);
+    if (input.verifiedEmail) {
+      const account = this.accounts.get(input.userId);
+      assert.ok(account);
+      account.email = input.verifiedEmail;
+      account.emailVerifiedAt = input.verifiedAt ?? new Date();
+    }
+    return this.publicIdentity(identity);
+  }
+
+  async removeIdentity(userId: number, identityId: number) {
+    const index = this.identities.findIndex(
+      (identity) => identity.id === identityId && identity.userId === userId,
+    );
+    if (index < 0) throw new DomainError("IDENTITY_NOT_FOUND", "Identity not found");
+    if (this.identities.filter((identity) => identity.userId === userId).length <= 1) {
+      throw new DomainError("LAST_IDENTITY", "Cannot remove the user's last identity");
+    }
+    const [identity] = this.identities.splice(index, 1);
     return this.publicIdentity(identity);
   }
 
@@ -279,7 +300,11 @@ class FakeEmailSender implements EmailSender {
   }
 }
 
-function createService(repository = new FakeRepository()) {
+function createService(
+  repository = new FakeRepository(),
+  accountLinkingPolicy: AccountLinkingPolicy = "manual",
+  permissionsForRole: (role: IdentityAccount["role"]) => Promise<string[]> = async () => [],
+) {
   const emails = new FakeEmailSender();
   const passwordHasher: PasswordHasher = {
     hash: async (value) => `hashed:${value}`,
@@ -293,7 +318,8 @@ function createService(repository = new FakeRepository()) {
     appOrigin: "https://space.example",
     magicLinkTtlMs: 15 * 60 * 1000,
     clock: { now: () => new Date("2026-02-01T00:00:00Z") },
-    permissionsForRole: async () => [],
+    permissionsForRole,
+    accountLinkingPolicy,
   });
   return { service, repository, emails };
 }
@@ -433,6 +459,58 @@ test("external sign-in requires explicit linking for an existing account", async
   assert.equal((await service.listIdentities(unverified.id)).length, 0);
 });
 
+test("auto account linking requires a verified provider email", async () => {
+  const repository = new FakeRepository();
+  const account = repository.seedAccount({
+    name: "Verified Member",
+    email: "member@example.com",
+  });
+  const { service } = createService(repository, "auto");
+  const verifiedProfile: ExternalIdentityProfile = {
+    provider: "google",
+    providerId: "google-verified-member",
+    name: "Verified Member",
+    email: "member@example.com",
+    emailVerified: true,
+  };
+
+  const linked = await service.signInExternal(verifiedProfile);
+  assert.equal(linked.id, account.id);
+  assert.equal(linked.emailVerified, true);
+  assert.equal((await service.listIdentities(account.id)).length, 1);
+  await assert.rejects(
+    service.signInExternal({ ...verifiedProfile, providerId: "google-unverified-member", emailVerified: false }),
+    (error: unknown) =>
+      error instanceof DomainError && error.code === "ACCOUNT_LINK_REQUIRES_SIGN_IN",
+  );
+});
+
+test("deny account linking requires the staff.manage permission", async () => {
+  const repository = new FakeRepository();
+  const account = repository.seedAccount({ name: "Member", role: "user" });
+  const { service } = createService(repository, "deny");
+  const profile: ExternalIdentityProfile = {
+    provider: "google",
+    providerId: "google-member",
+    name: "Member",
+    emailVerified: false,
+  };
+
+  await assert.rejects(
+    service.linkExternal(account.id, profile),
+    (error: unknown) =>
+      error instanceof DomainError && error.code === "ACCOUNT_LINK_ADMIN_REQUIRED",
+  );
+
+  const admin = repository.seedAccount({ name: "Admin", role: "admin" });
+  const adminService = createService(
+    repository,
+    "deny",
+    async () => ["staff.manage"],
+  ).service;
+  assert.equal((await adminService.linkExternal(admin.id, profile)).id, admin.id);
+});
+
 test("account link request rejects an email owned by another user", async () => {
   const repository = new FakeRepository();
   const first = repository.seedAccount({ name: "First", username: "first" });
@@ -469,6 +547,23 @@ test("a provider identity cannot be linked to two canonical users", async () => 
   );
   assert.equal((await service.listIdentities(first.id)).length, 1);
   assert.equal((await service.listIdentities(second.id)).length, 0);
+});
+
+test("the last sign-in identity cannot be unlinked", async () => {
+  const { service, repository } = createService();
+  const account = await service.register({
+    username: "single-identity",
+    password: "long-enough-password",
+    name: "Single Identity",
+  });
+  const identity = await repository.findIdentityForUser(account.id, "local");
+  assert.ok(identity);
+
+  await assert.rejects(
+    service.unlinkIdentity(account.id, identity.id),
+    (error: unknown) => error instanceof DomainError && error.code === "LAST_IDENTITY",
+  );
+  assert.equal((await service.listIdentities(account.id)).length, 1);
 });
 
 test("Resend adapter sends through the connector with a stable idempotency key", async () => {

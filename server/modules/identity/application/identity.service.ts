@@ -3,6 +3,7 @@ import type {
   ExternalIdentityProfile,
   PublicIdentity,
   PublicUser,
+  AccountLinkingPolicy,
 } from "../../../../packages/contracts/src";
 import type {
   EmailSender,
@@ -18,7 +19,7 @@ import {
   normalizeExternalProfile,
   normalizeUsername,
 } from "../domain/identity";
-import type { UserRole } from "../../../../lib/api-zod/src";
+import { identityProviderSchema, type UserRole } from "../../../../lib/api-zod/src";
 import type { IdentityAccount, IdentityRepository } from "../domain/identity.repository";
 
 export interface IdentityServiceDependencies {
@@ -30,6 +31,7 @@ export interface IdentityServiceDependencies {
   appOrigin: string;
   magicLinkTtlMs: number;
   permissionsForRole(role: UserRole): Promise<string[]>;
+  accountLinkingPolicy: AccountLinkingPolicy;
 }
 
 function toPublicUser(account: IdentityAccount, permissions: string[]): PublicUser {
@@ -180,6 +182,33 @@ export class IdentityService {
     return identities.map(toPublicIdentity);
   }
 
+  async getIdentityIdForUser(
+    userId: number,
+    provider: string,
+    providerId?: string,
+  ): Promise<number> {
+    const parsedProvider = identityProviderSchema.safeParse(provider);
+    if (!parsedProvider.success) {
+      throw new DomainError("UNSUPPORTED_IDENTITY_PROVIDER", "Unsupported sign-in provider");
+    }
+    const identity = providerId
+      ? await this.dependencies.repository.findIdentity(parsedProvider.data, providerId)
+      : await this.dependencies.repository.findIdentityForUser(userId, parsedProvider.data);
+    if (identity?.userId !== userId) {
+      throw new DomainError("IDENTITY_NOT_FOUND", "Sign-in identity not found");
+    }
+    return identity.id;
+  }
+
+  async unlinkIdentity(
+    userId: number,
+    identityId: number,
+    ip?: string | null,
+  ): Promise<PublicIdentity[]> {
+    await this.dependencies.repository.removeIdentity(userId, identityId, ip);
+    return this.listIdentities(userId);
+  }
+
   async requestMagicLink(emailInput: string): Promise<void> {
     const email = normalizeEmail(emailInput);
     const account = await this.dependencies.repository.findUserByEmail(email);
@@ -205,7 +234,7 @@ export class IdentityService {
     });
   }
 
-  async consumeMagicLink(rawToken: string): Promise<PublicUser> {
+  async consumeMagicLink(rawToken: string, ip?: string | null): Promise<PublicUser> {
     const pending = await this.consumeToken(rawToken, MAGIC_LOGIN_TOKEN);
     if (!pending.email) throw new DomainError("INVALID_AUTH_TOKEN", "Invalid or expired sign-in link");
 
@@ -221,6 +250,8 @@ export class IdentityService {
           userId: account.id,
           provider: EMAIL_PROVIDER,
           providerId: pending.email,
+          verifiedAt: this.clock.now(),
+          ip,
         });
       }
       account = await this.dependencies.repository.markEmailVerified(account.id, pending.email);
@@ -262,7 +293,7 @@ export class IdentityService {
     });
   }
 
-  async consumeAccountLink(rawToken: string): Promise<PublicUser> {
+  async consumeAccountLink(rawToken: string, ip?: string | null): Promise<PublicUser> {
     const pending = await this.consumeToken(rawToken, ACCOUNT_LINK_TOKEN);
     if (!pending.userId || !pending.email) {
       throw new DomainError("INVALID_AUTH_TOKEN", "Invalid or expired account link");
@@ -277,6 +308,8 @@ export class IdentityService {
         userId: pending.userId,
         provider: EMAIL_PROVIDER,
         providerId: pending.email,
+        verifiedAt: this.clock.now(),
+        ip,
       });
     }
 
@@ -285,7 +318,10 @@ export class IdentityService {
     );
   }
 
-  async signInExternal(profileInput: ExternalIdentityProfile): Promise<PublicUser> {
+  async signInExternal(
+    profileInput: ExternalIdentityProfile,
+    context: { ip?: string | null } = {},
+  ): Promise<PublicUser> {
     const profile = normalizeExternalProfile(profileInput);
     const existingIdentity = await this.dependencies.repository.findIdentity(
       profile.provider,
@@ -297,10 +333,33 @@ export class IdentityService {
       return this.toPublicUser(await this.requireAccount(existingIdentity.userId));
     }
 
-    const existingAccount = profile.email
-      ? await this.dependencies.repository.findUserByEmail(profile.email)
+    const profileEmail = profile.email;
+    const existingAccount = profileEmail
+      ? await this.dependencies.repository.findUserByEmail(profileEmail)
       : null;
-    if (existingAccount) {
+    if (existingAccount && profileEmail) {
+      if (this.dependencies.accountLinkingPolicy === "auto" && profile.emailVerified) {
+        await this.dependencies.repository.addIdentity({
+          userId: existingAccount.id,
+          provider: profile.provider,
+          providerId: profile.providerId,
+          credentials: profile.credentials,
+          metadata: profile.metadata,
+          attributes: profile.attributes,
+          verifiedAt: this.clock.now(),
+          actorId: null,
+          ip: context.ip,
+          verifiedEmail: profileEmail,
+        });
+        const account = await this.requireAccount(existingAccount.id);
+        return this.toPublicUser(account);
+      }
+      if (this.dependencies.accountLinkingPolicy === "deny") {
+        throw new DomainError(
+          "ACCOUNT_LINK_ADMIN_REQUIRED",
+          "This identity can only be linked through an administrator-approved flow",
+        );
+      }
       throw new DomainError(
         "ACCOUNT_LINK_REQUIRES_SIGN_IN",
         "Sign in to the existing account and link this provider from account settings",
@@ -314,6 +373,8 @@ export class IdentityService {
       email: profile.email ?? null,
       emailVerified: profile.emailVerified,
       credentials: profile.credentials ?? {},
+      metadata: profile.metadata,
+      attributes: profile.attributes,
     });
     return this.toPublicUser(account);
   }
@@ -321,9 +382,19 @@ export class IdentityService {
   async linkExternal(
     userId: number,
     profileInput: ExternalIdentityProfile,
+    context: { ip?: string | null } = {},
   ): Promise<PublicUser> {
     const profile = normalizeExternalProfile(profileInput);
     const account = await this.requireAccount(userId);
+    if (
+      this.dependencies.accountLinkingPolicy === "deny"
+      && !(await this.dependencies.permissionsForRole(account.role)).includes("staff.manage")
+    ) {
+      throw new DomainError(
+        "ACCOUNT_LINK_ADMIN_REQUIRED",
+        "Only an administrator can link this identity",
+      );
+    }
     const existingIdentity = await this.dependencies.repository.findIdentity(
       profile.provider,
       profile.providerId,
@@ -353,6 +424,11 @@ export class IdentityService {
         userId,
         provider: profile.provider,
         providerId: profile.providerId,
+        credentials: profile.credentials,
+        metadata: profile.metadata,
+        attributes: profile.attributes,
+        verifiedAt: this.clock.now(),
+        ip: context.ip,
       });
     } catch (error) {
       const racedIdentity = await this.dependencies.repository.findIdentity(

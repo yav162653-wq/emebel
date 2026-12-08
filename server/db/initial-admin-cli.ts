@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { Prisma } from "@prisma/client";
+import { identityProviderSchema } from "../../lib/api-zod/src";
 import type { PasswordHasher } from "../../packages/platform/src";
 import { logger } from "../config/logger";
 import { BcryptPasswordHasher } from "../modules/identity/infrastructure/bcrypt-password.hasher";
@@ -123,7 +124,10 @@ function createDefaultDependencies(): InitialAdminCliDependencies {
   const store: InitialAdminStore = {
     findUserByUsername: (username) => identityRepository.findUserByUsername(username),
     async findIdentity(provider, providerId) {
-      const identity = await identityRepository.findIdentity(provider, providerId);
+      const identity = await identityRepository.findIdentity(
+        identityProviderSchema.parse(provider),
+        providerId,
+      );
       return identity ? { userId: identity.userId } : null;
     },
     async createLocalAccount(input) {

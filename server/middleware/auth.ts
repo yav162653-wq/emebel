@@ -5,6 +5,9 @@ import { requirePermission, requireRole, requireAuthentication } from "./rbac";
 declare module "express-session" {
   interface SessionData {
     userId?: number;
+    identityId?: number;
+    authSessionId?: string;
+    deviceId?: string;
     authenticatedAt?: number;
     externalAuthStates?: Array<{ provider: string; stateHash: string }>;
   }

@@ -79,7 +79,7 @@ class FakeGoogleProvider implements ExternalAuthProvider {
     return url.toString();
   }
 
-  async authenticate(input: { code: string; codeVerifier: string; nonce: string }) {
+  async verify(input: { code: string; codeVerifier: string; nonce: string }) {
     this.authenticatedCodes.push(input.code);
     assert.equal(input.codeVerifier.length, 43);
     assert.equal(input.nonce.length, 43);
@@ -138,7 +138,29 @@ async function createHarness(t: TestContext, transactionTtlMs = 10 * 60 * 1000):
     async getById(id: number) {
       return id === 7 || id === 99 ? publicUser(id) : null;
     },
+    async getIdentityIdForUser() {
+      return 1;
+    },
+    async unlinkIdentity() {
+      return [];
+    },
   } as IdentityRouterDependencies["identityService"];
+  const identitySessionService: IdentityRouterDependencies["identitySessionService"] = {
+    async create() {
+      return { id: "test-auth-session" };
+    },
+    async list() {
+      return [];
+    },
+    async revokeSession() {},
+    async revokeIdentitySessions() {
+      return 0;
+    },
+    async revokeAllSessions() {
+      return 0;
+    },
+    async revokeCurrentSession() {},
+  };
 
   let logOutput = "";
   const logDestination = new Writable({
@@ -176,6 +198,13 @@ async function createHarness(t: TestContext, transactionTtlMs = 10 * 60 * 1000):
         externalAuthService,
         identityAppOrigin: "https://shop.example",
         identityService,
+        identitySessionService,
+        otpService: {
+          async request() {
+            return { challengeId: "test-challenge", expiresAt: new Date() };
+          },
+          async verify() {},
+        },
       },
       (req, _res, next) => req.session.userId ? next() : next(new UnauthorizedError()),
     ),

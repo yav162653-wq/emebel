@@ -72,8 +72,8 @@ export class PrismaAdminStaffRepository implements StaffRepository {
         data: {
           userId: created.id,
           provider: "local",
-          providerId: input.username,
-          credentials: { hash: passwordHash },
+          providerUserId: input.username,
+          credential: { create: { passwordHash } },
         },
       });
 

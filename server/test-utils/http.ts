@@ -29,6 +29,9 @@ export async function startHttpTestServer(
   if (testUserId !== undefined) {
     app.use((req, _res, next) => {
       req.session.userId = testUserId;
+      req.session.identityId = 1;
+      req.session.authSessionId = `test-session-${testUserId}`;
+      req.session.deviceId = `test-device-${testUserId}`;
       req.user = {
         id: testUserId,
         role: "admin",

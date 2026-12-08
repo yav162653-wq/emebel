@@ -1,4 +1,4 @@
-import { DomainError, invariant } from "../../../../packages/kernel/src";
+import { invariant } from "../../../../packages/kernel/src";
 import type {
   ExternalIdentityProfile,
   IdentityProvider,
@@ -27,16 +27,7 @@ export function normalizeUsername(username: string): string {
   return normalized;
 }
 
-export function assertExternalProvider(
-  provider: string,
-): asserts provider is Exclude<IdentityProvider, "local" | "email"> {
-  if (!["google", "github", "telegram"].includes(provider)) {
-    throw new DomainError("UNSUPPORTED_IDENTITY_PROVIDER", `Unsupported identity provider: ${provider}`);
-  }
-}
-
 export function normalizeExternalProfile(profile: ExternalIdentityProfile): ExternalIdentityProfile {
-  assertExternalProvider(profile.provider);
   return {
     ...profile,
     providerId: profile.providerId.trim(),

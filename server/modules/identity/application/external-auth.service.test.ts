@@ -51,7 +51,7 @@ class FakeExternalProvider implements ExternalAuthProvider {
   readonly provider = "google" as const;
   readonly redirectUri = "https://space.example/api/auth/external/google/callback";
   configured = true;
-  authenticateCalls = 0;
+  verifyCalls = 0;
 
   isConfigured() {
     return this.configured;
@@ -65,8 +65,8 @@ class FakeExternalProvider implements ExternalAuthProvider {
     return url.toString();
   }
 
-  async authenticate(input: { code: string; codeVerifier: string; nonce: string }) {
-    this.authenticateCalls += 1;
+  async verify(input: { code: string; codeVerifier: string; nonce: string }) {
+    this.verifyCalls += 1;
     assert.equal(input.code, "provider-code");
     assert.equal(input.codeVerifier.length, 43);
     assert.equal(input.nonce.length, 43);
@@ -146,7 +146,7 @@ test("link callback requires the same authenticated user that started it", async
     () => service.complete("google", { code: "provider-code", state, currentUserId: 43 }),
     (error: unknown) => error instanceof DomainError && error.code === "EXTERNAL_AUTH_SESSION_CHANGED",
   );
-  assert.equal(provider.authenticateCalls, 0);
+  assert.equal(provider.verifyCalls, 0);
   assert.equal(linked.length, 0);
 });
 

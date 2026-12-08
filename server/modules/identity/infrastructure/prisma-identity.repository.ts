@@ -1,7 +1,8 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { db } from "../../../db/client";
 import { AppError } from "../../../utils/errors";
 import { userRoleSchema } from "../../../../lib/api-zod/src";
+import type { IdentityProvider } from "../../../../packages/contracts/src";
 import type {
   IdentityAccount,
   IdentityMembership,
@@ -61,8 +62,8 @@ function mapUser(user: DbUser): IdentityAccount {
 function mapIdentity(identity: {
   id: number;
   userId: number;
-  provider: string;
-  providerId: string;
+  provider: IdentityProvider;
+  providerUserId: string;
   createdAt: Date;
   lastUsedAt: Date | null;
 }): StoredIdentity {
@@ -70,7 +71,7 @@ function mapIdentity(identity: {
     id: identity.id,
     userId: identity.userId,
     provider: identity.provider,
-    providerId: identity.providerId,
+    providerId: identity.providerUserId,
     createdAt: identity.createdAt,
     lastUsedAt: identity.lastUsedAt,
   };
@@ -99,34 +100,47 @@ export class PrismaIdentityRepository implements IdentityRepository {
     return user ? mapUser(user) : null;
   }
 
-  async findIdentity(provider: string, providerId: string): Promise<StoredIdentity | null> {
+  async findIdentity(
+    provider: StoredIdentity["provider"],
+    providerId: string,
+  ): Promise<StoredIdentity | null> {
     const identity = await db.identity.findUnique({
-      where: { provider_providerId: { provider, providerId } },
+      where: { provider_providerUserId: { provider, providerUserId: providerId } },
     });
     return identity ? mapIdentity(identity) : null;
   }
 
-  async findIdentityForUser(userId: number, provider: string): Promise<StoredIdentity | null> {
+  async findIdentityForUser(
+    userId: number,
+    provider: StoredIdentity["provider"],
+  ): Promise<StoredIdentity | null> {
     const identity = await db.identity.findFirst({ where: { userId, provider } });
     return identity ? mapIdentity(identity) : null;
   }
 
   async findLocalPasswordHash(username: string): Promise<string | null> {
     const identity = await db.identity.findUnique({
-      where: { provider_providerId: { provider: "local", providerId: username } },
-      select: { credentials: true },
+      where: {
+        provider_providerUserId: { provider: "local", providerUserId: username },
+      },
+      select: { credential: { select: { passwordHash: true } } },
     });
-    const credentials =
-      identity?.credentials && typeof identity.credentials === "object"
-        ? (identity.credentials as { hash?: unknown })
-        : null;
-    return typeof credentials?.hash === "string" ? credentials.hash : null;
+    return identity?.credential?.passwordHash ?? null;
   }
 
   async updateLocalPasswordHash(username: string, passwordHash: string): Promise<void> {
     await db.identity.update({
-      where: { provider_providerId: { provider: "local", providerId: username } },
-      data: { credentials: { hash: passwordHash } },
+      where: {
+        provider_providerUserId: { provider: "local", providerUserId: username },
+      },
+      data: {
+        credential: {
+          upsert: {
+            create: { passwordHash },
+            update: { passwordHash },
+          },
+        },
+      },
     });
   }
 
@@ -191,8 +205,8 @@ export class PrismaIdentityRepository implements IdentityRepository {
         data: {
           userId: created.id,
           provider: "local",
-          providerId: input.username,
-          credentials: { hash: input.passwordHash },
+          providerUserId: input.username,
+          credential: { create: { passwordHash: input.passwordHash } },
         },
       });
       await this.createPersonalWorkspace(tx, { userId: created.id }, input.name);
@@ -218,8 +232,8 @@ export class PrismaIdentityRepository implements IdentityRepository {
         data: {
           userId: created.id,
           provider: "email",
-          providerId: input.email,
-          credentials: {},
+          providerUserId: input.email,
+          verifiedAt: new Date(),
         },
       });
       await this.createPersonalWorkspace(tx, { userId: created.id }, created.name);
@@ -231,14 +245,9 @@ export class PrismaIdentityRepository implements IdentityRepository {
     return mapUser(result);
   }
 
-  async createExternalAccount(input: {
-    provider: "google" | "github" | "telegram";
-    providerId: string;
-    name: string;
-    email: string | null;
-    emailVerified: boolean;
-    credentials: Record<string, unknown>;
-  }): Promise<IdentityAccount> {
+  async createExternalAccount(
+    input: Parameters<IdentityRepository["createExternalAccount"]>[0],
+  ): Promise<IdentityAccount> {
     const user = await db.$transaction(async (tx) => {
       const created = await tx.user.create({
         data: {
@@ -252,8 +261,15 @@ export class PrismaIdentityRepository implements IdentityRepository {
         data: {
           userId: created.id,
           provider: input.provider,
-          providerId: input.providerId,
+          providerUserId: input.providerId,
           credentials: input.credentials as Prisma.InputJsonValue,
+          verifiedAt: new Date(),
+          ...(input.metadata
+            ? { metadata: input.metadata as Prisma.InputJsonValue }
+            : {}),
+          ...(input.attributes
+            ? { attributes: input.attributes as Prisma.InputJsonValue }
+            : {}),
         },
       });
       await this.createPersonalWorkspace(tx, { userId: created.id }, input.name);
@@ -265,21 +281,88 @@ export class PrismaIdentityRepository implements IdentityRepository {
     return mapUser(result);
   }
 
-  async addIdentity(input: {
-    userId: number;
-    provider: string;
-    providerId: string;
-    credentials?: Record<string, unknown>;
-  }): Promise<StoredIdentity> {
-    const identity = await db.identity.create({
-      data: {
-        userId: input.userId,
-        provider: input.provider,
-        providerId: input.providerId,
-        credentials: (input.credentials ?? {}) as Prisma.InputJsonValue,
-      },
+  async addIdentity(
+    input: Parameters<IdentityRepository["addIdentity"]>[0],
+  ): Promise<StoredIdentity> {
+    return db.$transaction(async (tx) => {
+      const identity = await tx.identity.create({
+        data: {
+          userId: input.userId,
+          provider: input.provider,
+          providerUserId: input.providerId,
+          ...(input.credentials
+            ? { credentials: input.credentials as Prisma.InputJsonValue }
+            : {}),
+          ...(input.verifiedAt !== undefined ? { verifiedAt: input.verifiedAt } : {}),
+          ...(input.metadata
+            ? { metadata: input.metadata as Prisma.InputJsonValue }
+            : {}),
+          ...(input.attributes
+            ? { attributes: input.attributes as Prisma.InputJsonValue }
+            : {}),
+        },
+      });
+      if (input.verifiedEmail) {
+        await tx.user.update({
+          where: { id: input.userId },
+          data: {
+            email: input.verifiedEmail,
+            emailVerifiedAt: input.verifiedAt ?? new Date(),
+          },
+        });
+      }
+      await tx.identityAuditLog.create({
+        data: {
+          actorId: input.actorId !== undefined ? input.actorId : input.userId,
+          action: "IdentityLinked",
+          targetIdentityId: identity.id,
+          ip: input.ip ?? null,
+          after: {
+            provider: identity.provider,
+            providerUserId: identity.providerUserId,
+          },
+        },
+      });
+      return mapIdentity(identity);
     });
-    return mapIdentity(identity);
+  }
+
+  async removeIdentity(
+    userId: number,
+    identityId: number,
+    ip?: string | null,
+  ): Promise<StoredIdentity> {
+    const now = new Date();
+    return db.$transaction(async (tx) => {
+      const identity = await tx.identity.findFirst({
+        where: { id: identityId, userId },
+      });
+      if (!identity) throw new AppError("Identity not found", 404, "IDENTITY_NOT_FOUND");
+
+      const identityCount = await tx.identity.count({ where: { userId } });
+      if (identityCount <= 1) {
+        throw new AppError("Cannot remove the user's last identity", 400, "LAST_IDENTITY");
+      }
+
+      await tx.identityAuditLog.create({
+        data: {
+          actorId: userId,
+          action: "IdentityUnlinked",
+          targetIdentityId: identity.id,
+          ip: ip ?? null,
+          before: {
+            provider: identity.provider,
+            providerUserId: identity.providerUserId,
+          },
+        },
+      });
+      await tx.authSession.updateMany({
+        where: { identityId: identity.id, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      await tx.identity.delete({ where: { id: identity.id } });
+      return mapIdentity(identity);
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   async touchIdentity(id: number, credentials?: Record<string, unknown>): Promise<void> {
@@ -312,10 +395,18 @@ export class PrismaIdentityRepository implements IdentityRepository {
   }
 
   async markEmailVerified(id: number, email: string): Promise<IdentityAccount> {
-    const user = await db.user.update({
-      where: { id },
-      data: { email, emailVerifiedAt: new Date() },
-      include: userInclude,
+    const verifiedAt = new Date();
+    const user = await db.$transaction(async (tx) => {
+      const updated = await tx.user.update({
+        where: { id },
+        data: { email, emailVerifiedAt: verifiedAt },
+        include: userInclude,
+      });
+      await tx.identity.updateMany({
+        where: { userId: id, provider: "email", providerUserId: email },
+        data: { verifiedAt },
+      });
+      return updated;
     });
     return mapUser(user);
   }

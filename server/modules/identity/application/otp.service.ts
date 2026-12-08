@@ -1,0 +1,120 @@
+import { randomInt } from "node:crypto";
+import { DomainError, systemClock, type Clock } from "../../../../packages/kernel/src";
+import type {
+  OtpChallengeRepository,
+  OtpProvider,
+  OtpRateLimits,
+  OtpRequest,
+  OtpSecretHasher,
+} from "../domain/otp";
+
+export interface OtpServiceConfig {
+  ttlSeconds: number;
+  maxAttempts: number;
+  limits: OtpRateLimits;
+}
+
+export interface OtpServiceDependencies {
+  repository: OtpChallengeRepository;
+  providers: OtpProvider[];
+  hasher: OtpSecretHasher;
+  config: OtpServiceConfig;
+  clock?: Clock;
+  generateCode?: () => string;
+}
+
+export class OtpService {
+  private readonly clock: Clock;
+  private readonly providers: Map<OtpProvider["channel"], OtpProvider>;
+  private readonly generateCode: () => string;
+
+  constructor(private readonly dependencies: OtpServiceDependencies) {
+    this.clock = dependencies.clock ?? systemClock;
+    this.providers = new Map(
+      dependencies.providers.map((provider) => [provider.channel, provider]),
+    );
+    this.generateCode = dependencies.generateCode ?? (() =>
+      randomInt(0, 1_000_000).toString().padStart(6, "0"));
+  }
+
+  async request(input: OtpRequest, ip: string | null): Promise<{ challengeId: string; expiresAt: Date }> {
+    const provider = this.providers.get(input.channel);
+    if (!provider) {
+      throw new DomainError("OTP_PROVIDER_UNAVAILABLE", "OTP delivery channel is unavailable");
+    }
+
+    const now = this.clock.now();
+    const code = this.generateCode();
+    const destinationHash = this.dependencies.hasher.hash(
+      `destination:${input.channel}:${input.destination}`,
+    );
+    const requestIpHash = this.dependencies.hasher.hash(`ip:${ip ?? "unknown"}`);
+    const expiresAt = new Date(now.getTime() + this.dependencies.config.ttlSeconds * 1000);
+    const challenge = await this.dependencies.repository.createWithRateLimit({
+      channel: input.channel,
+      purpose: input.purpose,
+      destinationHash,
+      requestIpHash,
+      codeHash: this.dependencies.hasher.hash(`code:${code}`),
+      maxAttempts: this.dependencies.config.maxAttempts,
+      expiresAt,
+      now,
+      ip,
+      limits: this.dependencies.config.limits,
+    });
+    if (!challenge) {
+      throw new DomainError("OTP_RATE_LIMITED", "Too many OTP requests; try again later");
+    }
+
+    try {
+      await provider.send({ destination: input.destination, code });
+    } catch (sendError) {
+      try {
+        await this.dependencies.repository.invalidate(challenge.id, this.clock.now());
+      } catch (invalidateError) {
+        throw new AggregateError(
+          [sendError, invalidateError],
+          "OTP delivery failed and the challenge could not be invalidated",
+        );
+      }
+      throw sendError;
+    }
+    return { challengeId: challenge.id, expiresAt };
+  }
+
+  async verify(input: { challengeId: string; code: string }, ip: string | null): Promise<void> {
+    const now = this.clock.now();
+    const challenge = await this.dependencies.repository.findById(input.challengeId);
+    if (
+      !challenge
+      || challenge.usedAt
+      || challenge.expiresAt <= now
+      || challenge.attempts >= challenge.maxAttempts
+    ) {
+      await this.dependencies.repository.recordFailure(input.challengeId, now, ip);
+      throw this.invalidCodeError();
+    }
+
+    if (!this.dependencies.hasher.verify(`code:${input.code}`, challenge.codeHash)) {
+      await this.dependencies.repository.recordFailedAttempt(
+        input.challengeId,
+        now,
+        challenge.maxAttempts,
+        ip,
+      );
+      throw this.invalidCodeError();
+    }
+    if (!(await this.dependencies.repository.consume(
+      input.challengeId,
+      now,
+      challenge.maxAttempts,
+      ip,
+    ))) {
+      throw this.invalidCodeError();
+    }
+  }
+
+  private invalidCodeError(): DomainError {
+    return new DomainError("OTP_INVALID", "OTP is invalid, expired, or already used");
+  }
+}

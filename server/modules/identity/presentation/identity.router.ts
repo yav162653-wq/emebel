@@ -1,9 +1,14 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Router, type NextFunction, type Request, type RequestHandler, type Response } from "express";
 import { DomainError } from "../../../../packages/kernel/src";
+import type { IdentityProvider } from "../../../../packages/contracts/src";
 import {
   emailSchema,
+  identityProviderSchema,
+  identityIdParamSchema,
   loginSchema,
+  otpRequestSchema,
+  otpVerifySchema,
   passwordChangeSchema,
   profileSchema,
   registerSchema,
@@ -15,10 +20,21 @@ import { authLimiter } from "../../../middleware/rateLimiter";
 import { getAuthenticatedUserId, requireAuth } from "../../../middleware/auth";
 import { logger } from "../../../config/logger";
 import { createResponseSpanMiddleware } from "../../../config/tracing";
+import { SESSION_ABSOLUTE_TIMEOUT_MS } from "../../../config/session-policy";
 import type { ExternalAuthService } from "../application/external-auth.service";
+import type { IdentitySessionService } from "../application/identity-session.service";
 import type { IdentityService } from "../application/identity.service";
+import type { OtpService } from "../application/otp.service";
 
 function mapIdentityError(error: unknown): unknown {
+  if (
+    typeof error === "object"
+    && error !== null
+    && "code" in error
+    && error.code === "P2002"
+  ) {
+    return new AppError("Identity already exists", 409, "IDENTITY_CONFLICT");
+  }
   if (!(error instanceof DomainError)) return error;
 
   const statusByCode: Record<string, number> = {
@@ -29,6 +45,11 @@ function mapIdentityError(error: unknown): unknown {
     USERNAME_TAKEN: 409,
     EMAIL_IN_USE: 409,
     ACCOUNT_LINK_REQUIRES_SIGN_IN: 409,
+    ACCOUNT_LINK_ADMIN_REQUIRED: 403,
+    OTP_RATE_LIMITED: 429,
+    OTP_PROVIDER_UNAVAILABLE: 503,
+    OTP_PROVIDER_NOT_IMPLEMENTED: 501,
+    OTP_INVALID: 400,
     EMAIL_DELIVERY_NOT_CONFIGURED: 503,
     EMAIL_SENDER_NOT_CONFIGURED: 503,
     EMAIL_DELIVERY_FAILED: 503,
@@ -61,11 +82,23 @@ export interface IdentityRouterDependencies {
     | "getById"
     | "updateProfile"
     | "listIdentities"
+    | "getIdentityIdForUser"
+    | "unlinkIdentity"
     | "requestMagicLink"
     | "consumeMagicLink"
     | "requestAccountLink"
     | "consumeAccountLink"
   >;
+  identitySessionService: Pick<
+    IdentitySessionService,
+    | "create"
+    | "list"
+    | "revokeSession"
+    | "revokeIdentitySessions"
+    | "revokeAllSessions"
+    | "revokeCurrentSession"
+  >;
+  otpService: Pick<OtpService, "request" | "verify">;
 }
 
 function route(handler: Handler) {
@@ -78,14 +111,61 @@ function route(handler: Handler) {
   });
 }
 
-function establishSession(req: Request, userId: number): Promise<void> {
+function saveSession(req: Request): Promise<void> {
   return new Promise((resolve, reject) => {
-    req.session.regenerate((regenerateError) => {
-      if (regenerateError) return reject(regenerateError);
-      req.session.userId = userId;
-      req.session.authenticatedAt = Date.now();
-      req.session.save((saveError) => (saveError ? reject(saveError) : resolve()));
-    });
+    req.session.save((error) => (error ? reject(error) : resolve()));
+  });
+}
+
+async function establishSession(
+  req: Request,
+  userId: number,
+  provider: IdentityProvider,
+  providerId: string | undefined,
+  identityService: IdentityRouterDependencies["identityService"],
+  identitySessionService: IdentityRouterDependencies["identitySessionService"],
+): Promise<void> {
+  const previousAuthSessionId = req.session.authSessionId;
+  const identityId = await identityService.getIdentityIdForUser(userId, provider, providerId);
+  await new Promise<void>((resolve, reject) => {
+    req.session.regenerate((error) => (error ? reject(error) : resolve()));
+  });
+  const deviceId = randomUUID();
+  const authSession = await identitySessionService.create({
+    userId,
+    identityId,
+    expressSessionId: req.sessionID,
+    deviceId,
+    ip: req.ip || null,
+    userAgent: req.get("user-agent") ?? null,
+    expiresAt: new Date(Date.now() + SESSION_ABSOLUTE_TIMEOUT_MS),
+  });
+  req.session.userId = userId;
+  req.session.identityId = identityId;
+  req.session.authSessionId = authSession.id;
+  req.session.deviceId = deviceId;
+  req.session.authenticatedAt = Date.now();
+  try {
+    await saveSession(req);
+  } catch (saveError) {
+    try {
+      await identitySessionService.revokeCurrentSession(authSession.id);
+    } catch (revokeError) {
+      throw new AggregateError(
+        [saveError, revokeError],
+        "Express session persistence failed and its identity session could not be revoked",
+      );
+    }
+    throw saveError;
+  }
+  if (previousAuthSessionId && previousAuthSessionId !== authSession.id) {
+    await identitySessionService.revokeCurrentSession(previousAuthSessionId);
+  }
+}
+
+async function destroySession(req: Request): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    req.session.destroy((error) => (error ? reject(error) : resolve()));
   });
 }
 
@@ -106,6 +186,8 @@ function authOperation(req: Request): string {
     "POST /magic-link/consume": "magic_link.consume",
     "POST /account-link/request": "account_link.request",
     "POST /account-link/consume": "account_link.consume",
+    "POST /otp/request": "otp.request",
+    "POST /otp/verify": "otp.verify",
   };
   const operation = staticOperations[`${req.method} ${req.path}`];
   if (operation) return operation;
@@ -126,7 +208,13 @@ export function createIdentityRouter(
   authenticate: RequestHandler = requireAuth,
 ): Router {
   const router = Router();
-  const { externalAuthService, identityAppOrigin, identityService } = dependencies;
+  const {
+    externalAuthService,
+    identityAppOrigin,
+    identityService,
+    identitySessionService,
+    otpService,
+  } = dependencies;
 
   router.use(createResponseSpanMiddleware((req) => {
     const operation = authOperation(req);
@@ -216,12 +304,6 @@ function consumeExternalAuthState(req: Request, provider: string, state: string)
   return true;
 }
 
-function saveSession(req: Request): Promise<void> {
-  return new Promise((resolve, reject) => {
-    req.session.save((error) => (error ? reject(error) : resolve()));
-  });
-}
-
 function safeAuthRedirect(path: "/login" | "/shop" | "/account", error?: string): string {
   const url = new URL(path, identityAppOrigin);
   if (error) url.searchParams.set("auth_error", error);
@@ -259,8 +341,16 @@ router.get(
         code,
         state,
         currentUserId: req.session.userId,
+        ip: req.ip || null,
       });
-      await establishSession(req, result.user.id);
+      await establishSession(
+        req,
+        result.user.id,
+        identityProviderSchema.parse(provider),
+        result.providerId,
+        identityService,
+        identitySessionService,
+      );
       res.redirect(302, safeAuthRedirect(result.linked ? "/account" : "/shop"));
     } catch (error) {
       const errorCode = error instanceof DomainError ? error.code : "EXTERNAL_AUTH_FAILED";
@@ -285,7 +375,7 @@ router.post(
   route(async (req, res) => {
     const input = loginSchema.parse(req.body);
     const user = await identityService.login(input.username, input.password);
-    await establishSession(req, user.id);
+    await establishSession(req, user.id, "local", undefined, identityService, identitySessionService);
     res.json(user);
   }),
 );
@@ -296,7 +386,7 @@ router.post(
   route(async (req, res) => {
     const input = registerSchema.parse(req.body);
     const user = await identityService.register(input);
-    await establishSession(req, user.id);
+    await establishSession(req, user.id, "local", undefined, identityService, identitySessionService);
     res.status(201).json(user);
   }),
 );
@@ -304,9 +394,10 @@ router.post(
 router.post(
   "/logout",
   route(async (req, res) => {
-    await new Promise<void>((resolve, reject) => {
-      req.session.destroy((error) => (error ? reject(error) : resolve()));
-    });
+    if (req.session.authSessionId) {
+      await identitySessionService.revokeCurrentSession(req.session.authSessionId);
+    }
+    await destroySession(req);
     res.clearCookie("connect.sid");
     res.sendStatus(200);
   }),
@@ -342,7 +433,7 @@ router.post(
     const input = passwordChangeSchema.parse(req.body);
     const userId = getAuthenticatedUserId(req);
     await identityService.changePassword(userId, input.currentPassword, input.newPassword);
-    await establishSession(req, userId);
+    await establishSession(req, userId, "local", undefined, identityService, identitySessionService);
     res.json({ ok: true });
   }),
 );
@@ -352,6 +443,71 @@ router.get(
   authenticate,
   route(async (req, res) => {
     res.json(await identityService.listIdentities(getAuthenticatedUserId(req)));
+  }),
+);
+
+router.delete(
+  "/identities/:identityId",
+  authenticate,
+  route(async (req, res) => {
+    const { identityId } = identityIdParamSchema.parse(req.params);
+    const userId = getAuthenticatedUserId(req);
+    const identities = await identityService.unlinkIdentity(userId, identityId, req.ip || null);
+    if (req.session.identityId === identityId) {
+      await destroySession(req);
+      res.clearCookie("connect.sid");
+    }
+    res.json(identities);
+  }),
+);
+
+router.get(
+  "/sessions",
+  authenticate,
+  route(async (req, res) => {
+    res.json(await identitySessionService.list(getAuthenticatedUserId(req)));
+  }),
+);
+
+router.delete(
+  "/sessions",
+  authenticate,
+  route(async (req, res) => {
+    await identitySessionService.revokeAllSessions(getAuthenticatedUserId(req));
+    await destroySession(req);
+    res.clearCookie("connect.sid");
+    res.sendStatus(204);
+  }),
+);
+
+router.delete(
+  "/sessions/:sessionId",
+  authenticate,
+  route(async (req, res) => {
+    const sessionId = routeParam(req.params.sessionId);
+    await identitySessionService.revokeSession(getAuthenticatedUserId(req), sessionId);
+    if (req.session.authSessionId === sessionId) {
+      await destroySession(req);
+      res.clearCookie("connect.sid");
+    }
+    res.sendStatus(204);
+  }),
+);
+
+router.delete(
+  "/identities/:identityId/sessions",
+  authenticate,
+  route(async (req, res) => {
+    const { identityId } = identityIdParamSchema.parse(req.params);
+    const revoked = await identitySessionService.revokeIdentitySessions(
+      getAuthenticatedUserId(req),
+      identityId,
+    );
+    if (req.session.identityId === identityId) {
+      await destroySession(req);
+      res.clearCookie("connect.sid");
+    }
+    res.json({ revoked });
   }),
 );
 
@@ -371,8 +527,8 @@ router.post(
   authLimiter,
   route(async (req, res) => {
     const { token } = tokenSchema.parse(req.body);
-    const user = await identityService.consumeMagicLink(token);
-    await establishSession(req, user.id);
+    const user = await identityService.consumeMagicLink(token, req.ip || null);
+    await establishSession(req, user.id, "email", undefined, identityService, identitySessionService);
     res.json(user);
   }),
 );
@@ -393,9 +549,29 @@ router.post(
   authLimiter,
   route(async (req, res) => {
     const { token } = tokenSchema.parse(req.body);
-    const user = await identityService.consumeAccountLink(token);
-    await establishSession(req, user.id);
+    const user = await identityService.consumeAccountLink(token, req.ip || null);
+    await establishSession(req, user.id, "email", undefined, identityService, identitySessionService);
     res.json(user);
+  }),
+);
+
+router.post(
+  "/otp/request",
+  authLimiter,
+  route(async (req, res) => {
+    const input = otpRequestSchema.parse(req.body);
+    const challenge = await otpService.request(input, req.ip || null);
+    res.status(202).json(challenge);
+  }),
+);
+
+router.post(
+  "/otp/verify",
+  authLimiter,
+  route(async (req, res) => {
+    const input = otpVerifySchema.parse(req.body);
+    await otpService.verify(input, req.ip || null);
+    res.sendStatus(204);
   }),
 );
 
