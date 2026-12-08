@@ -16,6 +16,7 @@ import { HmacOAuthProofFactory } from "../infrastructure/crypto-oauth-proof";
 import { ExternalAuthService } from "../application/external-auth.service";
 import { createHttpRequestLogger, createLogger } from "../../../config/logger";
 import { UnauthorizedError } from "../../../utils/errors";
+import { createRbacMiddleware } from "../../../middleware/rbac";
 import {
   createIdentityRouter,
   type IdentityRouterDependencies,
@@ -141,6 +142,12 @@ async function createHarness(t: TestContext, transactionTtlMs = 10 * 60 * 1000):
     async getIdentityIdForUser() {
       return 1;
     },
+    async hasOtpIdentity() {
+      return false;
+    },
+    async signInOtp() {
+      return publicUser(7);
+    },
     async unlinkIdentity() {
       return [];
     },
@@ -172,6 +179,7 @@ async function createHarness(t: TestContext, transactionTtlMs = 10 * 60 * 1000):
   const requestLogger = createLogger(logDestination);
 
   const app = express();
+  app.use(express.json());
   app.use(
     session({
       secret: "test-express-session-secret-long-enough",
@@ -191,6 +199,27 @@ async function createHarness(t: TestContext, transactionTtlMs = 10 * 60 * 1000):
   app.get("/__test/session/current", (req, res) => {
     res.json({ userId: req.session.userId ?? null });
   });
+  const rbac = createRbacMiddleware({
+    async findSession(sessionId) {
+      if (sessionId !== "test-auth-session") return null;
+      return {
+        id: sessionId,
+        identityId: 1,
+        userId: 7,
+        expiresAt: new Date(Date.now() + 60_000),
+        revokedAt: null,
+        role: "user",
+        isActive: true,
+        attributes: null,
+      };
+    },
+    async resolvePermissions() {
+      return ["product.read"];
+    },
+  });
+  app.get("/__test/protected", rbac.requirePermission("product.read"), (_req, res) => {
+    res.json({ authorized: true });
+  });
   app.use(
     "/api/auth",
     createIdentityRouter(
@@ -203,7 +232,15 @@ async function createHarness(t: TestContext, transactionTtlMs = 10 * 60 * 1000):
           async request() {
             return { challengeId: "test-challenge", expiresAt: new Date() };
           },
-          async verify() {},
+          async verify(input, _ip, validate) {
+            const challenge = {
+              purpose: "sign_in" as const,
+              channel: "sms_otp" as const,
+              destination: input.destination,
+            };
+            await validate?.(challenge);
+            return challenge;
+          },
         },
       },
       (req, _res, next) => req.session.userId ? next() : next(new UnauthorizedError()),
@@ -230,6 +267,42 @@ async function createHarness(t: TestContext, transactionTtlMs = 10 * 60 * 1000):
     server,
   };
 }
+
+test("HTTP OTP request and verification establish an RBAC-authorized session", async (t) => {
+  const harness = await createHarness(t);
+  const request = await fetch(`${harness.baseUrl}/api/auth/otp/request`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      channel: "sms_otp",
+      destination: "+998901234567",
+      purpose: "sign_in",
+    }),
+  });
+  assert.equal(request.status, 202);
+  const challenge = await request.json() as { challengeId: string };
+  assert.equal(challenge.challengeId, "test-challenge");
+
+  const verification = await fetch(`${harness.baseUrl}/api/auth/otp/verify`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      challengeId: challenge.challengeId,
+      code: "123456",
+      destination: "+998901234567",
+      name: "OTP Member",
+    }),
+  });
+  assert.equal(verification.status, 200);
+  assert.equal((await verification.json() as PublicUser).id, 7);
+  const cookie = sessionCookie(verification);
+
+  const protectedResponse = await fetch(`${harness.baseUrl}/__test/protected`, {
+    headers: { cookie },
+  });
+  assert.equal(protectedResponse.status, 200);
+  assert.deepEqual(await protectedResponse.json(), { authorized: true });
+});
 
 function sessionCookie(response: Response): string {
   const value = response.headers.get("set-cookie");

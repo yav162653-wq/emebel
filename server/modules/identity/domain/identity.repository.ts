@@ -57,6 +57,11 @@ export interface IdentityRepository {
     role?: UserRole;
   }): Promise<IdentityAccount>;
   createEmailAccount(input: { email: string }): Promise<IdentityAccount>;
+  createOtpAccount(input: {
+    provider: "telegram_otp" | "sms_otp";
+    providerId: string;
+    name: string;
+  }): Promise<IdentityAccount>;
   createExternalAccount(input: {
     provider: Exclude<IdentityProvider, "local" | "email">;
     providerId: string;

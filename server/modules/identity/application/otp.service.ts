@@ -6,7 +6,9 @@ import type {
   OtpRateLimits,
   OtpRequest,
   OtpSecretHasher,
+  VerifiedOtpChallenge,
 } from "../domain/otp";
+import { normalizeOtpDestination } from "../domain/otp";
 
 export interface OtpServiceConfig {
   ttlSeconds: number;
@@ -45,8 +47,9 @@ export class OtpService {
 
     const now = this.clock.now();
     const code = this.generateCode();
+    const destination = normalizeOtpDestination(input.destination);
     const destinationHash = this.dependencies.hasher.hash(
-      `destination:${input.channel}:${input.destination}`,
+      `destination:${input.channel}:${destination}`,
     );
     const requestIpHash = this.dependencies.hasher.hash(`ip:${ip ?? "unknown"}`);
     const expiresAt = new Date(now.getTime() + this.dependencies.config.ttlSeconds * 1000);
@@ -82,9 +85,14 @@ export class OtpService {
     return { challengeId: challenge.id, expiresAt };
   }
 
-  async verify(input: { challengeId: string; code: string }, ip: string | null): Promise<void> {
+  async verify(
+    input: { challengeId: string; code: string; destination: string },
+    ip: string | null,
+    validate?: (challenge: VerifiedOtpChallenge) => Promise<void>,
+  ): Promise<VerifiedOtpChallenge> {
     const now = this.clock.now();
     const challenge = await this.dependencies.repository.findById(input.challengeId);
+    const destination = normalizeOtpDestination(input.destination);
     if (
       !challenge
       || challenge.usedAt
@@ -92,6 +100,19 @@ export class OtpService {
       || challenge.attempts >= challenge.maxAttempts
     ) {
       await this.dependencies.repository.recordFailure(input.challengeId, now, ip);
+      throw this.invalidCodeError();
+    }
+
+    if (!this.dependencies.hasher.verify(
+      `destination:${challenge.channel}:${destination}`,
+      challenge.destinationHash,
+    )) {
+      await this.dependencies.repository.recordFailedAttempt(
+        input.challengeId,
+        now,
+        challenge.maxAttempts,
+        ip,
+      );
       throw this.invalidCodeError();
     }
 
@@ -104,6 +125,12 @@ export class OtpService {
       );
       throw this.invalidCodeError();
     }
+    const verifiedChallenge = {
+      channel: challenge.channel,
+      destination,
+      purpose: challenge.purpose,
+    };
+    await validate?.(verifiedChallenge);
     if (!(await this.dependencies.repository.consume(
       input.challengeId,
       now,
@@ -112,6 +139,7 @@ export class OtpService {
     ))) {
       throw this.invalidCodeError();
     }
+    return verifiedChallenge;
   }
 
   private invalidCodeError(): DomainError {

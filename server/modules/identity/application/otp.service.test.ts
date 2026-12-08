@@ -120,9 +120,22 @@ test("OTP request persists only a hash and verification is one-time", async () =
   assert.deepEqual(provider.sentCodes, ["123456"]);
   assert.notEqual(repository.challenge?.codeHash, "123456");
 
-  await service.verify({ challengeId: result.challengeId, code: "123456" }, "192.0.2.10");
+  const verified = await service.verify({
+    challengeId: result.challengeId,
+    code: "123456",
+    destination: "@member",
+  }, "192.0.2.10");
+  assert.deepEqual(verified, {
+    channel: "telegram_otp",
+    destination: "@member",
+    purpose: "sign_in",
+  });
   await assert.rejects(
-    service.verify({ challengeId: result.challengeId, code: "123456" }, "192.0.2.10"),
+    service.verify({
+      challengeId: result.challengeId,
+      code: "123456",
+      destination: "@member",
+    }, "192.0.2.10"),
     (error: unknown) => error instanceof DomainError && error.code === "OTP_INVALID",
   );
   assert.deepEqual(repository.events, ["OtpRequested", "OtpVerified", "OtpFailed"]);
@@ -138,15 +151,43 @@ test("OTP failed attempts are counted and capped", async () => {
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     await assert.rejects(
-      service.verify({ challengeId, code: "000000" }, null),
+      service.verify({ challengeId, code: "000000", destination: "@member" }, null),
       (error: unknown) => error instanceof DomainError && error.code === "OTP_INVALID",
     );
   }
   await assert.rejects(
-    service.verify({ challengeId, code: "123456" }, null),
+    service.verify({ challengeId, code: "123456", destination: "@member" }, null),
     (error: unknown) => error instanceof DomainError && error.code === "OTP_INVALID",
   );
   assert.equal(repository.challenge?.attempts, 2);
+});
+
+test("OTP verification binds the destination and leaves a valid challenge usable after profile validation fails", async () => {
+  const { repository, service } = createService();
+  const { challengeId } = await service.request({
+    channel: "telegram_otp",
+    destination: "@member",
+    purpose: "sign_in",
+  }, null);
+
+  await assert.rejects(
+    service.verify(
+      { challengeId, code: "123456", destination: "@other" },
+      null,
+    ),
+    (error: unknown) => error instanceof DomainError && error.code === "OTP_INVALID",
+  );
+  await assert.rejects(
+    service.verify(
+      { challengeId, code: "123456", destination: "@member" },
+      null,
+      async () => {
+        throw new DomainError("OTP_NAME_REQUIRED", "Name required");
+      },
+    ),
+    (error: unknown) => error instanceof DomainError && error.code === "OTP_NAME_REQUIRED",
+  );
+  assert.equal(repository.challenge?.usedAt, null);
 });
 
 test("OTP requests surface rate-limit rejection", async () => {

@@ -16,6 +16,7 @@ import { HmacOtpSecretHasher } from "./infrastructure/crypto-otp-hasher";
 import { PrismaOtpChallengeRepository } from "./infrastructure/prisma-otp.repository";
 import { SmsOtpProvider } from "./infrastructure/sms-otp.provider";
 import { TelegramOtpProvider } from "./infrastructure/telegram-otp.provider";
+import { DevelopmentOtpProvider } from "./infrastructure/development-otp.provider";
 import { ResendEmailSender } from "./infrastructure/resend-email.sender";
 import { permissionResolver } from "../rbac/rbac.composition";
 
@@ -28,9 +29,17 @@ export const identitySessionService = new IdentitySessionService(
   new PrismaIdentitySessionRepository(),
 );
 
+const devOtpCode = env.AUTH_OTP_DEV_CODE;
+const otpProviders = devOtpCode
+  ? [
+      new DevelopmentOtpProvider("telegram_otp"),
+      new DevelopmentOtpProvider("sms_otp"),
+    ]
+  : [new TelegramOtpProvider(), new SmsOtpProvider()];
+
 export const otpService = new OtpService({
   repository: new PrismaOtpChallengeRepository(),
-  providers: [new TelegramOtpProvider(), new SmsOtpProvider()],
+  providers: otpProviders,
   hasher: new HmacOtpSecretHasher(env.SESSION_SECRET),
   config: {
     ttlSeconds: env.AUTH_OTP_TTL_SECONDS,
@@ -42,6 +51,7 @@ export const otpService = new OtpService({
       ipWindowMs: env.AUTH_OTP_IP_WINDOW_SECONDS * 1000,
     },
   },
+  ...(devOtpCode ? { generateCode: () => devOtpCode } : {}),
 });
 
 export const identityService = new IdentityService({

@@ -4,6 +4,10 @@ import type { otpChannelSchema, otpRequestSchema } from "../../../../lib/api-zod
 export type OtpChannel = z.infer<typeof otpChannelSchema>;
 export type OtpRequest = z.infer<typeof otpRequestSchema>;
 
+export function normalizeOtpDestination(destination: string): string {
+  return destination.trim().toLowerCase();
+}
+
 export interface OtpProvider {
   readonly channel: OtpChannel;
   send(input: { destination: string; code: string }): Promise<void>;
@@ -20,6 +24,12 @@ export interface OtpChallengeRecord {
   maxAttempts: number;
   expiresAt: Date;
   usedAt: Date | null;
+}
+
+export interface VerifiedOtpChallenge {
+  channel: OtpChannel;
+  destination: string;
+  purpose: OtpRequest["purpose"];
 }
 
 export interface OtpRateLimits {

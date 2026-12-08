@@ -50,6 +50,8 @@ function mapIdentityError(error: unknown): unknown {
     OTP_PROVIDER_UNAVAILABLE: 503,
     OTP_PROVIDER_NOT_IMPLEMENTED: 501,
     OTP_INVALID: 400,
+    OTP_NAME_REQUIRED: 400,
+    OTP_LINK_FLOW_REQUIRED: 400,
     EMAIL_DELIVERY_NOT_CONFIGURED: 503,
     EMAIL_SENDER_NOT_CONFIGURED: 503,
     EMAIL_DELIVERY_FAILED: 503,
@@ -83,6 +85,8 @@ export interface IdentityRouterDependencies {
     | "updateProfile"
     | "listIdentities"
     | "getIdentityIdForUser"
+    | "hasOtpIdentity"
+    | "signInOtp"
     | "unlinkIdentity"
     | "requestMagicLink"
     | "consumeMagicLink"
@@ -570,7 +574,36 @@ router.post(
   authLimiter,
   route(async (req, res) => {
     const input = otpVerifySchema.parse(req.body);
-    await otpService.verify(input, req.ip || null);
+    const verified = await otpService.verify(input, req.ip || null, async (challenge) => {
+      if (challenge.purpose === "link") {
+        throw new DomainError("OTP_LINK_FLOW_REQUIRED", "Use the authenticated identity link flow");
+      }
+      if (
+        challenge.purpose === "sign_in"
+        && !input.name
+        && !(await identityService.hasOtpIdentity(challenge.channel, challenge.destination))
+      ) {
+        throw new DomainError("OTP_NAME_REQUIRED", "A display name is required for a new OTP account");
+      }
+    });
+    if (verified.purpose === "sign_in") {
+      const user = await identityService.signInOtp(
+        verified.channel,
+        verified.destination,
+        input.name,
+      );
+      await establishSession(
+        req,
+        user.id,
+        verified.channel,
+        verified.destination,
+        identityService,
+        identitySessionService,
+      );
+      res.setHeader("Cache-Control", "no-store");
+      res.json(user);
+      return;
+    }
     res.sendStatus(204);
   }),
 );

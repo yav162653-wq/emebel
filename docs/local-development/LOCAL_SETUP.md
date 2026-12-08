@@ -131,11 +131,12 @@ Without credentials:
 - `ACCOUNT_LINKING_POLICY` defaults to `manual`; use `auto` only when the
   external provider confirms the email address, or `deny` to require the
   `staff.manage` permission for linking.
-- OTP challenge persistence, verification, attempt limits, and rate limits are
-  implemented, but Telegram and SMS delivery adapters intentionally return
-  `501` until a real delivery integration is configured. The verification
-  endpoint confirms a challenge only; it does not yet create a login session
-  or provision/link a user.
+- OTP sign-in provisions a single user and verified identity after challenge
+  verification; new users must provide a display name. Telegram and SMS
+  delivery adapters remain unimplemented outside development. For local-only
+  testing, set a six-digit `AUTH_OTP_DEV_CODE`; the dev adapter accepts that
+  fixed code and is rejected in production. Without it, the delivery stubs
+  return `501`.
 
 The identity foundation migration invalidates legacy browser sessions because
 those sessions did not identify which sign-in method created them. Users must

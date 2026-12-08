@@ -142,6 +142,20 @@ class FakeRepository implements IdentityRepository {
     return this.account(account);
   }
 
+  async createOtpAccount(input: {
+    provider: "telegram_otp" | "sms_otp";
+    providerId: string;
+    name: string;
+  }) {
+    const account = this.seedAccount({ name: input.name });
+    this.identities.push({
+      ...this.newIdentity(account.id, input.provider, input.providerId),
+      credentials: {},
+    });
+    await this.ensurePersonalWorkspace(account.id);
+    return this.account(account);
+  }
+
   async createExternalAccount(input: {
     provider: "google" | "github" | "telegram";
     providerId: string;
@@ -323,6 +337,30 @@ function createService(
   });
   return { service, repository, emails };
 }
+
+test("OTP sign-in creates one verified identity and reuses its global user", async () => {
+  const { service, repository } = createService();
+  const created = await service.signInOtp("sms_otp", "  +99890@EXAMPLE.TEST ", "New Member");
+
+  assert.equal(created.name, "New Member");
+  assert.equal(created.role, "user");
+  assert.equal(created.workspaces.length, 1);
+  assert.equal(repository.identities[0].provider, "sms_otp");
+  assert.equal(repository.identities[0].providerId, "+99890@example.test");
+  assert.equal(await service.hasOtpIdentity("sms_otp", "+99890@example.test"), true);
+
+  const signedIn = await service.signInOtp("sms_otp", "+99890@example.test");
+  assert.equal(signedIn.id, created.id);
+  assert.equal(repository.accounts.size, 1);
+});
+
+test("OTP sign-in requires a name only when provisioning a new user", async () => {
+  const { service } = createService();
+  await assert.rejects(
+    service.signInOtp("telegram_otp", "@new_member"),
+    (error: unknown) => error instanceof DomainError && error.code === "OTP_NAME_REQUIRED",
+  );
+});
 
 test("register normalizes identity and returns one SaaS workspace", async () => {
   const { service } = createService();

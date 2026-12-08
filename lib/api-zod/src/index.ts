@@ -123,6 +123,8 @@ export const otpRequestSchema = z.object({
 export const otpVerifySchema = z.object({
   challengeId: z.string().trim().min(1).max(64),
   code: z.string().trim().regex(/^\d{6}$/),
+  destination: z.string().trim().min(3).max(254),
+  name: z.string().trim().min(1).max(100).optional(),
 });
 
 export const loginSchema = z.object({

@@ -60,6 +60,29 @@ test("identity linking and OTP limits have safe, validated defaults", () => {
   assert.equal(invalid.success, false);
 });
 
+test("fixed development OTP is optional, validated, and rejected in production", () => {
+  const development = envSchema.safeParse({
+    NODE_ENV: "development",
+    AUTH_OTP_DEV_CODE: "123456",
+  });
+  assert.equal(development.success, true);
+
+  const invalid = envSchema.safeParse({
+    NODE_ENV: "development",
+    AUTH_OTP_DEV_CODE: "12345",
+  });
+  assert.equal(invalid.success, false);
+
+  const production = envSchema.safeParse({
+    ...productionEnvironment,
+    AUTH_OTP_DEV_CODE: "123456",
+  });
+  assert.equal(production.success, false);
+  if (!production.success) {
+    assert.ok(production.error.issues.some((issue) => issue.path[0] === "AUTH_OTP_DEV_CODE"));
+  }
+});
+
 test("Valkey mode rejects missing URLs and non-Redis protocols", () => {
   for (const valkeyUrl of [undefined, "https://valkey.example.com"]) {
     const parsed = envSchema.safeParse({

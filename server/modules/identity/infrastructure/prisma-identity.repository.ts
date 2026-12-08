@@ -245,6 +245,34 @@ export class PrismaIdentityRepository implements IdentityRepository {
     return mapUser(result);
   }
 
+  async createOtpAccount(input: {
+    provider: "telegram_otp" | "sms_otp";
+    providerId: string;
+    name: string;
+  }): Promise<IdentityAccount> {
+    const verifiedAt = new Date();
+    const user = await db.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: { name: input.name, role: "user" },
+      });
+      await tx.identity.create({
+        data: {
+          userId: created.id,
+          provider: input.provider,
+          providerUserId: input.providerId,
+          verifiedAt,
+          lastUsedAt: verifiedAt,
+        },
+      });
+      await this.createPersonalWorkspace(tx, { userId: created.id }, input.name);
+      return created;
+    });
+
+    const result = await db.user.findUnique({ where: { id: user.id }, include: userInclude });
+    if (!result) throw new AppError("Created OTP account could not be reloaded");
+    return mapUser(result);
+  }
+
   async createExternalAccount(
     input: Parameters<IdentityRepository["createExternalAccount"]>[0],
   ): Promise<IdentityAccount> {

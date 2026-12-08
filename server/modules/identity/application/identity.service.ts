@@ -21,6 +21,13 @@ import {
 } from "../domain/identity";
 import { identityProviderSchema, type UserRole } from "../../../../lib/api-zod/src";
 import type { IdentityAccount, IdentityRepository } from "../domain/identity.repository";
+import type { OtpChannel } from "../domain/otp";
+import { normalizeOtpDestination } from "../domain/otp";
+
+const otpIdentityProviders: Record<OtpChannel, "telegram_otp" | "sms_otp"> = {
+  telegram_otp: "telegram_otp",
+  sms_otp: "sms_otp",
+};
 
 export interface IdentityServiceDependencies {
   repository: IdentityRepository;
@@ -120,6 +127,43 @@ export class IdentityService {
     const refreshed = await this.getById(account.id);
     if (!refreshed) throw new DomainError("ACCOUNT_NOT_FOUND", "Account not found");
     return refreshed;
+  }
+
+  async hasOtpIdentity(channel: OtpChannel, destination: string): Promise<boolean> {
+    return Boolean(await this.dependencies.repository.findIdentity(
+      otpIdentityProviders[channel],
+      normalizeOtpDestination(destination),
+    ));
+  }
+
+  async signInOtp(
+    channel: OtpChannel,
+    destinationInput: string,
+    name?: string,
+  ): Promise<PublicUser> {
+    const destination = normalizeOtpDestination(destinationInput);
+    const provider = otpIdentityProviders[channel];
+    const existingIdentity = await this.dependencies.repository.findIdentity(provider, destination);
+    if (existingIdentity) {
+      const account = await this.requireAccount(existingIdentity.userId);
+      await this.dependencies.repository.touchIdentity(existingIdentity.id);
+      return this.toPublicUser(account);
+    }
+    if (!name?.trim()) {
+      throw new DomainError("OTP_NAME_REQUIRED", "A display name is required for a new OTP account");
+    }
+
+    try {
+      return this.toPublicUser(await this.dependencies.repository.createOtpAccount({
+        provider,
+        providerId: destination,
+        name: name.trim(),
+      }));
+    } catch (error) {
+      const racedIdentity = await this.dependencies.repository.findIdentity(provider, destination);
+      if (!racedIdentity) throw error;
+      return this.toPublicUser(await this.requireAccount(racedIdentity.userId));
+    }
   }
 
   async changePassword(

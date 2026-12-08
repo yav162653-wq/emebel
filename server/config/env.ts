@@ -79,6 +79,10 @@ export const envSchema = z.object({
   AUTH_OTP_DESTINATION_WINDOW_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
   AUTH_OTP_IP_MAX_REQUESTS: z.coerce.number().int().min(1).max(100).default(10),
   AUTH_OTP_IP_WINDOW_SECONDS: z.coerce.number().int().min(60).max(86400).default(3600),
+  AUTH_OTP_DEV_CODE: z.preprocess(
+    (value) => typeof value === "string" && value.trim() === "" ? undefined : value,
+    z.string().regex(/^\d{6}$/).optional(),
+  ),
   AUTH_EMAIL_FROM: optionalString,
   GOOGLE_CLIENT_ID: optionalString,
   GOOGLE_CLIENT_SECRET: optionalString,
@@ -112,6 +116,14 @@ export const envSchema = z.object({
       code: z.ZodIssueCode.custom,
       path: ["RATE_LIMIT_STORE"],
       message: "RATE_LIMIT_STORE must be valkey in production",
+    });
+  }
+
+  if (data.NODE_ENV === "production" && data.AUTH_OTP_DEV_CODE) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["AUTH_OTP_DEV_CODE"],
+      message: "AUTH_OTP_DEV_CODE is only permitted outside production",
     });
   }
 
