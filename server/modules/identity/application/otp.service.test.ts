@@ -74,6 +74,13 @@ class MemoryOtpRepository implements OtpChallengeRepository {
   async invalidate(id: string, now: Date) {
     if (this.challenge?.id === id) this.challenge.usedAt = now;
   }
+
+  async recordDelivery(
+    _id: string,
+    action: "OtpSent" | "OtpDelivered" | "OtpFailed",
+  ) {
+    this.events.push(action);
+  }
 }
 
 class MemoryOtpProvider implements OtpProvider {
@@ -138,7 +145,13 @@ test("OTP request persists only a hash and verification is one-time", async () =
     }, "192.0.2.10"),
     (error: unknown) => error instanceof DomainError && error.code === "OTP_INVALID",
   );
-  assert.deepEqual(repository.events, ["OtpRequested", "OtpVerified", "OtpFailed"]);
+  assert.deepEqual(repository.events, [
+    "OtpRequested",
+    "OtpSent",
+    "OtpDelivered",
+    "OtpVerified",
+    "OtpFailed",
+  ]);
 });
 
 test("OTP failed attempts are counted and capped", async () => {
@@ -207,11 +220,24 @@ test("OTP requests surface rate-limit rejection", async () => {
   );
 });
 
-test("unimplemented Telegram delivery invalidates the persisted challenge", async () => {
+test("Telegram delivery failure invalidates the persisted challenge", async () => {
   const repository = new MemoryOtpRepository();
   const service = new OtpService({
     repository,
-    providers: [new TelegramOtpProvider()],
+    providers: [
+      new TelegramOtpProvider({
+        botToken: "test-token",
+        messageTemplate: "Code: {code}",
+        maxAttempts: 1,
+        retryBaseMs: 1,
+        timeoutMs: 100,
+        ttlMinutes: 5,
+        fetchImpl: async () => new Response(
+          JSON.stringify({ ok: false, description: "Bad Request", error_code: 400 }),
+          { status: 400 },
+        ),
+      }),
+    ],
     hasher: new HmacOtpSecretHasher("test-secret"),
     config: {
       ttlSeconds: 300,
@@ -233,7 +259,7 @@ test("unimplemented Telegram delivery invalidates the persisted challenge", asyn
       purpose: "sign_in",
     }, null),
     (error: unknown) =>
-      error instanceof DomainError && error.code === "OTP_PROVIDER_NOT_IMPLEMENTED",
+      error instanceof DomainError && error.code === "OTP_PROVIDER_UNAVAILABLE",
   );
   assert.ok(repository.challenge?.usedAt);
 });

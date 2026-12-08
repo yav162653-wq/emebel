@@ -127,6 +127,7 @@ test("external and OTP login feature flags default off and parse explicit values
   assert.equal(defaults.success, true);
   if (defaults.success) {
     assert.equal(defaults.data.FEATURE_OTP_LOGIN, false);
+    assert.equal(defaults.data.FEATURE_TELEGRAM_OTP, false);
     assert.equal(defaults.data.FEATURE_GOOGLE_LOGIN, false);
     assert.equal(defaults.data.FEATURE_TELEGRAM_LOGIN, false);
   }
@@ -134,12 +135,15 @@ test("external and OTP login feature flags default off and parse explicit values
   const enabled = envSchema.safeParse({
     ...productionEnvironment,
     FEATURE_OTP_LOGIN: "true",
+    FEATURE_TELEGRAM_OTP: "true",
     FEATURE_GOOGLE_LOGIN: "true",
     FEATURE_TELEGRAM_LOGIN: "false",
+    TELEGRAM_BOT_TOKEN: "123456:test-bot-token",
   });
   assert.equal(enabled.success, true);
   if (enabled.success) {
     assert.equal(enabled.data.FEATURE_OTP_LOGIN, true);
+    assert.equal(enabled.data.FEATURE_TELEGRAM_OTP, true);
     assert.equal(enabled.data.FEATURE_GOOGLE_LOGIN, true);
     assert.equal(enabled.data.FEATURE_TELEGRAM_LOGIN, false);
   }
@@ -149,6 +153,12 @@ test("external and OTP login feature flags default off and parse explicit values
     FEATURE_OTP_LOGIN: "yes",
   });
   assert.equal(invalid.success, false);
+
+  const missingTelegramToken = envSchema.safeParse({
+    ...productionEnvironment,
+    FEATURE_TELEGRAM_OTP: "true",
+  });
+  assert.equal(missingTelegramToken.success, false);
 });
 
 test("Valkey mode rejects missing URLs and non-Redis protocols", () => {

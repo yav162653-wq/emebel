@@ -19,6 +19,7 @@ import { TelegramOtpProvider } from "./infrastructure/telegram-otp.provider";
 import { DevelopmentOtpProvider } from "./infrastructure/development-otp.provider";
 import { ResendEmailSender } from "./infrastructure/resend-email.sender";
 import { permissionResolver } from "../rbac/rbac.composition";
+import { logger } from "../../config/logger";
 
 export const identityAppOrigin = (env.APP_ORIGIN ?? `http://localhost:${env.PORT}`)
   .split(",")[0]
@@ -35,7 +36,26 @@ const otpProviders = devOtpCode
       new DevelopmentOtpProvider("telegram_otp"),
       new DevelopmentOtpProvider("sms_otp"),
     ]
-  : [new TelegramOtpProvider(), new SmsOtpProvider()];
+  : [
+      ...(env.FEATURE_TELEGRAM_OTP && env.TELEGRAM_BOT_TOKEN
+        ? [
+            new TelegramOtpProvider({
+              botToken: env.TELEGRAM_BOT_TOKEN,
+              ...(env.TELEGRAM_OTP_API_BASE_URL
+                ? { apiBaseUrl: env.TELEGRAM_OTP_API_BASE_URL }
+                : {}),
+              messageTemplate: env.TELEGRAM_OTP_MESSAGE_TEMPLATE
+                ?? "Your verification code is {code}. It expires in {ttlMinutes} minutes.",
+              maxAttempts: env.TELEGRAM_OTP_DELIVERY_MAX_ATTEMPTS,
+              retryBaseMs: env.TELEGRAM_OTP_DELIVERY_RETRY_BASE_MS,
+              timeoutMs: env.TELEGRAM_OTP_DELIVERY_TIMEOUT_MS,
+              ttlMinutes: Math.ceil(env.AUTH_OTP_TTL_SECONDS / 60),
+              logger,
+            }),
+          ]
+        : []),
+      new SmsOtpProvider(),
+    ];
 
 export const otpService = new OtpService({
   repository: new PrismaOtpChallengeRepository(),
