@@ -4,6 +4,10 @@ import { db } from "../db/client";
 import { ForbiddenError, UnauthorizedError } from "../utils/errors";
 import { adminRoleSchema, userRoleSchema, type AdminRole, type UserRole } from "../../lib/api-zod/src";
 import { permissionResolver } from "../modules/rbac/rbac.composition";
+import {
+  SESSION_IDLE_TIMEOUT_MS,
+  SESSION_TOUCH_INTERVAL_MS,
+} from "../config/session-policy";
 
 export interface AuthenticatedUser {
   id: number;
@@ -23,6 +27,7 @@ export interface RbacSessionRecord {
   identityId: number;
   userId: number;
   expiresAt: Date;
+  lastUsedAt?: Date | null;
   revokedAt: Date | null;
   role: string;
   isActive: boolean;
@@ -70,6 +75,9 @@ export function createRbacMiddleware(dependencies: RbacMiddlewareDependencies) {
       || record.identityId !== identityId
       || record.revokedAt
       || record.expiresAt <= new Date()
+      || (record.lastUsedAt !== undefined
+        && record.lastUsedAt !== null
+        && record.lastUsedAt.getTime() <= Date.now() - SESSION_IDLE_TIMEOUT_MS)
       || !record.isActive
     ) {
       throw new UnauthorizedError("Session is invalid or account is inactive");
@@ -121,6 +129,7 @@ const defaultMiddleware = createRbacMiddleware({
         id: true,
         identityId: true,
         expiresAt: true,
+        lastUsedAt: true,
         revokedAt: true,
         identity: {
           select: {
@@ -131,11 +140,30 @@ const defaultMiddleware = createRbacMiddleware({
       },
     });
     if (!session) return null;
+    const now = new Date();
+    let lastUsedAt = session.lastUsedAt;
+    if (
+      lastUsedAt.getTime() > now.getTime() - SESSION_IDLE_TIMEOUT_MS
+      && now.getTime() - lastUsedAt.getTime() >= SESSION_TOUCH_INTERVAL_MS
+    ) {
+      const touched = await db.authSession.updateMany({
+        where: {
+          id: session.id,
+          revokedAt: null,
+          expiresAt: { gt: now },
+          lastUsedAt: { gt: new Date(now.getTime() - SESSION_IDLE_TIMEOUT_MS) },
+        },
+        data: { lastUsedAt: now },
+      });
+      if (touched.count !== 1) return null;
+      lastUsedAt = now;
+    }
     return {
       id: session.id,
       identityId: session.identityId,
       userId: session.identity.userId,
       expiresAt: session.expiresAt,
+      lastUsedAt,
       revokedAt: session.revokedAt,
       role: session.identity.user.role,
       isActive: session.identity.user.isActive,

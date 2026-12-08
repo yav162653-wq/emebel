@@ -7,7 +7,28 @@ export interface AuthSessionInput {
   deviceId: string;
   ip: string | null;
   userAgent: string | null;
+  refreshTokenHash: string;
+  lastUsedAt: Date;
+  maxConcurrentSessions: number;
   expiresAt: Date;
+}
+
+export interface RefreshTokenRotation {
+  id: string;
+  identityId: number;
+  userId: number;
+  deviceId: string;
+  expiresAt: Date;
+}
+
+export interface RotateAuthSessionInput {
+  refreshTokenHash: string;
+  newRefreshTokenHash: string;
+  expressSessionId: string;
+  ip: string | null;
+  userAgent: string | null;
+  now: Date;
+  idleTimeoutMs: number;
 }
 
 export interface IdentitySessionView {
@@ -27,6 +48,7 @@ export interface AuthenticatedSessionRecord {
   identityId: number;
   userId: number;
   expiresAt: Date;
+  lastUsedAt?: Date | null;
   revokedAt: Date | null;
   role: string;
   isActive: boolean;
@@ -35,6 +57,7 @@ export interface AuthenticatedSessionRecord {
 
 export interface IdentitySessionRepository {
   create(input: AuthSessionInput): Promise<{ id: string }>;
+  rotateRefreshToken(input: RotateAuthSessionInput): Promise<RefreshTokenRotation | null>;
   findForAuthentication(id: string): Promise<AuthenticatedSessionRecord | null>;
   listForUser(userId: number): Promise<IdentitySessionView[]>;
   revokeById(userId: number, sessionId: string, now: Date): Promise<number>;

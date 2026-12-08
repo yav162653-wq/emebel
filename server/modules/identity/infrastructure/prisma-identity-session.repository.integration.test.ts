@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { db } from "../../../db/client";
+import { PrismaIdentitySessionRepository } from "./prisma-identity-session.repository";
+
+const enabled = Boolean(process.env.IDENTITY_SESSION_TEST_DATABASE_URL);
+
+test("Prisma identity sessions enforce caps, idle expiry, refresh rotation, and active accounts", {
+  skip: !enabled,
+}, async () => {
+  const repository = new PrismaIdentitySessionRepository();
+  const now = new Date();
+  const user = await db.user.create({ data: { name: "Session Integration", role: "user" } });
+  try {
+    const identity = await db.identity.create({
+      data: {
+        userId: user.id,
+        provider: "sms_otp",
+        providerUserId: `session-test-${user.id}`,
+        verifiedAt: now,
+      },
+    });
+    const createSession = (suffix: string, lastUsedAt = now, expiresAt = new Date(now.getTime() + 8 * 60 * 60 * 1000)) => repository.create({
+      userId: user.id,
+      identityId: identity.id,
+      expressSessionId: `express-${user.id}-${suffix}`,
+      deviceId: `device-${user.id}`,
+      ip: null,
+      userAgent: null,
+      refreshTokenHash: `refresh-hash-${user.id}-${suffix}`,
+      lastUsedAt,
+      maxConcurrentSessions: 2,
+      expiresAt,
+    });
+
+    const first = await createSession("1");
+    await createSession("2");
+    const third = await createSession("3");
+    assert.ok((await db.authSession.findUniqueOrThrow({ where: { id: first.id } })).revokedAt);
+    assert.equal(
+      await db.authSession.count({ where: { identity: { userId: user.id }, revokedAt: null } }),
+      2,
+    );
+
+    const rotated = await repository.rotateRefreshToken({
+      refreshTokenHash: `refresh-hash-${user.id}-3`,
+      newRefreshTokenHash: `refresh-hash-${user.id}-rotated`,
+      expressSessionId: `express-${user.id}-rotated`,
+      ip: null,
+      userAgent: null,
+      now,
+      idleTimeoutMs: 30 * 60 * 1000,
+    });
+    assert.ok(rotated);
+    const oldSession = await db.authSession.findUniqueOrThrow({ where: { id: third.id } });
+    assert.ok(oldSession.revokedAt);
+    assert.ok(oldSession.rotatedAt);
+    assert.equal(
+      await repository.rotateRefreshToken({
+        refreshTokenHash: `refresh-hash-${user.id}-3`,
+        newRefreshTokenHash: `refresh-hash-${user.id}-replay`,
+        expressSessionId: `express-${user.id}-replay`,
+        ip: null,
+        userAgent: null,
+        now,
+        idleTimeoutMs: 30 * 60 * 1000,
+      }),
+      null,
+    );
+
+    await createSession("idle", new Date(now.getTime() - 31 * 60 * 1000));
+    assert.equal(
+      await repository.rotateRefreshToken({
+        refreshTokenHash: `refresh-hash-${user.id}-idle`,
+        newRefreshTokenHash: `refresh-hash-${user.id}-idle-next`,
+        expressSessionId: `express-${user.id}-idle-next`,
+        ip: null,
+        userAgent: null,
+        now,
+        idleTimeoutMs: 30 * 60 * 1000,
+      }),
+      null,
+    );
+
+    await createSession("absolute-expired", now, new Date(now.getTime() - 1));
+    assert.equal(
+      await repository.rotateRefreshToken({
+        refreshTokenHash: `refresh-hash-${user.id}-absolute-expired`,
+        newRefreshTokenHash: `refresh-hash-${user.id}-absolute-expired-next`,
+        expressSessionId: `express-${user.id}-absolute-expired-next`,
+        ip: null,
+        userAgent: null,
+        now,
+        idleTimeoutMs: 30 * 60 * 1000,
+      }),
+      null,
+    );
+
+    assert.ok(await repository.revokeForUser(user.id, now) > 0);
+    await db.user.update({ where: { id: user.id }, data: { isActive: false } });
+    assert.equal(
+      await repository.rotateRefreshToken({
+        refreshTokenHash: `refresh-hash-${user.id}-rotated`,
+        newRefreshTokenHash: `refresh-hash-${user.id}-inactive-next`,
+        expressSessionId: `express-${user.id}-inactive-next`,
+        ip: null,
+        userAgent: null,
+        now,
+        idleTimeoutMs: 30 * 60 * 1000,
+      }),
+      null,
+    );
+  } finally {
+    await db.user.delete({ where: { id: user.id } });
+  }
+});

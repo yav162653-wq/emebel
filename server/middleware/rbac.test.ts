@@ -4,6 +4,7 @@ import type { Request, Response } from "express";
 import { DEFAULT_PERMISSION_DEFINITIONS, DEFAULT_ROLE_PERMISSION_CODES } from "../../prisma/seed/rbac.seed";
 import type { AdminRole, UserRole } from "../../lib/api-zod/src";
 import { createRbacMiddleware } from "./rbac";
+import { SESSION_IDLE_TIMEOUT_MS } from "../config/session-policy";
 import { ForbiddenError, UnauthorizedError } from "../utils/errors";
 
 const staffRoles: AdminRole[] = ["admin", "manager", "operator", "warehouse", "accountant"];
@@ -100,6 +101,12 @@ test("permission middleware rejects revoked, expired, and identity-mismatched se
     { revokedAt: new Date(), expiresAt: new Date(Date.now() + 60_000), identityId: 12 },
     { revokedAt: null, expiresAt: new Date(Date.now() - 1), identityId: 12 },
     { revokedAt: null, expiresAt: new Date(Date.now() + 60_000), identityId: 99 },
+    {
+      revokedAt: null,
+      expiresAt: new Date(Date.now() + 60_000),
+      lastUsedAt: new Date(Date.now() - SESSION_IDLE_TIMEOUT_MS - 1),
+      identityId: 12,
+    },
   ];
 
   for (const invalidRecord of invalidRecords) {
@@ -110,6 +117,7 @@ test("permission middleware rejects revoked, expired, and identity-mismatched se
           identityId: invalidRecord.identityId,
           userId: 42,
           expiresAt: invalidRecord.expiresAt,
+          lastUsedAt: "lastUsedAt" in invalidRecord ? invalidRecord.lastUsedAt : undefined,
           revokedAt: invalidRecord.revokedAt,
           role: "admin",
           isActive: true,

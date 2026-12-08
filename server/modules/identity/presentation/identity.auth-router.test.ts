@@ -28,6 +28,7 @@ function createDependencies(
 ) {
   const calls: string[] = [];
   let sessionNumber = 0;
+  const consumedRefreshTokens = new Set<string>();
   const identityService: IdentityRouterDependencies["identityService"] = {
     async login(username, password) {
       calls.push(`login:${username}:${password}`);
@@ -57,6 +58,12 @@ function createDependencies(
     },
     async getIdentityIdForUser() {
       return 1;
+    },
+    async hasOtpIdentity() {
+      return false;
+    },
+    async signInOtp() {
+      return publicUser(7);
     },
     async unlinkIdentity() {
       return [];
@@ -88,7 +95,24 @@ function createDependencies(
     async create(input) {
       calls.push(`session-create:${input.userId}:${input.identityId}`);
       sessionNumber += 1;
-      return { id: `auth-session-${input.userId}-${sessionNumber}` };
+      return {
+        id: `auth-session-${input.userId}-${sessionNumber}`,
+        refreshToken: `refresh-token-${sessionNumber}`,
+      };
+    },
+    async rotateRefreshToken(refreshToken) {
+      if (refreshToken !== "refresh-token-1" || consumedRefreshTokens.has(refreshToken)) {
+        throw new DomainError("REFRESH_TOKEN_INVALID", "Refresh token is invalid or expired");
+      }
+      consumedRefreshTokens.add(refreshToken);
+      return {
+        id: "rotated-session",
+        identityId: 1,
+        userId: 7,
+        deviceId: "device-1",
+        expiresAt: new Date(Date.now() + 60_000),
+        refreshToken: "rotated-token",
+      };
     },
     async list() {
       return [];
@@ -131,7 +155,21 @@ function createDependencies(
 function sessionCookie(response: Response): string {
   const value = response.headers.get("set-cookie");
   assert.ok(value, "expected the auth response to establish a session");
-  return value.split(";", 1)[0];
+  const match = /(?:^|,\s*)connect\.sid=([^;,]*)/.exec(value);
+  assert.ok(match, "expected the express-session cookie");
+  return `connect.sid=${match[1]}`;
+}
+
+function refreshCookie(response: Response): string {
+  const value = response.headers.get("set-cookie");
+  assert.ok(value, "expected an HttpOnly refresh-token cookie");
+  const match = /(?:^|,\s*)identity\.refresh=([^;,]*)/.exec(value);
+  assert.ok(match, "expected the refresh token to be set in a cookie");
+  assert.match(value, /identity\.refresh=/);
+  assert.match(value, /Path=\/api\/auth\/sessions\/refresh/i);
+  assert.match(value, /HttpOnly/i);
+  assert.match(value, /SameSite=Strict/i);
+  return `identity.refresh=${match[1]}`;
 }
 
 test("register and login establish sessions, and logout invalidates them", async (t) => {
@@ -247,6 +285,36 @@ test("password changes require authentication and rotate the current session", a
     body: JSON.stringify({ currentPassword: "incorrect", newPassword: "new-password" }),
   });
   assert.equal(incorrect.status, 401);
+});
+
+test("refresh tokens rotate once and replay is rejected", async (t) => {
+  const { router } = createDependencies();
+  const baseUrl = await startHttpTestServer(t, router, { mountPath: "/api/auth" });
+  const login = await fetch(`${baseUrl}/api/auth/login`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ username: "member-7", password: "correct-password" }),
+  });
+  assert.equal(login.status, 200);
+  const oldSessionCookie = sessionCookie(login);
+  const oldRefreshCookie = refreshCookie(login);
+
+  const refreshed = await fetch(`${baseUrl}/api/auth/sessions/refresh`, {
+    method: "POST",
+    headers: { cookie: `${oldSessionCookie}; ${oldRefreshCookie}` },
+  });
+  assert.equal(refreshed.status, 200);
+  const newSessionCookie = sessionCookie(refreshed);
+  const newRefreshCookie = refreshCookie(refreshed);
+  assert.notEqual(newSessionCookie, oldSessionCookie);
+  assert.notEqual(newRefreshCookie, oldRefreshCookie);
+
+  const replay = await fetch(`${baseUrl}/api/auth/sessions/refresh`, {
+    method: "POST",
+    headers: { cookie: `${oldSessionCookie}; ${oldRefreshCookie}` },
+  });
+  assert.equal(replay.status, 401);
+  assert.equal((await replay.json()).code, "REFRESH_TOKEN_INVALID");
 });
 
 test("magic-link routes validate input and keep the request response generic", async (t) => {

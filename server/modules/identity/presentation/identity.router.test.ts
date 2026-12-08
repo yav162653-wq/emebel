@@ -154,7 +154,17 @@ async function createHarness(t: TestContext, transactionTtlMs = 10 * 60 * 1000):
   } as IdentityRouterDependencies["identityService"];
   const identitySessionService: IdentityRouterDependencies["identitySessionService"] = {
     async create() {
-      return { id: "test-auth-session" };
+      return { id: "test-auth-session", refreshToken: "test-refresh-token" };
+    },
+    async rotateRefreshToken() {
+      return {
+        id: "rotated-auth-session",
+        identityId: 1,
+        userId: 7,
+        deviceId: "test-device",
+        expiresAt: new Date(Date.now() + 60_000),
+        refreshToken: "rotated-refresh-token",
+      };
     },
     async list() {
       return [];
@@ -307,7 +317,9 @@ test("HTTP OTP request and verification establish an RBAC-authorized session", a
 function sessionCookie(response: Response): string {
   const value = response.headers.get("set-cookie");
   assert.ok(value, "expected an express-session cookie");
-  return value.split(";", 1)[0];
+  const match = /(?:^|,\s*)connect\.sid=([^;,]*)/.exec(value);
+  assert.ok(match, "expected the express-session cookie");
+  return `connect.sid=${match[1]}`;
 }
 
 async function startLogin(baseUrl: string, cookie?: string) {

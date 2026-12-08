@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { DomainError } from "../../../../packages/kernel/src";
 import { db } from "../../../db/client";
 import type {
@@ -5,27 +6,121 @@ import type {
   AuthenticatedSessionRecord,
   IdentitySessionRepository,
   IdentitySessionView,
+  RotateAuthSessionInput,
+  RefreshTokenRotation,
 } from "../domain/identity-session";
 
 export class PrismaIdentitySessionRepository implements IdentitySessionRepository {
   async create(input: AuthSessionInput): Promise<{ id: string }> {
-    const identity = await db.identity.findFirst({
-      where: { id: input.identityId, userId: input.userId },
-      select: { id: true },
-    });
-    if (!identity) throw new DomainError("IDENTITY_NOT_FOUND", "Identity not found");
+    return db.$transaction(async (tx) => {
+      const identity = await tx.identity.findFirst({
+        where: { id: input.identityId, userId: input.userId, user: { isActive: true } },
+        select: { id: true },
+      });
+      if (!identity) throw new DomainError("IDENTITY_NOT_FOUND", "Identity not found");
 
-    return db.authSession.create({
-      data: {
-        identityId: input.identityId,
-        expressSessionId: input.expressSessionId,
-        deviceId: input.deviceId,
-        ip: input.ip,
-        userAgent: input.userAgent,
-        expiresAt: input.expiresAt,
-      },
-      select: { id: true },
-    });
+      const activeSessions = await tx.authSession.findMany({
+        where: {
+          identity: { userId: input.userId },
+          revokedAt: null,
+          expiresAt: { gt: input.lastUsedAt },
+        },
+        orderBy: { createdAt: "asc" },
+        select: { id: true },
+      });
+      const revokeCount = Math.max(
+        0,
+        activeSessions.length - input.maxConcurrentSessions + 1,
+      );
+      if (revokeCount > 0) {
+        await tx.authSession.updateMany({
+          where: {
+            id: { in: activeSessions.slice(0, revokeCount).map(({ id }) => id) },
+            revokedAt: null,
+          },
+          data: { revokedAt: input.lastUsedAt },
+        });
+      }
+
+      return tx.authSession.create({
+        data: {
+          identityId: input.identityId,
+          expressSessionId: input.expressSessionId,
+          deviceId: input.deviceId,
+          ip: input.ip,
+          userAgent: input.userAgent,
+          refreshTokenHash: input.refreshTokenHash,
+          lastUsedAt: input.lastUsedAt,
+          expiresAt: input.expiresAt,
+        },
+        select: { id: true },
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+
+  async rotateRefreshToken(input: RotateAuthSessionInput): Promise<RefreshTokenRotation | null> {
+    return db.$transaction(async (tx) => {
+      const current = await tx.authSession.findUnique({
+        where: { refreshTokenHash: input.refreshTokenHash },
+        select: {
+          id: true,
+          identityId: true,
+          deviceId: true,
+          expiresAt: true,
+          revokedAt: true,
+          lastUsedAt: true,
+          identity: {
+            select: {
+              userId: true,
+              user: { select: { isActive: true } },
+            },
+          },
+        },
+      });
+      if (
+        !current
+        || current.revokedAt
+        || current.expiresAt <= input.now
+        || current.lastUsedAt.getTime() <= input.now.getTime() - input.idleTimeoutMs
+        || !current.identity.user.isActive
+      ) {
+        return null;
+      }
+
+      const revoked = await tx.authSession.updateMany({
+        where: {
+          id: current.id,
+          refreshTokenHash: input.refreshTokenHash,
+          revokedAt: null,
+          expiresAt: { gt: input.now },
+          lastUsedAt: { gt: new Date(input.now.getTime() - input.idleTimeoutMs) },
+        },
+        data: { revokedAt: input.now, rotatedAt: input.now },
+      });
+      if (revoked.count !== 1) return null;
+
+      const next = await tx.authSession.create({
+        data: {
+          identityId: current.identityId,
+          expressSessionId: input.expressSessionId,
+          deviceId: current.deviceId,
+          ip: input.ip,
+          userAgent: input.userAgent,
+          refreshTokenHash: input.newRefreshTokenHash,
+          rotatedAt: input.now,
+          lastUsedAt: input.now,
+          expiresAt: current.expiresAt,
+        },
+        select: { id: true },
+      });
+      return {
+        ...next,
+        identityId: current.identityId,
+        userId: current.identity.userId,
+        deviceId: current.deviceId,
+        expiresAt: current.expiresAt,
+      };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   async findForAuthentication(id: string): Promise<AuthenticatedSessionRecord | null> {
@@ -36,6 +131,7 @@ export class PrismaIdentitySessionRepository implements IdentitySessionRepositor
         identityId: true,
         expiresAt: true,
         revokedAt: true,
+        lastUsedAt: true,
         identity: {
           select: {
             userId: true,
@@ -57,6 +153,7 @@ export class PrismaIdentitySessionRepository implements IdentitySessionRepositor
       identityId: session.identityId,
       userId: session.identity.userId,
       expiresAt: session.expiresAt,
+      lastUsedAt: session.lastUsedAt,
       revokedAt: session.revokedAt,
       role: session.identity.user.role,
       isActive: session.identity.user.isActive,

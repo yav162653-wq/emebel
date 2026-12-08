@@ -62,6 +62,10 @@ export const envSchema = z.object({
   SESSION_SECRET: z.string().min(16, "SESSION_SECRET must be at least 16 characters").default(
     isTestRun ? "test-session-secret-at-least-16" : undefined as never,
   ),
+  SESSION_IDLE_TIMEOUT_SECONDS: z.coerce.number().int().min(60).max(86400).default(1800),
+  SESSION_ABSOLUTE_TIMEOUT_HOURS: z.coerce.number().int().min(1).max(168).default(12),
+  SESSION_MAX_CONCURRENT: z.coerce.number().int().min(1).max(50).default(5),
+  SESSION_TOUCH_INTERVAL_SECONDS: z.coerce.number().int().min(1).max(300).default(60),
   APP_ORIGIN:     z.string().optional(),
   IMAGE_CDN_ORIGINS: optionalImageCdnOrigins,
   LOG_LEVEL:      z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
@@ -124,6 +128,14 @@ export const envSchema = z.object({
       code: z.ZodIssueCode.custom,
       path: ["AUTH_OTP_DEV_CODE"],
       message: "AUTH_OTP_DEV_CODE is only permitted outside production",
+    });
+  }
+
+  if (data.SESSION_IDLE_TIMEOUT_SECONDS >= data.SESSION_ABSOLUTE_TIMEOUT_HOURS * 3600) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["SESSION_IDLE_TIMEOUT_SECONDS"],
+      message: "Session idle timeout must be shorter than its absolute timeout",
     });
   }
 

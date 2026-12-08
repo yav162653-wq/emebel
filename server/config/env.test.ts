@@ -83,6 +83,26 @@ test("fixed development OTP is optional, validated, and rejected in production",
   }
 });
 
+test("session timeouts and concurrent-session limits are validated", () => {
+  const parsed = envSchema.safeParse(productionEnvironment);
+
+  assert.equal(parsed.success, true);
+  if (parsed.success) {
+    assert.equal(parsed.data.SESSION_IDLE_TIMEOUT_SECONDS, 1800);
+    assert.equal(parsed.data.SESSION_ABSOLUTE_TIMEOUT_HOURS, 12);
+    assert.equal(parsed.data.SESSION_MAX_CONCURRENT, 5);
+    assert.equal(parsed.data.SESSION_TOUCH_INTERVAL_SECONDS, 60);
+  }
+
+  const invalid = envSchema.safeParse({
+    ...productionEnvironment,
+    SESSION_IDLE_TIMEOUT_SECONDS: "43200",
+    SESSION_ABSOLUTE_TIMEOUT_HOURS: "12",
+    SESSION_MAX_CONCURRENT: "51",
+  });
+  assert.equal(invalid.success, false);
+});
+
 test("Valkey mode rejects missing URLs and non-Redis protocols", () => {
   for (const valkeyUrl of [undefined, "https://valkey.example.com"]) {
     const parsed = envSchema.safeParse({
