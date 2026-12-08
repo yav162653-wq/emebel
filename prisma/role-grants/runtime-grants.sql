@@ -5,6 +5,9 @@ GRANT SELECT, INSERT, UPDATE
 ON TABLE public.users, public.identities, public.organizations, public.memberships
 TO emebel_app;
 
+GRANT SELECT, INSERT, UPDATE ON TABLE public.credentials TO emebel_app;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.identity_sessions TO emebel_app;
+
 GRANT SELECT, INSERT, UPDATE, DELETE
 ON TABLE public.auth_tokens, public.external_auth_transactions, public.session
 TO emebel_app;
@@ -24,6 +27,7 @@ GRANT SELECT, INSERT ON TABLE public.staff_audit_logs TO emebel_app;
 GRANT USAGE
 ON SEQUENCE public.users_id_seq,
             public.identities_id_seq,
+            public.credentials_id_seq,
             public.permissions_id_seq,
             public.newsletters_id_seq,
             public.order_items_id_seq,
