@@ -28,17 +28,20 @@ const idempotencyKey = "order-request-key-2026-001";
 function createHarness({
   products = [product],
   existingOrder = null,
+  transactionExistingOrder = null,
 }: {
   products?: OrderProductSnapshot[];
   existingOrder?: Order | null;
+  transactionExistingOrder?: Order | null;
 } = {}) {
   const createInputs: Array<{ userId: number; total: number; items: CreateOrderInput["items"] }> = [];
   let catalogCalls = 0;
   let transactionCalls = 0;
 
   const transaction: OrderTransaction = {
-    findOrderByIdempotencyKey: async () => null,
-    reserveStock: async () => true,
+    findOrderByIdempotencyKey: async () => transactionExistingOrder,
+    reserveStock: async (productId, quantity) =>
+      products.some((item) => item.id === productId && item.stock >= quantity),
     async createOrder(userId, input, key, hash) {
       createInputs.push({ userId, total: input.total, items: input.items });
       return {
@@ -148,7 +151,31 @@ test("idempotent replay happens before catalog lookup", async () => {
   assert.equal(harness.transactionCalls(), 0);
 });
 
-test("missing products and insufficient stock fail before order transaction", async () => {
+test("idempotent retry found in the transaction succeeds after catalog stock is exhausted", async () => {
+  const existingOrder: Order = {
+    id: 11,
+    userId: 42,
+    total: 240,
+    status: "Processing",
+    address: dto.address,
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    idempotencyKey,
+    idempotencyHash: createOrderRequestHash(dto),
+    items: [],
+  };
+  const harness = createHarness({
+    products: [{ ...product, stock: 0 }],
+    transactionExistingOrder: existingOrder,
+  });
+
+  const order = await harness.service.createOrder(42, dto, idempotencyKey);
+
+  assert.equal(order, existingOrder);
+  assert.equal(harness.transactionCalls(), 1);
+  assert.deepEqual(harness.createInputs, []);
+});
+
+test("missing products fail before the transaction while insufficient stock is reserved atomically", async () => {
   const missing = createHarness({ products: [] });
   await assert.rejects(
     missing.service.createOrder(42, dto, idempotencyKey),
@@ -161,5 +188,5 @@ test("missing products and insufficient stock fail before order transaction", as
     lowStock.service.createOrder(42, dto, idempotencyKey),
     ValidationError,
   );
-  assert.equal(lowStock.transactionCalls(), 0);
+  assert.equal(lowStock.transactionCalls(), 1);
 });

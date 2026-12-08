@@ -83,9 +83,6 @@ function buildOrderInput(
     if (!product) {
       throw new ValidationError("One or more products not found");
     }
-    if (product.stock < item.quantity) {
-      throw new ValidationError(`Insufficient stock for "${product.name}"`);
-    }
     return {
       productId: product.id,
       name: product.name,

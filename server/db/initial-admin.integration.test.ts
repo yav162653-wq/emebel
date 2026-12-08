@@ -129,7 +129,7 @@ test("failed local identity creation rolls back the complete owner transaction",
     );
     assert.equal(await db.user.count({ where: { username } }), 0);
     assert.equal(
-      await db.identity.count({ where: { provider: "local", providerId: username } }),
+      await db.identity.count({ where: { provider: "local", providerUserId: username } }),
       0,
     );
   } finally {
