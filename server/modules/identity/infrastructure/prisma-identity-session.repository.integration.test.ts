@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { db } from "../../../db/client";
+import { PrismaAdminStaffRepository } from "../../admin/infrastructure/prisma-admin-staff.repository";
+import { PrismaIdentityRepository } from "./prisma-identity.repository";
 import { PrismaIdentitySessionRepository } from "./prisma-identity-session.repository";
 
 const enabled = Boolean(process.env.IDENTITY_SESSION_TEST_DATABASE_URL);
@@ -17,7 +19,6 @@ test("Prisma identity sessions enforce caps, idle expiry, refresh rotation, and 
         userId: user.id,
         provider: "sms_otp",
         providerUserId: `session-test-${user.id}`,
-        verifiedAt: now,
       },
     });
     const createSession = (suffix: string, lastUsedAt = now, expiresAt = new Date(now.getTime() + 8 * 60 * 60 * 1000)) => repository.create({
@@ -110,6 +111,106 @@ test("Prisma identity sessions enforce caps, idle expiry, refresh rotation, and 
       }),
       null,
     );
+
+    await db.user.update({ where: { id: user.id }, data: { isActive: true } });
+    const identityRepository = new PrismaIdentityRepository();
+    const challenge = await db.otpChallenge.create({
+      data: {
+        channel: "sms_otp",
+        purpose: "link",
+        destinationHash: "integration-destination-hash",
+        requestIpHash: "integration-ip-hash",
+        codeHash: "integration-code-hash",
+        expiresAt: new Date(now.getTime() + 5 * 60 * 1000),
+        usedAt: now,
+      },
+    });
+    const tokenHash = `integration-link-token-${user.id}`;
+    await identityRepository.createIdentityLinkRequest({
+      userId: user.id,
+      provider: "sms_otp",
+      providerId: `+99890${user.id}`,
+      challengeId: challenge.id,
+      tokenHash,
+      expiresAt: new Date(now.getTime() + 5 * 60 * 1000),
+    });
+    const pending = await identityRepository.findIdentityLinkRequest(user.id, tokenHash, now);
+    assert.equal(pending?.challengeId, challenge.id);
+    const linkedIdentity = await identityRepository.confirmIdentityLink({
+      userId: user.id,
+      provider: "sms_otp",
+      providerId: `+99890${user.id}`,
+      challengeId: challenge.id,
+      tokenHash,
+      now,
+    });
+    assert.ok(linkedIdentity?.verifiedAt);
+    assert.equal(
+      await identityRepository.confirmIdentityLink({
+        userId: user.id,
+        provider: "sms_otp",
+        providerId: `+99890${user.id}`,
+        challengeId: challenge.id,
+        tokenHash,
+        now,
+      }),
+      null,
+    );
+
+    const secondVerifiedIdentity = await db.identity.create({
+      data: {
+        userId: user.id,
+        provider: "google",
+        providerUserId: `verified-${user.id}`,
+        verifiedAt: now,
+      },
+    });
+    await db.identity.create({
+      data: {
+        userId: user.id,
+        provider: "apple",
+        providerUserId: `unverified-${user.id}`,
+      },
+    });
+    await identityRepository.removeIdentity(user.id, secondVerifiedIdentity.id);
+    await assert.rejects(
+      identityRepository.removeIdentity(user.id, linkedIdentity.id),
+      /last identity/i,
+    );
+
+    const staffUser = await db.user.create({
+      data: { name: "Staff Deactivation Integration", role: "manager" },
+    });
+    try {
+      const staffIdentity = await db.identity.create({
+        data: {
+          userId: staffUser.id,
+          provider: "local",
+          providerUserId: `staff-${staffUser.id}`,
+        },
+      });
+      const staffSession = await repository.create({
+        userId: staffUser.id,
+        identityId: staffIdentity.id,
+        expressSessionId: `staff-express-${staffUser.id}`,
+        deviceId: `staff-device-${staffUser.id}`,
+        ip: null,
+        userAgent: null,
+        refreshTokenHash: `staff-refresh-${staffUser.id}`,
+        lastUsedAt: now,
+        maxConcurrentSessions: 5,
+        expiresAt: new Date(now.getTime() + 8 * 60 * 60 * 1000),
+      });
+      await new PrismaAdminStaffRepository().deactivateStaff(staffUser.id, {
+        actorId: user.id,
+      });
+      const revokedSession = await db.authSession.findUniqueOrThrow({
+        where: { id: staffSession.id },
+      });
+      assert.ok(revokedSession.revokedAt);
+    } finally {
+      await db.user.delete({ where: { id: staffUser.id } });
+    }
   } finally {
     await db.user.delete({ where: { id: user.id } });
   }

@@ -20,7 +20,10 @@ import { sessionLifetimeMiddleware } from "./middleware/session-lifetime";
 import { ForbiddenError } from "./utils/errors";
 import { isShutdownStarted } from "./shutdown-state";
 
-import { createIdentityRouter } from "./modules/identity/presentation/identity.router";
+import {
+  createIdentityLinkRouter,
+  createIdentityRouter,
+} from "./modules/identity/presentation/identity.router";
 import { healthRouter } from "./modules/health/health.composition";
 import { metricsRouter } from "./modules/metrics/metrics.composition";
 import {
@@ -139,6 +142,7 @@ export function createApp() {
       otpService,
     }),
   );
+  app.use("/api/identity", createIdentityLinkRouter({ identityService, otpService }));
   app.use("/api/products",   productsRouter);
   app.use("/api/cart",       cartRouter);
   app.use("/api/admin",      adminRouter);

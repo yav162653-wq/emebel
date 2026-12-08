@@ -127,6 +127,18 @@ export const otpVerifySchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
 });
 
+export const identityLinkRequestSchema = z.object({
+  channel: otpChannelSchema,
+  destination: z.string().trim().min(3).max(254),
+});
+
+export const identityLinkConfirmSchema = z.object({
+  linkToken: z.string().trim().min(32).max(256),
+  challengeId: z.string().trim().min(1).max(64),
+  code: z.string().trim().regex(/^\d{6}$/),
+  destination: z.string().trim().min(3).max(254),
+});
+
 export const loginSchema = z.object({
   username: z.string().trim().min(1, "Username is required"),
   password: z.string().min(1, "Password is required"),

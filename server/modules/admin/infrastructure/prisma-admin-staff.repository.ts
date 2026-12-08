@@ -135,27 +135,34 @@ export class PrismaAdminStaffRepository implements StaffRepository {
       if (!current || current.role === "user") return null;
 
       const before = mapStaff(current);
-      if (!before.isActive) return before;
-      if (before.role === "admin" && activeAdmins.length <= 1) {
+      if (before.isActive && before.role === "admin" && activeAdmins.length <= 1) {
         throw new LastActiveAdminError();
       }
 
-      const updated = await tx.user.update({
-        where: { id },
-        data: { isActive: false },
-        select: staffSelect,
+      const after = before.isActive
+        ? mapStaff(await tx.user.update({
+            where: { id },
+            data: { isActive: false },
+            select: staffSelect,
+          }))
+        : before;
+      const now = new Date();
+      await tx.authSession.updateMany({
+        where: { identity: { userId: id }, revokedAt: null },
+        data: { revokedAt: now },
       });
-      const after = mapStaff(updated);
-      await tx.staffAuditLog.create({
-        data: {
-          actorId: context.actorId,
-          action: "staff.deactivated",
-          targetId: id,
-          before: snapshot(before),
-          after: snapshot(after),
-          ...(context.ip ? { ip: context.ip } : {}),
-        },
-      });
+      if (before.isActive) {
+        await tx.staffAuditLog.create({
+          data: {
+            actorId: context.actorId,
+            action: "staff.deactivated",
+            targetId: id,
+            before: snapshot(before),
+            after: snapshot(after),
+            ...(context.ip ? { ip: context.ip } : {}),
+          },
+        });
+      }
       return after;
     }, { isolationLevel: "Serializable" });
   }

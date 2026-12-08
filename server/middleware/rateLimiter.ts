@@ -4,6 +4,7 @@ import {
   getRateLimitStoreFactory,
   type RateLimitStoreFactory,
 } from "../config/rateLimitStore";
+import { env } from "../config/env";
 
 function rateLimitHandler(errorText: string, code: string) {
   return (_req: Request, res: Response) => {
@@ -46,6 +47,27 @@ export function createRateLimiters(storeFactory?: RateLimitStoreFactory) {
       ),
       skipSuccessfulRequests: true,
     }),
+    loginLimiter: createLimiter("auth-login", {
+      windowMs: env.AUTH_LOGIN_RATE_LIMIT_WINDOW_SECONDS * 1000,
+      max: env.AUTH_LOGIN_RATE_LIMIT_MAX,
+      handler: rateLimitHandler("Too many login attempts. Try again later.", "LOGIN_RATE_LIMITED"),
+      skipSuccessfulRequests: true,
+    }),
+    otpRequestLimiter: createLimiter("auth-otp-request", {
+      windowMs: env.AUTH_OTP_REQUEST_RATE_LIMIT_WINDOW_SECONDS * 1000,
+      max: env.AUTH_OTP_REQUEST_RATE_LIMIT_MAX,
+      handler: rateLimitHandler("Too many OTP requests. Try again later.", "OTP_REQUEST_RATE_LIMITED"),
+    }),
+    otpVerifyLimiter: createLimiter("auth-otp-verify", {
+      windowMs: env.AUTH_OTP_VERIFY_RATE_LIMIT_WINDOW_SECONDS * 1000,
+      max: env.AUTH_OTP_VERIFY_RATE_LIMIT_MAX,
+      handler: rateLimitHandler("Too many OTP verification attempts. Try again later.", "OTP_VERIFY_RATE_LIMITED"),
+    }),
+    passwordResetLimiter: createLimiter("auth-password-reset", {
+      windowMs: env.AUTH_PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS * 1000,
+      max: env.AUTH_PASSWORD_RESET_RATE_LIMIT_MAX,
+      handler: rateLimitHandler("Too many password recovery attempts. Try again later.", "PASSWORD_RESET_RATE_LIMITED"),
+    }),
     apiLimiter: createLimiter("api", {
       windowMs: 15 * 60 * 1000,
       max: 150,
@@ -81,6 +103,10 @@ export function createRateLimiters(storeFactory?: RateLimitStoreFactory) {
 export const {
   globalLimiter,
   authLimiter,
+  loginLimiter,
+  otpRequestLimiter,
+  otpVerifyLimiter,
+  passwordResetLimiter,
   apiLimiter,
   adminLimiter,
   orderLimiter,

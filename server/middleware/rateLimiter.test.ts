@@ -4,6 +4,7 @@ import rateLimit, { MemoryStore } from "express-rate-limit";
 import test from "node:test";
 import { startHttpTestServer } from "../test-utils/http";
 import { RateLimitStoreUnavailableError } from "../utils/errors";
+import { env } from "../config/env";
 import { createRateLimiters } from "./rateLimiter";
 
 test("rate limiters request separate injected stores by limiter name", () => {
@@ -17,6 +18,10 @@ test("rate limiters request separate injected stores by limiter name", () => {
   assert.deepEqual(requestedStores, [
     "global",
     "auth",
+    "auth-login",
+    "auth-otp-request",
+    "auth-otp-verify",
+    "auth-password-reset",
     "api",
     "admin",
     "orders",
@@ -25,11 +30,30 @@ test("rate limiters request separate injected stores by limiter name", () => {
   assert.deepEqual(Object.keys(limiters), [
     "globalLimiter",
     "authLimiter",
+    "loginLimiter",
+    "otpRequestLimiter",
+    "otpVerifyLimiter",
+    "passwordResetLimiter",
     "apiLimiter",
     "adminLimiter",
     "orderLimiter",
     "reviewLimiter",
   ]);
+});
+
+test("OTP request limiter rejects requests after its configured threshold", async (t) => {
+  const { otpRequestLimiter } = createRateLimiters(() => new MemoryStore());
+  const router = Router();
+  router.post("/otp/request", otpRequestLimiter, (_req, res) => res.sendStatus(202));
+  const baseUrl = await startHttpTestServer(t, router, { mountPath: "/" });
+
+  for (let attempt = 0; attempt < env.AUTH_OTP_REQUEST_RATE_LIMIT_MAX; attempt += 1) {
+    const response = await fetch(`${baseUrl}/otp/request`, { method: "POST" });
+    assert.equal(response.status, 202);
+  }
+  const limited = await fetch(`${baseUrl}/otp/request`, { method: "POST" });
+  assert.equal(limited.status, 429);
+  assert.equal((await limited.json() as { code: string }).code, "OTP_REQUEST_RATE_LIMITED");
 });
 
 test("rate-limit store failures fail closed with a sanitized 503", async (t) => {

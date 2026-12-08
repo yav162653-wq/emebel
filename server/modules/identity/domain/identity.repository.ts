@@ -30,6 +30,15 @@ export interface StoredIdentity {
   providerId: string;
   createdAt: Date;
   lastUsedAt: Date | null;
+  verifiedAt: Date | null;
+}
+
+export interface StoredIdentityLinkRequest {
+  userId: number;
+  provider: "telegram_otp" | "sms_otp";
+  providerId: string;
+  challengeId: string;
+  expiresAt: Date;
 }
 
 export interface StoredAuthToken {
@@ -85,6 +94,28 @@ export interface IdentityRepository {
     verifiedEmail?: string;
   }): Promise<StoredIdentity>;
   removeIdentity(userId: number, identityId: number, ip?: string | null): Promise<StoredIdentity>;
+  createIdentityLinkRequest(input: {
+    userId: number;
+    provider: "telegram_otp" | "sms_otp";
+    providerId: string;
+    challengeId: string;
+    tokenHash: string;
+    expiresAt: Date;
+  }): Promise<void>;
+  findIdentityLinkRequest(
+    userId: number,
+    tokenHash: string,
+    now: Date,
+  ): Promise<StoredIdentityLinkRequest | null>;
+  confirmIdentityLink(input: {
+    userId: number;
+    provider: "telegram_otp" | "sms_otp";
+    providerId: string;
+    challengeId: string;
+    tokenHash: string;
+    now: Date;
+    ip?: string | null;
+  }): Promise<StoredIdentity | null>;
   touchIdentity(id: number, credentials?: Record<string, unknown>): Promise<void>;
   updateProfile(id: number, input: { name?: string; email?: string }): Promise<IdentityAccount>;
   markEmailVerified(id: number, email: string): Promise<IdentityAccount>;

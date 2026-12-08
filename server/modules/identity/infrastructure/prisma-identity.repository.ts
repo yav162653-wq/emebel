@@ -66,6 +66,7 @@ function mapIdentity(identity: {
   providerUserId: string;
   createdAt: Date;
   lastUsedAt: Date | null;
+  verifiedAt: Date | null;
 }): StoredIdentity {
   return {
     id: identity.id,
@@ -74,6 +75,7 @@ function mapIdentity(identity: {
     providerId: identity.providerUserId,
     createdAt: identity.createdAt,
     lastUsedAt: identity.lastUsedAt,
+    verifiedAt: identity.verifiedAt,
   };
 }
 
@@ -368,7 +370,13 @@ export class PrismaIdentityRepository implements IdentityRepository {
       if (!identity) throw new AppError("Identity not found", 404, "IDENTITY_NOT_FOUND");
 
       const identityCount = await tx.identity.count({ where: { userId } });
-      if (identityCount <= 1) {
+      const verifiedIdentityCount = await tx.identity.count({
+        where: { userId, verifiedAt: { not: null } },
+      });
+      if (
+        identityCount <= 1
+        || (identity.verifiedAt && verifiedIdentityCount <= 1)
+      ) {
         throw new AppError("Cannot remove the user's last identity", 400, "LAST_IDENTITY");
       }
 
@@ -389,6 +397,138 @@ export class PrismaIdentityRepository implements IdentityRepository {
         data: { revokedAt: now },
       });
       await tx.identity.delete({ where: { id: identity.id } });
+      return mapIdentity(identity);
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+
+  async createIdentityLinkRequest(input: {
+    userId: number;
+    provider: "telegram_otp" | "sms_otp";
+    providerId: string;
+    challengeId: string;
+    tokenHash: string;
+    expiresAt: Date;
+  }): Promise<void> {
+    await db.accountLinkRequest.create({
+      data: {
+        userId: input.userId,
+        provider: input.provider,
+        providerUserId: input.providerId,
+        otpChallengeId: input.challengeId,
+        tokenHash: input.tokenHash,
+        expiresAt: input.expiresAt,
+      },
+    });
+  }
+
+  async findIdentityLinkRequest(userId: number, tokenHash: string, now: Date) {
+    const request = await db.accountLinkRequest.findFirst({
+      where: {
+        userId,
+        tokenHash,
+        confirmedAt: null,
+        expiresAt: { gt: now },
+      },
+      select: {
+        userId: true,
+        provider: true,
+        providerUserId: true,
+        otpChallengeId: true,
+        expiresAt: true,
+      },
+    });
+    if (!request) return null;
+    return {
+      userId: request.userId,
+      provider: request.provider,
+      providerId: request.providerUserId,
+      challengeId: request.otpChallengeId,
+      expiresAt: request.expiresAt,
+    };
+  }
+
+  async confirmIdentityLink(input: {
+    userId: number;
+    provider: "telegram_otp" | "sms_otp";
+    providerId: string;
+    challengeId: string;
+    tokenHash: string;
+    now: Date;
+    ip?: string | null;
+  }) {
+    return db.$transaction(async (tx) => {
+      const request = await tx.accountLinkRequest.findFirst({
+        where: {
+          userId: input.userId,
+          tokenHash: input.tokenHash,
+          otpChallengeId: input.challengeId,
+          provider: input.provider,
+          providerUserId: input.providerId,
+          confirmedAt: null,
+          expiresAt: { gt: input.now },
+          otpChallenge: {
+            purpose: "link",
+            channel: input.provider,
+            usedAt: { not: null },
+          },
+        },
+        select: { id: true },
+      });
+      if (!request) return null;
+
+      const account = await tx.user.findFirst({
+        where: { id: input.userId, isActive: true },
+        select: { id: true },
+      });
+      if (!account) throw new AppError("Account not found", 404, "ACCOUNT_NOT_FOUND");
+
+      const existing = await tx.identity.findUnique({
+        where: {
+          provider_providerUserId: {
+            provider: input.provider,
+            providerUserId: input.providerId,
+          },
+        },
+        select: { id: true },
+      });
+      if (existing) {
+        throw new AppError(
+          "This identity is already linked to an account",
+          409,
+          "IDENTITY_ALREADY_LINKED",
+        );
+      }
+
+      const identity = await tx.identity.create({
+        data: {
+          userId: input.userId,
+          provider: input.provider,
+          providerUserId: input.providerId,
+          verifiedAt: input.now,
+          lastUsedAt: input.now,
+        },
+      });
+      const confirmed = await tx.accountLinkRequest.updateMany({
+        where: { id: request.id, confirmedAt: null },
+        data: { confirmedAt: input.now },
+      });
+      if (confirmed.count !== 1) {
+        throw new AppError("Identity link request is invalid or expired", 400, "INVALID_AUTH_TOKEN");
+      }
+
+      await tx.identityAuditLog.create({
+        data: {
+          actorId: input.userId,
+          action: "IdentityLinked",
+          targetIdentityId: identity.id,
+          ip: input.ip ?? null,
+          after: {
+            provider: identity.provider,
+            providerUserId: identity.providerUserId,
+            linkRequestId: request.id,
+          },
+        },
+      });
       return mapIdentity(identity);
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }

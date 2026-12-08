@@ -103,6 +103,25 @@ test("session timeouts and concurrent-session limits are validated", () => {
   assert.equal(invalid.success, false);
 });
 
+test("authentication rate limits have separate validated operation settings", () => {
+  const parsed = envSchema.safeParse(productionEnvironment);
+
+  assert.equal(parsed.success, true);
+  if (parsed.success) {
+    assert.equal(parsed.data.AUTH_LOGIN_RATE_LIMIT_MAX, 10);
+    assert.equal(parsed.data.AUTH_OTP_REQUEST_RATE_LIMIT_MAX, 5);
+    assert.equal(parsed.data.AUTH_OTP_VERIFY_RATE_LIMIT_MAX, 10);
+    assert.equal(parsed.data.AUTH_PASSWORD_RESET_RATE_LIMIT_MAX, 5);
+  }
+
+  const invalid = envSchema.safeParse({
+    ...productionEnvironment,
+    AUTH_LOGIN_RATE_LIMIT_MAX: "101",
+    AUTH_OTP_REQUEST_RATE_LIMIT_WINDOW_SECONDS: "59",
+  });
+  assert.equal(invalid.success, false);
+});
+
 test("Valkey mode rejects missing URLs and non-Redis protocols", () => {
   for (const valkeyUrl of [undefined, "https://valkey.example.com"]) {
     const parsed = envSchema.safeParse({

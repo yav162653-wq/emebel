@@ -16,6 +16,7 @@ import type {
   IdentityRepository,
   StoredAuthToken,
   StoredIdentity,
+  StoredIdentityLinkRequest,
 } from "../domain/identity.repository";
 
 class FakeRepository implements IdentityRepository {
@@ -23,6 +24,10 @@ class FakeRepository implements IdentityRepository {
   identities: Array<StoredIdentity & { credentials: Record<string, unknown> }> = [];
   passwordHashes = new Map<string, string>();
   tokens: Array<StoredAuthToken & { tokenHash: string; consumedAt?: Date }> = [];
+  linkRequests: Array<StoredIdentityLinkRequest & {
+    tokenHash: string;
+    confirmedAt: Date | null;
+  }> = [];
   private nextUserId = 1;
   private nextIdentityId = 1;
 
@@ -135,7 +140,7 @@ class FakeRepository implements IdentityRepository {
       emailVerified: true,
     });
     this.identities.push({
-      ...this.newIdentity(account.id, "email", input.email),
+      ...this.newIdentity(account.id, "email", input.email, new Date("2026-01-01T00:00:00Z")),
       credentials: {},
     });
     await this.ensurePersonalWorkspace(account.id);
@@ -149,7 +154,12 @@ class FakeRepository implements IdentityRepository {
   }) {
     const account = this.seedAccount({ name: input.name });
     this.identities.push({
-      ...this.newIdentity(account.id, input.provider, input.providerId),
+      ...this.newIdentity(
+        account.id,
+        input.provider,
+        input.providerId,
+        new Date("2026-01-01T00:00:00Z"),
+      ),
       credentials: {},
     });
     await this.ensurePersonalWorkspace(account.id);
@@ -170,7 +180,12 @@ class FakeRepository implements IdentityRepository {
       emailVerified: input.emailVerified,
     });
     this.identities.push({
-      ...this.newIdentity(account.id, input.provider, input.providerId),
+      ...this.newIdentity(
+        account.id,
+        input.provider,
+        input.providerId,
+        new Date("2026-01-01T00:00:00Z"),
+      ),
       credentials: input.credentials,
     });
     await this.ensurePersonalWorkspace(account.id);
@@ -189,7 +204,7 @@ class FakeRepository implements IdentityRepository {
       throw new Error("duplicate identity");
     }
     const identity = {
-      ...this.newIdentity(input.userId, input.provider, input.providerId),
+      ...this.newIdentity(input.userId, input.provider, input.providerId, input.verifiedAt ?? null),
       credentials: input.credentials ?? {},
     };
     this.identities.push(identity);
@@ -207,10 +222,86 @@ class FakeRepository implements IdentityRepository {
       (identity) => identity.id === identityId && identity.userId === userId,
     );
     if (index < 0) throw new DomainError("IDENTITY_NOT_FOUND", "Identity not found");
-    if (this.identities.filter((identity) => identity.userId === userId).length <= 1) {
+    const targetIdentity = this.identities[index];
+    const identityCount = this.identities.filter((item) => item.userId === userId).length;
+    const verifiedIdentityCount = this.identities.filter(
+      (item) => item.userId === userId && item.verifiedAt,
+    ).length;
+    if (
+      identityCount <= 1
+      || (targetIdentity.verifiedAt && verifiedIdentityCount <= 1)
+    ) {
       throw new DomainError("LAST_IDENTITY", "Cannot remove the user's last identity");
     }
     const [identity] = this.identities.splice(index, 1);
+    return this.publicIdentity(identity);
+  }
+
+  async createIdentityLinkRequest(input: {
+    userId: number;
+    provider: "telegram_otp" | "sms_otp";
+    providerId: string;
+    challengeId: string;
+    tokenHash: string;
+    expiresAt: Date;
+  }) {
+    this.linkRequests.push({
+      userId: input.userId,
+      provider: input.provider,
+      providerId: input.providerId,
+      challengeId: input.challengeId,
+      tokenHash: input.tokenHash,
+      expiresAt: input.expiresAt,
+      confirmedAt: null,
+    });
+  }
+
+  async findIdentityLinkRequest(userId: number, tokenHash: string, now: Date) {
+    const request = this.linkRequests.find(
+      (item) => item.userId === userId
+        && item.tokenHash === tokenHash
+        && !item.confirmedAt
+        && item.expiresAt > now,
+    );
+    if (!request) return null;
+    const { userId: ownerId, provider, providerId, challengeId, expiresAt } = request;
+    return {
+      userId: ownerId,
+      provider,
+      providerId,
+      challengeId,
+      expiresAt,
+    };
+  }
+
+  async confirmIdentityLink(input: {
+    userId: number;
+    provider: "telegram_otp" | "sms_otp";
+    providerId: string;
+    challengeId: string;
+    tokenHash: string;
+    now: Date;
+  }) {
+    const request = this.linkRequests.find(
+      (item) => item.userId === input.userId
+        && item.tokenHash === input.tokenHash
+        && item.challengeId === input.challengeId
+        && item.provider === input.provider
+        && item.providerId === input.providerId
+        && !item.confirmedAt
+        && item.expiresAt > input.now,
+    );
+    if (!request) return null;
+    if (await this.findIdentity(input.provider, input.providerId)) {
+      throw new DomainError("IDENTITY_ALREADY_LINKED", "Identity already linked");
+    }
+
+    const identity = {
+      ...this.newIdentity(input.userId, input.provider, input.providerId, input.now),
+      credentials: {},
+    };
+    request.confirmedAt = input.now;
+    this.identities.push(identity);
     return this.publicIdentity(identity);
   }
 
@@ -275,7 +366,12 @@ class FakeRepository implements IdentityRepository {
     };
   }
 
-  private newIdentity(userId: number, provider: string, providerId: string): StoredIdentity {
+  private newIdentity(
+    userId: number,
+    provider: string,
+    providerId: string,
+    verifiedAt: Date | null = null,
+  ): StoredIdentity {
     return {
       id: this.nextIdentityId++,
       userId,
@@ -283,14 +379,15 @@ class FakeRepository implements IdentityRepository {
       providerId,
       createdAt: new Date("2026-01-01T00:00:00Z"),
       lastUsedAt: null,
+      verifiedAt,
     };
   }
 
   private publicIdentity(
     identity: StoredIdentity & { credentials: Record<string, unknown> },
   ): StoredIdentity {
-    const { id, userId, provider, providerId, createdAt, lastUsedAt } = identity;
-    return { id, userId, provider, providerId, createdAt, lastUsedAt };
+    const { id, userId, provider, providerId, createdAt, lastUsedAt, verifiedAt } = identity;
+    return { id, userId, provider, providerId, createdAt, lastUsedAt, verifiedAt };
   }
 }
 
@@ -602,6 +699,83 @@ test("the last sign-in identity cannot be unlinked", async () => {
     (error: unknown) => error instanceof DomainError && error.code === "LAST_IDENTITY",
   );
   assert.equal((await service.listIdentities(account.id)).length, 1);
+});
+
+test("manual OTP identity linking binds the request to its owner and challenge", async () => {
+  const repository = new FakeRepository();
+  const account = repository.seedAccount({ name: "Link Member" });
+  const { service } = createService(repository);
+  const request = await service.requestOtpIdentityLink(account.id, {
+    channel: "sms_otp",
+    destination: " +998901234567 ",
+    challengeId: "otp-challenge-1",
+    expiresAt: new Date("2026-02-01T00:05:00Z"),
+  });
+
+  assert.equal(repository.linkRequests[0].providerId, "+998901234567");
+  assert.notEqual(repository.linkRequests[0].tokenHash, request.linkToken);
+  await assert.rejects(
+    () => service.getPendingOtpIdentityLink(account.id + 1, request.linkToken),
+    (error: unknown) => error instanceof DomainError && error.code === "INVALID_AUTH_TOKEN",
+  );
+  assert.equal(
+    (await service.getPendingOtpIdentityLink(account.id, request.linkToken)).challengeId,
+    "otp-challenge-1",
+  );
+
+  const identities = await service.confirmOtpIdentityLink(account.id, request.linkToken, {
+    channel: "sms_otp",
+    destination: "+998901234567",
+    purpose: "link",
+  });
+  assert.equal(identities.length, 1);
+  assert.equal(identities[0].provider, "sms_otp");
+  assert.equal(identities[0].providerId, "+998901234567");
+  await assert.rejects(
+    () => service.confirmOtpIdentityLink(account.id, request.linkToken, {
+      channel: "sms_otp",
+      destination: "+998901234567",
+      purpose: "link",
+    }),
+    (error: unknown) => error instanceof DomainError && error.code === "INVALID_AUTH_TOKEN",
+  );
+});
+
+test("unlinking the last verified identity is rejected even when unverified identities remain", async () => {
+  const repository = new FakeRepository();
+  const account = repository.seedAccount({ name: "Identity Protection" });
+  const verifiedAt = new Date("2026-01-01T00:00:00Z");
+  await repository.addIdentity({
+    userId: account.id,
+    provider: "google",
+    providerId: "verified-one",
+    verifiedAt,
+  });
+  await repository.addIdentity({
+    userId: account.id,
+    provider: "github",
+    providerId: "verified-two",
+    verifiedAt,
+  });
+  await repository.addIdentity({
+    userId: account.id,
+    provider: "telegram",
+    providerId: "unverified-one",
+  });
+  await repository.addIdentity({
+    userId: account.id,
+    provider: "apple",
+    providerId: "unverified-two",
+  });
+
+  const { service } = createService(repository);
+  await service.unlinkIdentity(account.id, 1);
+
+  await assert.rejects(
+    () => service.unlinkIdentity(account.id, 2),
+    (error: unknown) => error instanceof DomainError && error.code === "LAST_IDENTITY",
+  );
+  assert.equal((await service.listIdentities(account.id)).length, 3);
 });
 
 test("Resend adapter sends through the connector with a stable idempotency key", async () => {

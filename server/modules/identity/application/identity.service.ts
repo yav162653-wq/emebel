@@ -20,8 +20,12 @@ import {
   normalizeUsername,
 } from "../domain/identity";
 import { identityProviderSchema, type UserRole } from "../../../../lib/api-zod/src";
-import type { IdentityAccount, IdentityRepository } from "../domain/identity.repository";
-import type { OtpChannel } from "../domain/otp";
+import type {
+  IdentityAccount,
+  IdentityRepository,
+  StoredIdentityLinkRequest,
+} from "../domain/identity.repository";
+import type { OtpChannel, VerifiedOtpChallenge } from "../domain/otp";
 import { normalizeOtpDestination } from "../domain/otp";
 
 const otpIdentityProviders: Record<OtpChannel, "telegram_otp" | "sms_otp"> = {
@@ -253,6 +257,91 @@ export class IdentityService {
     return this.listIdentities(userId);
   }
 
+  async requestOtpIdentityLink(
+    userId: number,
+    input: { channel: OtpChannel; destination: string; challengeId: string; expiresAt: Date },
+  ): Promise<{ linkToken: string; expiresAt: Date }> {
+    await this.validateOtpIdentityLink(userId, input.channel, input.destination);
+    const providerId = normalizeOtpDestination(input.destination);
+    const token = this.dependencies.tokenService.issue();
+    await this.dependencies.repository.createIdentityLinkRequest({
+      userId,
+      provider: input.channel,
+      providerId,
+      challengeId: input.challengeId,
+      tokenHash: token.hash,
+      expiresAt: input.expiresAt,
+    });
+    return { linkToken: token.raw, expiresAt: input.expiresAt };
+  }
+
+  async validateOtpIdentityLink(
+    userId: number,
+    channel: OtpChannel,
+    destination: string,
+  ): Promise<void> {
+    const account = await this.requireAccount(userId);
+    await this.assertIdentityLinkAllowed(account);
+    if (
+      await this.dependencies.repository.findIdentity(
+        channel,
+        normalizeOtpDestination(destination),
+      )
+    ) {
+      throw new DomainError(
+        "IDENTITY_ALREADY_LINKED",
+        "This identity is already linked to an account",
+      );
+    }
+  }
+
+  async getPendingOtpIdentityLink(
+    userId: number,
+    rawToken: string,
+  ): Promise<StoredIdentityLinkRequest> {
+    const pending = await this.dependencies.repository.findIdentityLinkRequest(
+      userId,
+      this.dependencies.tokenService.hash(rawToken),
+      this.clock.now(),
+    );
+    if (!pending) {
+      throw new DomainError("INVALID_AUTH_TOKEN", "Identity link request is invalid or expired");
+    }
+    return pending;
+  }
+
+  async confirmOtpIdentityLink(
+    userId: number,
+    rawToken: string,
+    verified: VerifiedOtpChallenge,
+    ip?: string | null,
+  ): Promise<PublicIdentity[]> {
+    const account = await this.requireAccount(userId);
+    await this.assertIdentityLinkAllowed(account);
+    const pending = await this.getPendingOtpIdentityLink(userId, rawToken);
+    if (
+      verified.purpose !== "link"
+      || verified.channel !== pending.provider
+      || normalizeOtpDestination(verified.destination) !== pending.providerId
+    ) {
+      throw new DomainError("OTP_INVALID", "OTP is invalid, expired, or already used");
+    }
+
+    const identity = await this.dependencies.repository.confirmIdentityLink({
+      userId,
+      provider: pending.provider,
+      providerId: pending.providerId,
+      challengeId: pending.challengeId,
+      tokenHash: this.dependencies.tokenService.hash(rawToken),
+      now: this.clock.now(),
+      ip,
+    });
+    if (!identity) {
+      throw new DomainError("INVALID_AUTH_TOKEN", "Identity link request is invalid or expired");
+    }
+    return this.listIdentities(userId);
+  }
+
   async requestMagicLink(emailInput: string): Promise<void> {
     const email = normalizeEmail(emailInput);
     const account = await this.dependencies.repository.findUserByEmail(email);
@@ -430,15 +519,7 @@ export class IdentityService {
   ): Promise<PublicUser> {
     const profile = normalizeExternalProfile(profileInput);
     const account = await this.requireAccount(userId);
-    if (
-      this.dependencies.accountLinkingPolicy === "deny"
-      && !(await this.dependencies.permissionsForRole(account.role)).includes("staff.manage")
-    ) {
-      throw new DomainError(
-        "ACCOUNT_LINK_ADMIN_REQUIRED",
-        "Only an administrator can link this identity",
-      );
-    }
+    await this.assertIdentityLinkAllowed(account);
     const existingIdentity = await this.dependencies.repository.findIdentity(
       profile.provider,
       profile.providerId,
@@ -510,6 +591,18 @@ export class IdentityService {
       throw new DomainError("ACCOUNT_NOT_FOUND", "Account not found");
     }
     return account;
+  }
+
+  private async assertIdentityLinkAllowed(account: IdentityAccount): Promise<void> {
+    if (
+      this.dependencies.accountLinkingPolicy === "deny"
+      && !(await this.dependencies.permissionsForRole(account.role)).includes("staff.manage")
+    ) {
+      throw new DomainError(
+        "ACCOUNT_LINK_ADMIN_REQUIRED",
+        "Only an administrator can link this identity",
+      );
+    }
   }
 
   private async toPublicUser(account: IdentityAccount): Promise<PublicUser> {

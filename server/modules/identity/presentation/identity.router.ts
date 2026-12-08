@@ -4,6 +4,8 @@ import { DomainError } from "../../../../packages/kernel/src";
 import type { IdentityProvider } from "../../../../packages/contracts/src";
 import {
   emailSchema,
+  identityLinkConfirmSchema,
+  identityLinkRequestSchema,
   identityProviderSchema,
   identityIdParamSchema,
   loginSchema,
@@ -16,7 +18,13 @@ import {
 } from "../../../../lib/api-zod/src";
 import { AppError, UnauthorizedError } from "../../../utils/errors";
 import { asyncHandler } from "../../../utils/asyncHandler";
-import { authLimiter } from "../../../middleware/rateLimiter";
+import {
+  authLimiter,
+  loginLimiter,
+  otpRequestLimiter,
+  otpVerifyLimiter,
+  passwordResetLimiter,
+} from "../../../middleware/rateLimiter";
 import { getAuthenticatedUserId, requireAuth } from "../../../middleware/auth";
 import { logger } from "../../../config/logger";
 import { createResponseSpanMiddleware } from "../../../config/tracing";
@@ -26,6 +34,7 @@ import type { ExternalAuthService } from "../application/external-auth.service";
 import type { IdentitySessionService } from "../application/identity-session.service";
 import type { IdentityService } from "../application/identity.service";
 import type { OtpService } from "../application/otp.service";
+import { normalizeOtpDestination } from "../domain/otp";
 
 function mapIdentityError(error: unknown): unknown {
   if (
@@ -48,6 +57,7 @@ function mapIdentityError(error: unknown): unknown {
     EMAIL_IN_USE: 409,
     ACCOUNT_LINK_REQUIRES_SIGN_IN: 409,
     ACCOUNT_LINK_ADMIN_REQUIRED: 403,
+    IDENTITY_ALREADY_LINKED: 409,
     OTP_RATE_LIMITED: 429,
     OTP_PROVIDER_UNAVAILABLE: 503,
     OTP_PROVIDER_NOT_IMPLEMENTED: 501,
@@ -63,7 +73,6 @@ function mapIdentityError(error: unknown): unknown {
     EXTERNAL_AUTH_PROVIDER_FAILED: 401,
     INVALID_EXTERNAL_AUTH_STATE: 400,
     EXTERNAL_AUTH_SESSION_CHANGED: 401,
-    IDENTITY_ALREADY_LINKED: 409,
     INVALID_EMAIL: 400,
     INVALID_USERNAME: 400,
   };
@@ -86,6 +95,10 @@ export interface IdentityRouterDependencies {
     | "getById"
     | "updateProfile"
     | "listIdentities"
+    | "validateOtpIdentityLink"
+    | "requestOtpIdentityLink"
+    | "getPendingOtpIdentityLink"
+    | "confirmOtpIdentityLink"
     | "getIdentityIdForUser"
     | "hasOtpIdentity"
     | "signInOtp"
@@ -234,6 +247,8 @@ function authOperation(req: Request): string {
     "POST /magic-link/consume": "magic_link.consume",
     "POST /account-link/request": "account_link.request",
     "POST /account-link/consume": "account_link.consume",
+    "POST /identity/link/request": "identity_link.request",
+    "POST /identity/link/confirm": "identity_link.confirm",
     "POST /otp/request": "otp.request",
     "POST /otp/verify": "otp.verify",
     "POST /sessions/refresh": "session.refresh",
@@ -421,7 +436,7 @@ router.get(
 
 router.post(
   "/login",
-  authLimiter,
+  loginLimiter,
   route(async (req, res) => {
     const input = loginSchema.parse(req.body);
     const user = await identityService.login(input.username, input.password);
@@ -480,6 +495,7 @@ router.patch(
 router.post(
   "/password",
   authenticate,
+  passwordResetLimiter,
   route(async (req, res) => {
     const input = passwordChangeSchema.parse(req.body);
     const userId = getAuthenticatedUserId(req);
@@ -614,7 +630,7 @@ router.delete(
 
 router.post(
   "/magic-link/request",
-  authLimiter,
+  passwordResetLimiter,
   route(async (req, res) => {
     const { email } = emailSchema.parse(req.body);
     await identityService.requestMagicLink(email);
@@ -656,9 +672,14 @@ router.post(
   }),
 );
 
+router.use(
+  "/identity",
+  createIdentityLinkRouter({ identityService, otpService }, authenticate),
+);
+
 router.post(
   "/otp/request",
-  authLimiter,
+  otpRequestLimiter,
   route(async (req, res) => {
     const input = otpRequestSchema.parse(req.body);
     const challenge = await otpService.request(input, req.ip || null);
@@ -668,7 +689,7 @@ router.post(
 
 router.post(
   "/otp/verify",
-  authLimiter,
+  otpVerifyLimiter,
   route(async (req, res) => {
     const input = otpVerifySchema.parse(req.body);
     const verified = await otpService.verify(input, req.ip || null, async (challenge) => {
@@ -706,5 +727,78 @@ router.post(
   }),
 );
 
+  return router;
+}
+
+export function createIdentityLinkRouter(
+  dependencies: Pick<IdentityRouterDependencies, "identityService" | "otpService">,
+  authenticate: RequestHandler = requireAuth,
+): Router {
+  const router = Router();
+  const { identityService, otpService } = dependencies;
+
+  router.post(
+    "/link/request",
+    authenticate,
+    otpRequestLimiter,
+    route(async (req, res) => {
+      const input = identityLinkRequestSchema.parse(req.body);
+      const userId = getAuthenticatedUserId(req);
+      await identityService.validateOtpIdentityLink(userId, input.channel, input.destination);
+      const challenge = await otpService.request(
+        { ...input, purpose: "link" },
+        req.ip || null,
+      );
+      const request = await identityService.requestOtpIdentityLink(
+        userId,
+        { ...input, challengeId: challenge.challengeId, expiresAt: challenge.expiresAt },
+      );
+      res.setHeader("Cache-Control", "no-store");
+      res.status(202).json({ challengeId: challenge.challengeId, ...request });
+    }),
+  );
+
+  router.post(
+    "/link/confirm",
+    authenticate,
+    otpVerifyLimiter,
+    route(async (req, res) => {
+      const input = identityLinkConfirmSchema.parse(req.body);
+      const userId = getAuthenticatedUserId(req);
+      const pending = await identityService.getPendingOtpIdentityLink(userId, input.linkToken);
+      if (
+        pending.challengeId !== input.challengeId
+        || pending.providerId !== normalizeOtpDestination(input.destination)
+      ) {
+        throw new DomainError("INVALID_AUTH_TOKEN", "Identity link request is invalid or expired");
+      }
+
+      const verified = await otpService.verify(
+        {
+          challengeId: input.challengeId,
+          code: input.code,
+          destination: input.destination,
+        },
+        req.ip || null,
+        async (challenge) => {
+          if (
+            challenge.purpose !== "link"
+            || challenge.channel !== pending.provider
+            || normalizeOtpDestination(challenge.destination) !== pending.providerId
+          ) {
+            throw new DomainError("OTP_INVALID", "OTP is invalid, expired, or already used");
+          }
+        },
+      );
+      const identities = await identityService.confirmOtpIdentityLink(
+        userId,
+        input.linkToken,
+        verified,
+        req.ip || null,
+      );
+      res.setHeader("Cache-Control", "no-store");
+      res.status(201).json({ identities });
+    }),
+  );
   return router;
 }

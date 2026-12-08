@@ -18,6 +18,7 @@ import { createHttpRequestLogger, createLogger } from "../../../config/logger";
 import { UnauthorizedError } from "../../../utils/errors";
 import { createRbacMiddleware } from "../../../middleware/rbac";
 import {
+  createIdentityLinkRouter,
   createIdentityRouter,
   type IdentityRouterDependencies,
 } from "./identity.router";
@@ -148,6 +149,31 @@ async function createHarness(t: TestContext, transactionTtlMs = 10 * 60 * 1000):
     async signInOtp() {
       return publicUser(7);
     },
+    async validateOtpIdentityLink() {},
+    async requestOtpIdentityLink() {
+      return {
+        linkToken: "test-identity-link-token-that-is-long-enough",
+        expiresAt: new Date("2026-01-01T00:05:00.000Z"),
+      };
+    },
+    async getPendingOtpIdentityLink(userId: number) {
+      return {
+        userId,
+        provider: "sms_otp" as const,
+        providerId: "+998901234567",
+        challengeId: "test-link-challenge",
+        expiresAt: new Date("2026-01-01T00:05:00.000Z"),
+      };
+    },
+    async confirmOtpIdentityLink() {
+      return [{
+        id: 2,
+        provider: "sms_otp" as const,
+        providerId: "+998901234567",
+        createdAt: new Date("2026-01-01T00:00:00.000Z").toISOString(),
+        lastUsedAt: null,
+      }];
+    },
     async unlinkIdentity() {
       return [];
     },
@@ -230,6 +256,23 @@ async function createHarness(t: TestContext, transactionTtlMs = 10 * 60 * 1000):
   app.get("/__test/protected", rbac.requirePermission("product.read"), (_req, res) => {
     res.json({ authorized: true });
   });
+  const otpService: IdentityRouterDependencies["otpService"] = {
+    async request(input) {
+      return {
+        challengeId: input.purpose === "link" ? "test-link-challenge" : "test-challenge",
+        expiresAt: new Date("2026-01-01T00:05:00.000Z"),
+      };
+    },
+    async verify(input, _ip, validate) {
+      const challenge = {
+        purpose: input.challengeId === "test-link-challenge" ? "link" as const : "sign_in" as const,
+        channel: "sms_otp" as const,
+        destination: input.destination,
+      };
+      await validate?.(challenge);
+      return challenge;
+    },
+  };
   app.use(
     "/api/auth",
     createIdentityRouter(
@@ -238,21 +281,15 @@ async function createHarness(t: TestContext, transactionTtlMs = 10 * 60 * 1000):
         identityAppOrigin: "https://shop.example",
         identityService,
         identitySessionService,
-        otpService: {
-          async request() {
-            return { challengeId: "test-challenge", expiresAt: new Date() };
-          },
-          async verify(input, _ip, validate) {
-            const challenge = {
-              purpose: "sign_in" as const,
-              channel: "sms_otp" as const,
-              destination: input.destination,
-            };
-            await validate?.(challenge);
-            return challenge;
-          },
-        },
+        otpService,
       },
+      (req, _res, next) => req.session.userId ? next() : next(new UnauthorizedError()),
+    ),
+  );
+  app.use(
+    "/api/identity",
+    createIdentityLinkRouter(
+      { identityService, otpService },
       (req, _res, next) => req.session.userId ? next() : next(new UnauthorizedError()),
     ),
   );
@@ -312,6 +349,70 @@ test("HTTP OTP request and verification establish an RBAC-authorized session", a
   });
   assert.equal(protectedResponse.status, 200);
   assert.deepEqual(await protectedResponse.json(), { authorized: true });
+});
+
+test("HTTP identity linking requires an authenticated user and verified OTP challenge", async (t) => {
+  const harness = await createHarness(t);
+  const unauthenticated = await fetch(
+    `${harness.baseUrl}/api/identity/link/request`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ channel: "sms_otp", destination: "+998901234567" }),
+    },
+  );
+  assert.equal(unauthenticated.status, 401);
+
+  const session = await fetch(`${harness.baseUrl}/__test/session/start`);
+  const cookie = sessionCookie(session);
+  const request = await fetch(
+    `${harness.baseUrl}/api/identity/link/request`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ channel: "sms_otp", destination: "+998901234567" }),
+    },
+  );
+  assert.equal(request.status, 202);
+  assert.equal(request.headers.get("cache-control"), "no-store");
+  const link = await request.json() as { challengeId: string; linkToken: string };
+  assert.equal(link.challengeId, "test-link-challenge");
+
+  const mismatchedDestination = await fetch(
+    `${harness.baseUrl}/api/identity/link/confirm`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({
+        linkToken: link.linkToken,
+        challengeId: link.challengeId,
+        code: "123456",
+        destination: "+998901111111",
+      }),
+    },
+  );
+  assert.equal(mismatchedDestination.status, 400);
+
+  const confirmation = await fetch(
+    `${harness.baseUrl}/api/identity/link/confirm`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({
+        linkToken: link.linkToken,
+        challengeId: link.challengeId,
+        code: "123456",
+        destination: "+998901234567",
+      }),
+    },
+  );
+  assert.equal(confirmation.status, 201);
+  assert.equal(confirmation.headers.get("cache-control"), "no-store");
+  assert.equal(
+    ((await confirmation.json()) as { identities: Array<{ provider: string }> })
+      .identities[0].provider,
+    "sms_otp",
+  );
 });
 
 function sessionCookie(response: Response): string {
