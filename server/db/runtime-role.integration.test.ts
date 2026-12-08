@@ -39,6 +39,40 @@ test("runtime app role can perform its reviewed CRUD operations", async () => {
       data: { name: "Role Probe Updated" },
     });
 
+    const identity = await db.identity.create({
+      data: {
+        userId: user.id,
+        provider: "local",
+        providerUserId: `role-probe-${nonce}`,
+        credential: { create: { passwordHash: "runtime-role-probe-hash" } },
+      },
+    });
+    assert.equal(
+      (await db.credential.findUnique({
+        where: { identityId: identity.id },
+        select: { passwordHash: true },
+      }))?.passwordHash,
+      "runtime-role-probe-hash",
+    );
+    await db.credential.update({
+      where: { identityId: identity.id },
+      data: { passwordHash: "runtime-role-probe-updated-hash" },
+    });
+
+    const authSession = await db.authSession.create({
+      data: {
+        identityId: identity.id,
+        expressSessionId: `role-probe-${nonce}`,
+        deviceId: `role-probe-${nonce}`,
+        refreshTokenHash: "a".repeat(64),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    await db.authSession.update({
+      where: { id: authSession.id },
+      data: { revokedAt: new Date() },
+    });
+
     const cartItem = await db.cartItem.create({
       data: { userId: user.id, productId: product.id, quantity: 2 },
     });
