@@ -135,6 +135,14 @@ ON TABLE public.users,
          public.memberships
 TO emebel_app;
 
+GRANT SELECT, INSERT, UPDATE
+ON TABLE public.otp_challenges
+TO emebel_app;
+
+GRANT SELECT, INSERT
+ON TABLE public.identity_audit_logs
+TO emebel_app;
+
 GRANT SELECT, INSERT, UPDATE, DELETE
 ON TABLE public.auth_tokens,
          public.external_auth_transactions,
@@ -187,6 +195,7 @@ ON SEQUENCE public.users_id_seq,
             public.order_items_id_seq,
             public.orders_id_seq,
             public.reviews_id_seq,
+            public.identity_audit_logs_id_seq,
             public.cart_items_id_seq,
             public.wishlists_id_seq
 TO emebel_app;

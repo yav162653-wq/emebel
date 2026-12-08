@@ -29,6 +29,8 @@ Legend:
 | `identities` | Yes | Yes | Yes | No | Identity creation/linking/touch |
 | `organizations` | Yes | Yes | Yes | No | Personal workspace creation |
 | `memberships` | Yes | Yes | Yes | No | Workspace membership creation/updates |
+| `otp_challenges` | Yes | Yes | Yes | No | Count, create, read, and update OTP challenges |
+| `identity_audit_logs` | Yes | Yes | No | No | Append OTP/identity audit entries; immutable log |
 | `auth_tokens` | Yes | Yes | Yes | Yes | Create, consume, and delete magic/account-link tokens |
 | `external_auth_transactions` | Yes | Yes | Yes | Yes | Create, claim, and clean OAuth transactions |
 | `session` | Yes | Yes | Yes | Yes | connect-pg-simple get/set/touch/destroy/prune |
@@ -62,6 +64,7 @@ features require re-review before adding privileges.
 Sequence list requiring `USAGE`:
 
 - `cart_items_id_seq`
+- `identity_audit_logs_id_seq`
 - `identities_id_seq`
 - `newsletters_id_seq`
 - `order_items_id_seq`
