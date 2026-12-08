@@ -26,6 +26,8 @@ RUN npm prune --omit=dev --include=optional
 
 FROM base AS runtime
 WORKDIR /app
+ARG DEPLOY_SHA=unknown
+LABEL org.opencontainers.image.revision=$DEPLOY_SHA
 ENV NODE_ENV=production
 ENV PORT=5000
 COPY --from=production-dependencies --chown=node:node /app/node_modules ./node_modules

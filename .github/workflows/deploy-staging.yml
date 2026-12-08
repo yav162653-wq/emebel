@@ -135,9 +135,20 @@ jobs:
           test -n "$valkey_container"
           test "$(sudo docker inspect -f '{{.State.Health.Status}}' "$valkey_container")" = healthy
 
-          "${compose[@]}" --profile migrate build app migrate
+          "${compose[@]}" --profile migrate build --build-arg "DEPLOY_SHA=${deploy_sha}" app migrate
           "${compose[@]}" --profile migrate run --rm migrate
           "${compose[@]}" up -d --no-deps --force-recreate app
+
+          app_container="$("${compose[@]}" ps -q app)"
+          if [[ -z "$app_container" ]]; then
+            echo "Staging app container was not found after deployment." >&2
+            exit 1
+          fi
+          running_sha="$(sudo docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$app_container")"
+          if [[ "$running_sha" != "$deploy_sha" ]]; then
+            echo "Staging is serving a stale app image (expected ${deploy_sha}, found ${running_sha:-none})." >&2
+            exit 1
+          fi
 
           ready=false
           for attempt in $(seq 1 18); do
