@@ -67,6 +67,7 @@ export const envSchema = z.object({
   SESSION_MAX_CONCURRENT: z.coerce.number().int().min(1).max(50).default(5),
   SESSION_TOUCH_INTERVAL_SECONDS: z.coerce.number().int().min(1).max(300).default(60),
   FEATURE_OTP_LOGIN: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
+  FEATURE_TELEGRAM_OTP: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   FEATURE_GOOGLE_LOGIN: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   FEATURE_TELEGRAM_LOGIN: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   APP_ORIGIN:     z.string().optional(),
@@ -105,6 +106,13 @@ export const envSchema = z.object({
   GITHUB_CLIENT_SECRET: optionalString,
   TELEGRAM_CLIENT_ID: optionalString,
   TELEGRAM_CLIENT_SECRET: optionalString,
+  TELEGRAM_BOT_TOKEN: optionalString,
+  TELEGRAM_OTP_TEST_CHAT_ID: optionalString,
+  TELEGRAM_OTP_API_BASE_URL: optionalUrl,
+  TELEGRAM_OTP_MESSAGE_TEMPLATE: optionalString,
+  TELEGRAM_OTP_DELIVERY_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(5).default(3),
+  TELEGRAM_OTP_DELIVERY_RETRY_BASE_MS: z.coerce.number().int().min(100).max(10000).default(500),
+  TELEGRAM_OTP_DELIVERY_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(5000),
   SHOPIFY_SHOP_DOMAIN: optionalString,
   SHOPIFY_STOREFRONT_ACCESS_TOKEN: optionalString,
   RESEND_API_KEY: optionalString,
@@ -139,6 +147,14 @@ export const envSchema = z.object({
       code: z.ZodIssueCode.custom,
       path: ["AUTH_OTP_DEV_CODE"],
       message: "AUTH_OTP_DEV_CODE is only permitted outside production",
+    });
+  }
+
+  if (data.FEATURE_TELEGRAM_OTP && !data.TELEGRAM_BOT_TOKEN) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["TELEGRAM_BOT_TOKEN"],
+      message: "TELEGRAM_BOT_TOKEN is required when FEATURE_TELEGRAM_OTP is true",
     });
   }
 

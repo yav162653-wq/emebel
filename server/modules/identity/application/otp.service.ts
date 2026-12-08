@@ -69,9 +69,31 @@ export class OtpService {
       throw new DomainError("OTP_RATE_LIMITED", "Too many OTP requests; try again later");
     }
 
+    await this.dependencies.repository.recordDelivery(
+      challenge.id,
+      "OtpSent",
+      ip,
+    );
     try {
-      await provider.send({ destination: input.destination, code });
+      await provider.send({
+        destination: input.destination,
+        code,
+        challengeId: challenge.id,
+      });
+      await this.dependencies.repository.recordDelivery(
+        challenge.id,
+        "OtpDelivered",
+        ip,
+      );
     } catch (sendError) {
+      await this.dependencies.repository.recordDelivery(
+        challenge.id,
+        "OtpFailed",
+        ip,
+        {
+          errorCode: sendError instanceof DomainError ? sendError.code : "OTP_PROVIDER_UNAVAILABLE",
+        },
+      );
       try {
         await this.dependencies.repository.invalidate(challenge.id, this.clock.now());
       } catch (invalidateError) {

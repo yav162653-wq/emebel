@@ -10,7 +10,7 @@ export function normalizeOtpDestination(destination: string): string {
 
 export interface OtpProvider {
   readonly channel: OtpChannel;
-  send(input: { destination: string; code: string }): Promise<void>;
+  send(input: { destination: string; code: string; challengeId: string }): Promise<void>;
 }
 
 export interface OtpChallengeRecord {
@@ -57,6 +57,12 @@ export interface OtpChallengeRepository {
   recordFailure(id: string, now: Date, ip: string | null): Promise<void>;
   consume(id: string, now: Date, maxAttempts: number, ip: string | null): Promise<boolean>;
   invalidate(id: string, now: Date): Promise<void>;
+  recordDelivery(
+    id: string,
+    action: "OtpSent" | "OtpDelivered" | "OtpFailed",
+    ip: string | null,
+    detail?: { errorCode?: string; retryCount?: number },
+  ): Promise<void>;
 }
 
 export interface OtpSecretHasher {

@@ -165,4 +165,23 @@ export class PrismaOtpChallengeRepository implements OtpChallengeRepository {
       data: { usedAt: now },
     });
   }
+
+  async recordDelivery(
+    id: string,
+    action: "OtpSent" | "OtpDelivered" | "OtpFailed",
+    ip: string | null,
+    detail?: { errorCode?: string; retryCount?: number },
+  ): Promise<void> {
+    await db.identityAuditLog.create({
+      data: {
+        action,
+        ip,
+        after: {
+          challengeId: id,
+          ...(detail?.errorCode ? { errorCode: detail.errorCode } : {}),
+          ...(detail?.retryCount !== undefined ? { retryCount: detail.retryCount } : {}),
+        },
+      },
+    });
+  }
 }
