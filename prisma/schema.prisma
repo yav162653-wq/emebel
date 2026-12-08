@@ -35,41 +35,42 @@ enum OtpChannel {
 // ─── Auth ────────────────────────────────────────────────────────────────────
 
 model User {
-  id         Int        @id @default(autoincrement())
-  username   String?    @unique              // local users set this; OAuth users may not
-  name       String
-  email      String?    @unique              // populated from OAuth; optional for local
-  role       Role       @default(user)
-  isActive   Boolean    @default(true)
-  attributes Json?
+  id              Int       @id @default(autoincrement())
+  username        String?   @unique // local users set this; OAuth users may not
+  name            String
+  email           String?   @unique // populated from OAuth; optional for local
+  role            Role      @default(user)
+  isActive        Boolean   @default(true)
+  attributes      Json?
   emailVerifiedAt DateTime?
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @default(now()) @updatedAt
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now()) @updatedAt
 
-  identities  Identity[]
-  memberships Membership[]
-  authTokens  AuthToken[]
+  identities               Identity[]
+  memberships              Membership[]
+  authTokens               AuthToken[]
+  identityLinkRequests     AccountLinkRequest[]
   externalAuthTransactions ExternalAuthTransaction[]
-  cartItems  CartItem[]
-  orders     Order[]
-  reviews    Review[]
-  wishlists  Wishlist[]
+  cartItems                CartItem[]
+  orders                   Order[]
+  reviews                  Review[]
+  wishlists                Wishlist[]
 
   @@map("users")
 }
 
 model Identity {
-  id              Int              @id @default(autoincrement())
-  userId          Int
-  provider        IdentityProvider
-  providerUserId  String
-  credentials     Json             @default("{}") // Preserve provider-owned non-local credentials.
-  verifiedAt      DateTime?
-  metadata        Json?
-  attributes      Json?
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @default(now()) @updatedAt
-  lastUsedAt      DateTime?
+  id             Int              @id @default(autoincrement())
+  userId         Int
+  provider       IdentityProvider
+  providerUserId String
+  credentials    Json             @default("{}") // Preserve provider-owned non-local credentials.
+  verifiedAt     DateTime?
+  metadata       Json?
+  attributes     Json?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @default(now()) @updatedAt
+  lastUsedAt     DateTime?
 
   user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   credential Credential?
@@ -94,19 +95,19 @@ model Credential {
 }
 
 model AuthSession {
-  id                String    @id @default(cuid())
-  expressSessionId  String    @unique
-  identityId        Int
-  deviceId          String
-  ip                String?   @db.VarChar(45)
-  userAgent         String?
-  refreshTokenHash  String?   @unique
-  rotatedAt         DateTime?
-  lastUsedAt        DateTime  @default(now())
-  expiresAt         DateTime
-  revokedAt         DateTime?
-  createdAt         DateTime  @default(now())
-  identity          Identity  @relation(fields: [identityId], references: [id], onDelete: Cascade)
+  id               String    @id @default(cuid())
+  expressSessionId String    @unique
+  identityId       Int
+  deviceId         String
+  ip               String?   @db.VarChar(45)
+  userAgent        String?
+  refreshTokenHash String?   @unique
+  rotatedAt        DateTime?
+  lastUsedAt       DateTime  @default(now())
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  identity         Identity  @relation(fields: [identityId], references: [id], onDelete: Cascade)
 
   @@index([identityId, revokedAt])
   @@index([expiresAt])
@@ -114,25 +115,44 @@ model AuthSession {
 }
 
 model OtpChallenge {
-  id              String     @id @default(cuid())
+  id              String              @id @default(cuid())
   identityId      Int?
   channel         OtpChannel
   purpose         String
   destinationHash String
   requestIpHash   String
   codeHash        String
-  attempts        Int        @default(0)
-  maxAttempts     Int        @default(5)
+  attempts        Int                 @default(0)
+  maxAttempts     Int                 @default(5)
   expiresAt       DateTime
   usedAt          DateTime?
-  createdAt       DateTime   @default(now())
-  identity        Identity?  @relation(fields: [identityId], references: [id], onDelete: SetNull)
+  createdAt       DateTime            @default(now())
+  identity        Identity?           @relation(fields: [identityId], references: [id], onDelete: SetNull)
+  linkRequest     AccountLinkRequest?
 
   @@index([destinationHash, createdAt])
   @@index([requestIpHash, createdAt])
   @@index([identityId, purpose, usedAt])
   @@index([expiresAt])
   @@map("otp_challenges")
+}
+
+model AccountLinkRequest {
+  id             String       @id @default(cuid())
+  userId         Int
+  provider       OtpChannel
+  providerUserId String
+  otpChallengeId String       @unique
+  tokenHash      String       @unique
+  expiresAt      DateTime
+  confirmedAt    DateTime?
+  createdAt      DateTime     @default(now())
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  otpChallenge   OtpChallenge @relation(fields: [otpChallengeId], references: [id], onDelete: Cascade)
+
+  @@index([userId, confirmedAt])
+  @@index([expiresAt])
+  @@map("account_link_requests")
 }
 
 model IdentityAuditLog {
@@ -219,7 +239,7 @@ model AuthToken {
   id         String    @id @default(cuid())
   userId     Int?
   email      String?
-  type       String    // 'magic_login' | 'account_link' | future verification flows
+  type       String // 'magic_login' | 'account_link' | future verification flows
   tokenHash  String    @unique
   expiresAt  DateTime
   consumedAt DateTime?
@@ -307,10 +327,10 @@ model Order {
   user            User        @relation(fields: [userId], references: [id], onDelete: Restrict)
   items           OrderItem[]
 
+  @@unique([userId, idempotencyKey])
   @@index([userId, createdAt])
   @@index([createdAt, id])
   @@index([status, createdAt, id])
-  @@unique([userId, idempotencyKey])
   @@map("orders")
 }
 
