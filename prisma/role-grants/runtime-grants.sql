@@ -7,6 +7,8 @@ TO emebel_app;
 
 GRANT SELECT, INSERT, UPDATE ON TABLE public.credentials TO emebel_app;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.identity_sessions TO emebel_app;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.otp_challenges TO emebel_app;
+GRANT SELECT, INSERT ON TABLE public.identity_audit_logs TO emebel_app;
 
 GRANT SELECT, INSERT, UPDATE, DELETE
 ON TABLE public.auth_tokens, public.external_auth_transactions, public.session
@@ -36,5 +38,6 @@ ON SEQUENCE public.users_id_seq,
             public.products_id_seq,
             public.reviews_id_seq,
             public.wishlists_id_seq,
+            public.identity_audit_logs_id_seq,
             public.staff_audit_logs_id_seq
 TO emebel_app;

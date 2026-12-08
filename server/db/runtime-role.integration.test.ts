@@ -143,6 +143,79 @@ test("runtime app role can insert products", async () => {
   }
 });
 
+test("runtime app role has least-privilege OTP challenge and audit access", async () => {
+  assertDisposableConnection(runtimeUrl, "emebel_app");
+  assert.equal(process.env.DATABASE_URL, runtimeUrl);
+
+  try {
+    const [privileges] = await db.$queryRaw<Array<{
+      otpSelect: boolean;
+      otpInsert: boolean;
+      otpUpdate: boolean;
+      otpDelete: boolean;
+      auditSelect: boolean;
+      auditInsert: boolean;
+      auditUpdate: boolean;
+      auditDelete: boolean;
+      auditSequenceUsage: boolean;
+    }>>`
+      SELECT
+        has_table_privilege(current_user, 'public.otp_challenges', 'SELECT') AS "otpSelect",
+        has_table_privilege(current_user, 'public.otp_challenges', 'INSERT') AS "otpInsert",
+        has_table_privilege(current_user, 'public.otp_challenges', 'UPDATE') AS "otpUpdate",
+        has_table_privilege(current_user, 'public.otp_challenges', 'DELETE') AS "otpDelete",
+        has_table_privilege(current_user, 'public.identity_audit_logs', 'SELECT') AS "auditSelect",
+        has_table_privilege(current_user, 'public.identity_audit_logs', 'INSERT') AS "auditInsert",
+        has_table_privilege(current_user, 'public.identity_audit_logs', 'UPDATE') AS "auditUpdate",
+        has_table_privilege(current_user, 'public.identity_audit_logs', 'DELETE') AS "auditDelete",
+        has_sequence_privilege(current_user, 'public.identity_audit_logs_id_seq', 'USAGE') AS "auditSequenceUsage"
+    `;
+
+    assert.deepEqual(privileges, {
+      otpSelect: true,
+      otpInsert: true,
+      otpUpdate: true,
+      otpDelete: false,
+      auditSelect: true,
+      auditInsert: true,
+      auditUpdate: false,
+      auditDelete: false,
+      auditSequenceUsage: true,
+    });
+
+    const challenge = await db.otpChallenge.create({
+      data: {
+        channel: "telegram_otp",
+        purpose: "sign_in",
+        destinationHash: "a".repeat(64),
+        requestIpHash: "b".repeat(64),
+        codeHash: "c".repeat(64),
+        maxAttempts: 5,
+        expiresAt: new Date(Date.now() + 5 * 60_000),
+      },
+      select: { id: true },
+    });
+    assert.equal(await db.otpChallenge.count({ where: { id: challenge.id } }), 1);
+    await db.otpChallenge.update({
+      where: { id: challenge.id },
+      data: { attempts: 1 },
+      select: { id: true },
+    });
+
+    const auditLog = await db.identityAuditLog.create({
+      data: {
+        action: "OtpRequested",
+        after: { challengeId: challenge.id },
+      },
+      select: { id: true, action: true },
+    });
+    assert.ok(auditLog.id > 0);
+    assert.equal(auditLog.action, "OtpRequested");
+  } finally {
+    await db.$disconnect();
+  }
+});
+
 test("runtime app role cannot perform DDL or access the migration journal", async () => {
   try {
     await assert.rejects(
