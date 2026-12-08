@@ -135,8 +135,13 @@ jobs:
           test -n "$valkey_container"
           test "$(sudo docker inspect -f '{{.State.Health.Status}}' "$valkey_container")" = healthy
 
-          "${compose[@]}" --profile migrate build --build-arg "DEPLOY_SHA=${deploy_sha}" app migrate
+          "${compose[@]}" --profile migrate build --no-cache --pull --build-arg "DEPLOY_SHA=${deploy_sha}" app migrate
           "${compose[@]}" --profile migrate run --rm migrate
+
+          old_app_container="$("${compose[@]}" ps -q app)"
+          if [[ -n "$old_app_container" ]]; then
+            sudo docker rm -f "$old_app_container"
+          fi
           "${compose[@]}" up -d --no-deps --force-recreate app
 
           app_container="$("${compose[@]}" ps -q app)"
