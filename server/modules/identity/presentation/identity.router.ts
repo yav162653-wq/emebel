@@ -51,6 +51,7 @@ function mapIdentityError(error: unknown): unknown {
     INVALID_CREDENTIALS: 401,
     REFRESH_TOKEN_INVALID: 401,
     PASSWORD_SIGN_IN_NOT_CONFIGURED: 400,
+    LOGIN_FEATURE_DISABLED: 501,
     INVALID_AUTH_TOKEN: 400,
     ACCOUNT_NOT_FOUND: 404,
     USERNAME_TAKEN: 409,
@@ -82,6 +83,11 @@ function mapIdentityError(error: unknown): unknown {
 type Handler = (req: Request, res: Response, next: NextFunction) => Promise<void>;
 
 export interface IdentityRouterDependencies {
+  features?: {
+    otpLogin: boolean;
+    googleLogin: boolean;
+    telegramLogin: boolean;
+  };
   externalAuthService: Pick<
     ExternalAuthService,
     "availableProviders" | "begin" | "complete" | "cancel"
@@ -274,11 +280,34 @@ export function createIdentityRouter(
   const router = Router();
   const {
     externalAuthService,
+    features = {
+      otpLogin: env.FEATURE_OTP_LOGIN,
+      googleLogin: env.FEATURE_GOOGLE_LOGIN,
+      telegramLogin: env.FEATURE_TELEGRAM_LOGIN,
+    },
     identityAppOrigin,
     identityService,
     identitySessionService,
     otpService,
   } = dependencies;
+
+  const isExternalLoginEnabled = (provider: string) => {
+    if (provider === "google") return features.googleLogin;
+    if (provider === "telegram") return features.telegramLogin;
+    return true;
+  };
+
+  const requireExternalLoginEnabled = (provider: string) => {
+    if (!isExternalLoginEnabled(provider)) {
+      throw new DomainError("LOGIN_FEATURE_DISABLED", "This sign-in provider is disabled");
+    }
+  };
+
+  const requireOtpLoginEnabled = () => {
+    if (!features.otpLogin) {
+      throw new DomainError("LOGIN_FEATURE_DISABLED", "OTP login is disabled");
+    }
+  };
 
   router.use(createResponseSpanMiddleware((req) => {
     const operation = authOperation(req);
@@ -292,7 +321,9 @@ router.get(
   "/external/providers",
   route(async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    res.json({ providers: externalAuthService.availableProviders() });
+    res.json({
+      providers: externalAuthService.availableProviders().filter(isExternalLoginEnabled),
+    });
   }),
 );
 
@@ -301,6 +332,7 @@ router.get(
   authLimiter,
   route(async (req, res) => {
     const provider = routeParam(req.params.provider);
+    requireExternalLoginEnabled(provider);
     const authorizationUrl = await externalAuthService.begin(provider);
     rememberExternalAuthState(req, provider, authorizationUrl);
     await saveSession(req);
@@ -386,6 +418,7 @@ router.get(
     const isAuthenticated = Boolean(req.session.userId);
 
     try {
+      if (!isAuthenticated) requireExternalLoginEnabled(provider);
       if (!state || !consumeExternalAuthState(req, provider, state)) {
         throw new DomainError("INVALID_EXTERNAL_AUTH_STATE", "Invalid external sign-in response");
       }
@@ -681,6 +714,7 @@ router.post(
   "/otp/request",
   otpRequestLimiter,
   route(async (req, res) => {
+    requireOtpLoginEnabled();
     const input = otpRequestSchema.parse(req.body);
     const challenge = await otpService.request(input, req.ip || null);
     res.status(202).json(challenge);
@@ -691,6 +725,7 @@ router.post(
   "/otp/verify",
   otpVerifyLimiter,
   route(async (req, res) => {
+    requireOtpLoginEnabled();
     const input = otpVerifySchema.parse(req.body);
     const verified = await otpService.verify(input, req.ip || null, async (challenge) => {
       if (challenge.purpose === "link") {

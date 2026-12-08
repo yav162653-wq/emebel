@@ -116,7 +116,11 @@ interface HttpHarness {
   server: Server;
 }
 
-async function createHarness(t: TestContext, transactionTtlMs = 10 * 60 * 1000): Promise<HttpHarness> {
+async function createHarness(
+  t: TestContext,
+  transactionTtlMs = 10 * 60 * 1000,
+  features = { otpLogin: true, googleLogin: true, telegramLogin: true },
+): Promise<HttpHarness> {
   let now = new Date("2026-01-01T00:00:00.000Z");
   const provider = new FakeGoogleProvider();
   const externalAuthService = new ExternalAuthService({
@@ -278,6 +282,7 @@ async function createHarness(t: TestContext, transactionTtlMs = 10 * 60 * 1000):
     createIdentityRouter(
       {
         externalAuthService,
+        features,
         identityAppOrigin: "https://shop.example",
         identityService,
         identitySessionService,
@@ -314,6 +319,51 @@ async function createHarness(t: TestContext, transactionTtlMs = 10 * 60 * 1000):
     server,
   };
 }
+
+test("disabled OTP, Google, and Telegram login features stay unavailable", async (t) => {
+  const harness = await createHarness(t, undefined, {
+    otpLogin: false,
+    googleLogin: false,
+    telegramLogin: false,
+  });
+  const providers = await fetch(`${harness.baseUrl}/api/auth/external/providers`);
+  assert.deepEqual(await providers.json(), { providers: [] });
+
+  for (const [url, options] of [
+    [
+      "/api/auth/otp/request",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          channel: "sms_otp",
+          destination: "+998901234567",
+          purpose: "sign_in",
+        }),
+      },
+    ],
+    [
+      "/api/auth/otp/verify",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          challengeId: "test-challenge",
+          code: "123456",
+          destination: "+998901234567",
+        }),
+      },
+    ],
+  ] as const) {
+    const response = await fetch(`${harness.baseUrl}${url}`, options);
+    assert.equal(response.status, 501);
+  }
+
+  for (const provider of ["google", "telegram"]) {
+    const response = await fetch(`${harness.baseUrl}/api/auth/external/${provider}`);
+    assert.equal(response.status, 501);
+  }
+});
 
 test("HTTP OTP request and verification establish an RBAC-authorized session", async (t) => {
   const harness = await createHarness(t);

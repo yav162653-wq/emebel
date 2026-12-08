@@ -122,6 +122,35 @@ test("authentication rate limits have separate validated operation settings", ()
   assert.equal(invalid.success, false);
 });
 
+test("external and OTP login feature flags default off and parse explicit values", () => {
+  const defaults = envSchema.safeParse(productionEnvironment);
+  assert.equal(defaults.success, true);
+  if (defaults.success) {
+    assert.equal(defaults.data.FEATURE_OTP_LOGIN, false);
+    assert.equal(defaults.data.FEATURE_GOOGLE_LOGIN, false);
+    assert.equal(defaults.data.FEATURE_TELEGRAM_LOGIN, false);
+  }
+
+  const enabled = envSchema.safeParse({
+    ...productionEnvironment,
+    FEATURE_OTP_LOGIN: "true",
+    FEATURE_GOOGLE_LOGIN: "true",
+    FEATURE_TELEGRAM_LOGIN: "false",
+  });
+  assert.equal(enabled.success, true);
+  if (enabled.success) {
+    assert.equal(enabled.data.FEATURE_OTP_LOGIN, true);
+    assert.equal(enabled.data.FEATURE_GOOGLE_LOGIN, true);
+    assert.equal(enabled.data.FEATURE_TELEGRAM_LOGIN, false);
+  }
+
+  const invalid = envSchema.safeParse({
+    ...productionEnvironment,
+    FEATURE_OTP_LOGIN: "yes",
+  });
+  assert.equal(invalid.success, false);
+});
+
 test("Valkey mode rejects missing URLs and non-Redis protocols", () => {
   for (const valkeyUrl of [undefined, "https://valkey.example.com"]) {
     const parsed = envSchema.safeParse({
