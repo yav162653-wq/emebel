@@ -134,6 +134,12 @@ test("Prisma identity sessions enforce caps, idle expiry, refresh rotation, and 
       tokenHash,
       expiresAt: new Date(now.getTime() + 5 * 60 * 1000),
     });
+    assert.equal(
+      await db.identityAuditLog.count({
+        where: { actorId: user.id, action: "IdentityLinkRequested" },
+      }),
+      1,
+    );
     const pending = await identityRepository.findIdentityLinkRequest(user.id, tokenHash, now);
     assert.equal(pending?.challengeId, challenge.id);
     const linkedIdentity = await identityRepository.confirmIdentityLink({
@@ -145,6 +151,20 @@ test("Prisma identity sessions enforce caps, idle expiry, refresh rotation, and 
       now,
     });
     assert.ok(linkedIdentity?.verifiedAt);
+    assert.equal(
+      await db.identityAuditLog.count({
+        where: { actorId: user.id, action: "IdentityLinked" },
+      }),
+      1,
+    );
+    const linkedAudit = await db.identityAuditLog.findFirstOrThrow({
+      where: { actorId: user.id, action: "IdentityLinked" },
+      select: { after: true },
+    });
+    const linkedAuditDetails = JSON.stringify(linkedAudit.after);
+    assert.ok(linkedAuditDetails);
+    assert.equal(linkedAuditDetails.includes(`+99890${user.id}`), false);
+    assert.equal(linkedAuditDetails.includes(tokenHash), false);
     assert.equal(
       await identityRepository.confirmIdentityLink({
         userId: user.id,
@@ -173,6 +193,12 @@ test("Prisma identity sessions enforce caps, idle expiry, refresh rotation, and 
       },
     });
     await identityRepository.removeIdentity(user.id, secondVerifiedIdentity.id);
+    assert.equal(
+      await db.identityAuditLog.count({
+        where: { actorId: user.id, action: "IdentityUnlinked" },
+      }),
+      1,
+    );
     await assert.rejects(
       identityRepository.removeIdentity(user.id, linkedIdentity.id),
       /last identity/i,

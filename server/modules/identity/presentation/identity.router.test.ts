@@ -111,6 +111,7 @@ function publicUser(id: number): PublicUser {
 interface HttpHarness {
   advanceClockBy: (milliseconds: number) => void;
   baseUrl: string;
+  linkFailureAudits: string[];
   logs: () => string;
   provider: FakeGoogleProvider;
   server: Server;
@@ -140,6 +141,7 @@ async function createHarness(
     clock: { now: () => now },
   });
 
+  const linkFailureAudits: string[] = [];
   const identityService = {
     async getById(id: number) {
       return id === 7 || id === 99 ? publicUser(id) : null;
@@ -175,8 +177,15 @@ async function createHarness(
         provider: "sms_otp" as const,
         providerId: "+998901234567",
         createdAt: new Date("2026-01-01T00:00:00.000Z").toISOString(),
+        verifiedAt: new Date("2026-01-01T00:00:00.000Z").toISOString(),
         lastUsedAt: null,
       }];
+    },
+    async recordOtpIdentityLinkFailure(
+      userId: number,
+      input: { provider?: string; stage: string; errorCode: string },
+    ) {
+      linkFailureAudits.push(`${userId}:${input.provider ?? "unknown"}:${input.stage}:${input.errorCode}`);
     },
     async unlinkIdentity() {
       return [];
@@ -314,6 +323,7 @@ async function createHarness(
     advanceClockBy(milliseconds) {
       now = new Date(now.getTime() + milliseconds);
     },
+    linkFailureAudits,
     logs: () => logOutput,
     provider,
     server,
@@ -442,6 +452,7 @@ test("HTTP identity linking requires an authenticated user and verified OTP chal
     },
   );
   assert.equal(mismatchedDestination.status, 400);
+  assert.deepEqual(harness.linkFailureAudits, ["99:sms_otp:verify:INVALID_AUTH_TOKEN"]);
 
   const confirmation = await fetch(
     `${harness.baseUrl}/api/identity/link/confirm`,

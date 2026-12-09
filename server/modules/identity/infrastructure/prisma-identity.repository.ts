@@ -10,6 +10,7 @@ import type {
   StoredAuthToken,
   StoredIdentity,
 } from "../domain/identity.repository";
+import { writeIdentityLinkAudit } from "./link.audit";
 
 type DbUser = {
   id: number;
@@ -408,16 +409,44 @@ export class PrismaIdentityRepository implements IdentityRepository {
     challengeId: string;
     tokenHash: string;
     expiresAt: Date;
+    ip?: string | null;
   }): Promise<void> {
-    await db.accountLinkRequest.create({
-      data: {
-        userId: input.userId,
+    await db.$transaction(async (tx) => {
+      const request = await tx.accountLinkRequest.create({
+        data: {
+          userId: input.userId,
+          provider: input.provider,
+          providerUserId: input.providerId,
+          otpChallengeId: input.challengeId,
+          tokenHash: input.tokenHash,
+          expiresAt: input.expiresAt,
+        },
+        select: { id: true },
+      });
+      await writeIdentityLinkAudit(tx, {
+        actorId: input.userId,
+        action: "IdentityLinkRequested",
         provider: input.provider,
-        providerUserId: input.providerId,
-        otpChallengeId: input.challengeId,
-        tokenHash: input.tokenHash,
-        expiresAt: input.expiresAt,
-      },
+        linkRequestId: request.id,
+        ip: input.ip,
+      });
+    });
+  }
+
+  async recordIdentityLinkFailure(input: {
+    userId: number;
+    provider?: "telegram_otp" | "sms_otp";
+    stage: "request" | "verify";
+    errorCode: string;
+    ip?: string | null;
+  }): Promise<void> {
+    await writeIdentityLinkAudit(db, {
+      actorId: input.userId,
+      action: "IdentityLinkFailed",
+      provider: input.provider,
+      stage: input.stage,
+      errorCode: input.errorCode,
+      ip: input.ip,
     });
   }
 
@@ -524,7 +553,6 @@ export class PrismaIdentityRepository implements IdentityRepository {
           ip: input.ip ?? null,
           after: {
             provider: identity.provider,
-            providerUserId: identity.providerUserId,
             linkRequestId: request.id,
           },
         },

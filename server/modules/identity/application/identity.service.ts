@@ -73,6 +73,7 @@ function toPublicIdentity(identity: Awaited<ReturnType<IdentityRepository["listI
     provider: identity.provider,
     providerId: identity.providerId,
     createdAt: identity.createdAt.toISOString(),
+    verifiedAt: identity.verifiedAt?.toISOString() ?? null,
     lastUsedAt: identity.lastUsedAt?.toISOString() ?? null,
   };
 }
@@ -257,9 +258,33 @@ export class IdentityService {
     return this.listIdentities(userId);
   }
 
+  async recordOtpIdentityLinkFailure(
+    userId: number,
+    input: {
+      provider?: OtpChannel;
+      stage: "request" | "verify";
+      errorCode: string;
+      ip?: string | null;
+    },
+  ): Promise<void> {
+    await this.dependencies.repository.recordIdentityLinkFailure({
+      userId,
+      provider: input.provider,
+      stage: input.stage,
+      errorCode: input.errorCode,
+      ip: input.ip,
+    });
+  }
+
   async requestOtpIdentityLink(
     userId: number,
-    input: { channel: OtpChannel; destination: string; challengeId: string; expiresAt: Date },
+    input: {
+      channel: OtpChannel;
+      destination: string;
+      challengeId: string;
+      expiresAt: Date;
+      ip?: string | null;
+    },
   ): Promise<{ linkToken: string; expiresAt: Date }> {
     await this.validateOtpIdentityLink(userId, input.channel, input.destination);
     const providerId = normalizeOtpDestination(input.destination);
@@ -271,6 +296,7 @@ export class IdentityService {
       challengeId: input.challengeId,
       tokenHash: token.hash,
       expiresAt: input.expiresAt,
+      ip: input.ip,
     });
     return { linkToken: token.raw, expiresAt: input.expiresAt };
   }

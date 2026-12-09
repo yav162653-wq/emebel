@@ -107,6 +107,7 @@ export const publicIdentitySchema = z.object({
   provider: identityProviderSchema,
   providerId: z.string(),
   createdAt: z.string().datetime(),
+  verifiedAt: z.string().datetime().nullable(),
   lastUsedAt: z.string().datetime().nullable(),
 });
 
@@ -142,6 +143,16 @@ export const identityLinkConfirmSchema = z.object({
   challengeId: z.string().trim().min(1).max(64),
   code: z.string().trim().regex(/^\d{6}$/),
   destination: z.string().trim().min(3).max(254),
+});
+
+export const identityLinkRequestResponseSchema = z.object({
+  challengeId: z.string().min(1).max(64),
+  linkToken: z.string().min(32).max(256),
+  expiresAt: z.string().datetime(),
+});
+
+export const identityLinkConfirmResponseSchema = z.object({
+  identities: z.array(publicIdentitySchema),
 });
 
 export const loginSchema = z.object({
@@ -540,6 +551,10 @@ export const readyResponseSchema = z.object({
 export type PublicUser = z.infer<typeof publicUserSchema>;
 export type UserRole = z.infer<typeof userRoleSchema>;
 export type PublicIdentity = z.infer<typeof publicIdentitySchema>;
+export type IdentityLinkRequest = z.input<typeof identityLinkRequestSchema>;
+export type IdentityLinkConfirm = z.input<typeof identityLinkConfirmSchema>;
+export type IdentityLinkRequestResponse = z.infer<typeof identityLinkRequestResponseSchema>;
+export type IdentityLinkConfirmResponse = z.infer<typeof identityLinkConfirmResponseSchema>;
 export type LoginRequest = z.input<typeof loginSchema>;
 export type OtpRequest = z.input<typeof otpRequestSchema>;
 export type OtpRequestResponse = z.infer<typeof otpRequestResponseSchema>;

@@ -49,6 +49,11 @@ test("identity linking and OTP limits have safe, validated defaults", () => {
   assert.equal(parsed.data.ACCOUNT_LINKING_POLICY, "manual");
   assert.equal(parsed.data.AUTH_OTP_TTL_SECONDS, 300);
   assert.equal(parsed.data.AUTH_OTP_MAX_ATTEMPTS, 5);
+  assert.equal(parsed.data.AUTH_OTP_LINK_MAX_ATTEMPTS, 3);
+  assert.equal(parsed.data.IDENTITY_LINK_REQUEST_RATE_LIMIT_MAX, 3);
+  assert.equal(parsed.data.IDENTITY_LINK_REQUEST_RATE_LIMIT_WINDOW_SECONDS, 3600);
+  assert.equal(parsed.data.IDENTITY_LINK_VERIFY_RATE_LIMIT_MAX, 5);
+  assert.equal(parsed.data.IDENTITY_LINK_VERIFY_RATE_LIMIT_WINDOW_SECONDS, 60);
   assert.equal(parsed.data.AUTH_OTP_DESTINATION_MAX_REQUESTS, 3);
   assert.equal(parsed.data.AUTH_OTP_IP_MAX_REQUESTS, 10);
 
@@ -112,12 +117,15 @@ test("authentication rate limits have separate validated operation settings", ()
     assert.equal(parsed.data.AUTH_OTP_REQUEST_RATE_LIMIT_MAX, 5);
     assert.equal(parsed.data.AUTH_OTP_VERIFY_RATE_LIMIT_MAX, 10);
     assert.equal(parsed.data.AUTH_PASSWORD_RESET_RATE_LIMIT_MAX, 5);
+    assert.equal(parsed.data.IDENTITY_LINK_REQUEST_RATE_LIMIT_MAX, 3);
+    assert.equal(parsed.data.IDENTITY_LINK_VERIFY_RATE_LIMIT_MAX, 5);
   }
 
   const invalid = envSchema.safeParse({
     ...productionEnvironment,
     AUTH_LOGIN_RATE_LIMIT_MAX: "101",
     AUTH_OTP_REQUEST_RATE_LIMIT_WINDOW_SECONDS: "59",
+    IDENTITY_LINK_VERIFY_RATE_LIMIT_WINDOW_SECONDS: "59",
   });
   assert.equal(invalid.success, false);
 });

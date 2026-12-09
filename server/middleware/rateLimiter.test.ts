@@ -21,6 +21,8 @@ test("rate limiters request separate injected stores by limiter name", () => {
     "auth-login",
     "auth-otp-request",
     "auth-otp-verify",
+    "identity-link-request",
+    "identity-link-verify",
     "auth-password-reset",
     "api",
     "admin",
@@ -33,6 +35,8 @@ test("rate limiters request separate injected stores by limiter name", () => {
     "loginLimiter",
     "otpRequestLimiter",
     "otpVerifyLimiter",
+    "identityLinkRequestLimiter",
+    "identityLinkVerifyLimiter",
     "passwordResetLimiter",
     "apiLimiter",
     "adminLimiter",
@@ -54,6 +58,41 @@ test("OTP request limiter rejects requests after its configured threshold", asyn
   const limited = await fetch(`${baseUrl}/otp/request`, { method: "POST" });
   assert.equal(limited.status, 429);
   assert.equal((await limited.json() as { code: string }).code, "OTP_REQUEST_RATE_LIMITED");
+});
+
+test("identity link request and verify limiters use their configured thresholds", async (t) => {
+  const { identityLinkRequestLimiter, identityLinkVerifyLimiter } =
+    createRateLimiters(() => new MemoryStore());
+  const router = Router();
+  router.post("/identity-link/request", identityLinkRequestLimiter, (_req, res) => res.sendStatus(202));
+  router.post("/identity-link/verify", identityLinkVerifyLimiter, (_req, res) => res.sendStatus(200));
+  const baseUrl = await startHttpTestServer(t, router, { mountPath: "/" });
+
+  for (let attempt = 0; attempt < env.IDENTITY_LINK_REQUEST_RATE_LIMIT_MAX; attempt += 1) {
+    assert.equal(
+      (await fetch(`${baseUrl}/identity-link/request`, { method: "POST" })).status,
+      202,
+    );
+  }
+  const requestLimited = await fetch(`${baseUrl}/identity-link/request`, { method: "POST" });
+  assert.equal(requestLimited.status, 429);
+  assert.equal(
+    (await requestLimited.json() as { code: string }).code,
+    "IDENTITY_LINK_REQUEST_RATE_LIMITED",
+  );
+
+  for (let attempt = 0; attempt < env.IDENTITY_LINK_VERIFY_RATE_LIMIT_MAX; attempt += 1) {
+    assert.equal(
+      (await fetch(`${baseUrl}/identity-link/verify`, { method: "POST" })).status,
+      200,
+    );
+  }
+  const verifyLimited = await fetch(`${baseUrl}/identity-link/verify`, { method: "POST" });
+  assert.equal(verifyLimited.status, 429);
+  assert.equal(
+    (await verifyLimited.json() as { code: string }).code,
+    "IDENTITY_LINK_VERIFY_RATE_LIMITED",
+  );
 });
 
 test("rate-limit store failures fail closed with a sanitized 503", async (t) => {

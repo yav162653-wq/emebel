@@ -85,6 +85,41 @@ test("API spec describes Telegram OTP request and verification contracts", () =>
   }).success, true);
 });
 
+test("identity link API contracts preserve the owner-bound one-time link token", () => {
+  assert.deepEqual(
+    [apiSpec.identity.linkRequest.method, apiSpec.identity.linkRequest.path],
+    ["POST", "/api/identity/link/request"],
+  );
+  assert.deepEqual(
+    apiSpec.identity.linkRequest.input.parse({
+      channel: "telegram_otp",
+      destination: "123456789",
+    }),
+    { channel: "telegram_otp", destination: "123456789" },
+  );
+  const request = apiSpec.identity.linkRequest.responses[202].parse({
+    challengeId: "challenge-1",
+    linkToken: "x".repeat(32),
+    expiresAt: "2026-12-09T12:05:00.000Z",
+  });
+  assert.equal(request.linkToken.length, 32);
+
+  assert.deepEqual(
+    [apiSpec.identity.linkConfirm.method, apiSpec.identity.linkConfirm.path],
+    ["POST", "/api/identity/link/confirm"],
+  );
+  assert.equal(apiSpec.identity.linkConfirm.input.safeParse({
+    linkToken: "x".repeat(32),
+    challengeId: "challenge-1",
+    code: "123456",
+    destination: "123456789",
+  }).success, true);
+  assert.deepEqual(
+    [apiSpec.auth.unlinkIdentity.method, apiSpec.auth.unlinkIdentity.path],
+    ["DELETE", "/api/auth/identities/:identityId"],
+  );
+});
+
 test("readiness contract reports independent database and session-store checks", () => {
   const ready = {
     status: "ready",
