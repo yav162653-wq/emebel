@@ -131,6 +131,23 @@ review migrations, and follow the migration/rollback procedure before changing
 the running app. Keep app, database, and Valkey resources isolated per
 installation. Never use `docker compose down -v` on production data volumes.
 
+Every production app image must be built with the full release commit in
+`DEPLOY_SHA`, so the image carries the `org.opencontainers.image.revision`
+label. After replacing the app container and confirming readiness, verify the
+running container itself:
+
+```sh
+release_sha="$(git rev-parse HEAD)"
+app_container="$(docker compose --env-file .env.production -f docker-compose.production.yml ps -q app)"
+sudo bash script/deployment/verify-live-revision.sh "$release_sha" "$app_container"
+```
+
+The check exits non-zero if the container has a missing or stale revision.
+Staging runs this check during deployment with a bounded automatic recreation
+retry. This repository does not currently define an automated production
+deployment workflow; production release automation must invoke the same check
+and fail the release on a mismatch before production can be reported deployed.
+
 Run unit and disposable PostgreSQL integration tests in CI or a separate test
 environment before release. Do not use the production database for tests.
 The [deployment model](./DEPLOYMENT_MODEL.md) documents the isolation,
