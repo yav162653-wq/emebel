@@ -13,6 +13,7 @@ import { normalizeOtpDestination } from "../domain/otp";
 export interface OtpServiceConfig {
   ttlSeconds: number;
   maxAttempts: number;
+  linkMaxAttempts?: number;
   limits: OtpRateLimits;
 }
 
@@ -42,7 +43,7 @@ export class OtpService {
   async request(input: OtpRequest, ip: string | null): Promise<{ challengeId: string; expiresAt: Date }> {
     const provider = this.providers.get(input.channel);
     if (!provider) {
-      throw new DomainError("OTP_PROVIDER_UNAVAILABLE", "OTP delivery channel is unavailable");
+      throw new DomainError("OTP_PROVIDER_NOT_IMPLEMENTED", "OTP delivery channel is not enabled");
     }
 
     const now = this.clock.now();
@@ -59,7 +60,9 @@ export class OtpService {
       destinationHash,
       requestIpHash,
       codeHash: this.dependencies.hasher.hash(`code:${code}`),
-      maxAttempts: this.dependencies.config.maxAttempts,
+      maxAttempts: input.purpose === "link"
+        ? this.dependencies.config.linkMaxAttempts ?? this.dependencies.config.maxAttempts
+        : this.dependencies.config.maxAttempts,
       expiresAt,
       now,
       ip,

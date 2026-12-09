@@ -3,6 +3,7 @@ import { PremiumButton } from "@/shared/components/PremiumButton";
 import { ExternalAuthButtons } from "@/shared/components/ExternalAuthButtons";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { Link } from "wouter";
 
 export interface AccountSettingsTabProps {
   name: string;
@@ -82,6 +83,19 @@ export function AccountSettingsTab({
         >
           {t("account.saveChanges")}
         </PremiumButton>
+      </div>
+      <Separator />
+      <div className="space-y-2">
+        <h3 className="font-semibold text-foreground">{t("account.securitySettings")}</h3>
+        <p className="text-sm text-muted-foreground">
+          {t("account.securitySettingsDescription")}
+        </p>
+        <Link
+          href="/settings/security"
+          className="inline-flex text-sm font-medium text-primary underline-offset-4 hover:underline"
+        >
+          {t("account.manageLinkedAccounts")}
+        </Link>
       </div>
       <Separator />
       <ExternalAuthButtons mode="link" />

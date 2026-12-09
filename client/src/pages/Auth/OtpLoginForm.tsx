@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { OtpVerifyRequest } from "@shared/routes";
 import { requestTelegramOtp } from "@/api/auth";
 import { ApiResponseError } from "@/api/http";
+import { getOtpResendCooldownSeconds } from "@/modules/identity/config";
 import { Input } from "@/components/ui/input";
 import { PremiumButton } from "@/shared/components/PremiumButton";
 
@@ -18,12 +19,7 @@ interface OtpLoginFormProps {
   onUsePassword: () => void;
 }
 
-function getResendCooldownSeconds(): number {
-  const configured = Number(import.meta.env.VITE_AUTH_OTP_RESEND_COOLDOWN_SECONDS);
-  return Number.isSafeInteger(configured) && configured > 0 ? configured : 60;
-}
-
-const resendCooldownSeconds = getResendCooldownSeconds();
+const resendCooldownSeconds = getOtpResendCooldownSeconds();
 
 function formatTime(seconds: number): string {
   const minutes = Math.floor(seconds / 60);

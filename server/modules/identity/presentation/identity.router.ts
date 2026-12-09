@@ -20,6 +20,8 @@ import { AppError, UnauthorizedError } from "../../../utils/errors";
 import { asyncHandler } from "../../../utils/asyncHandler";
 import {
   authLimiter,
+  identityLinkRequestLimiter,
+  identityLinkVerifyLimiter,
   loginLimiter,
   otpRequestLimiter,
   otpVerifyLimiter,
@@ -106,6 +108,7 @@ export interface IdentityRouterDependencies {
     | "requestOtpIdentityLink"
     | "getPendingOtpIdentityLink"
     | "confirmOtpIdentityLink"
+    | "recordOtpIdentityLinkFailure"
     | "getIdentityIdForUser"
     | "hasOtpIdentity"
     | "signInOtp"
@@ -136,6 +139,37 @@ function route(handler: Handler) {
       next(mapIdentityError(error));
     }
   });
+}
+
+function identityLinkErrorCode(error: unknown): string {
+  if (typeof error === "object" && error !== null && "code" in error) {
+    const code = error.code;
+    if (typeof code === "string" && /^[A-Z0-9_]{3,100}$/.test(code)) return code;
+  }
+  return "IDENTITY_LINK_FAILED";
+}
+
+async function auditIdentityLinkFailure(
+  identityService: IdentityRouterDependencies["identityService"],
+  userId: number,
+  input: {
+    provider?: "telegram_otp" | "sms_otp";
+    stage: "request" | "verify";
+    ip?: string | null;
+  },
+  error: unknown,
+): Promise<void> {
+  try {
+    await identityService.recordOtpIdentityLinkFailure(userId, {
+      ...input,
+      errorCode: identityLinkErrorCode(error),
+    });
+  } catch (auditError) {
+    throw new AggregateError(
+      [error, auditError],
+      "Identity link failed and the failure could not be audited",
+    );
+  }
 }
 
 function saveSession(req: Request): Promise<void> {
@@ -776,64 +810,89 @@ export function createIdentityLinkRouter(
   router.post(
     "/link/request",
     authenticate,
-    otpRequestLimiter,
+    identityLinkRequestLimiter,
     route(async (req, res) => {
       const input = identityLinkRequestSchema.parse(req.body);
       const userId = getAuthenticatedUserId(req);
-      await identityService.validateOtpIdentityLink(userId, input.channel, input.destination);
-      const challenge = await otpService.request(
-        { ...input, purpose: "link" },
-        req.ip || null,
-      );
-      const request = await identityService.requestOtpIdentityLink(
-        userId,
-        { ...input, challengeId: challenge.challengeId, expiresAt: challenge.expiresAt },
-      );
-      res.setHeader("Cache-Control", "no-store");
-      res.status(202).json({ challengeId: challenge.challengeId, ...request });
+      try {
+        await identityService.validateOtpIdentityLink(userId, input.channel, input.destination);
+        const challenge = await otpService.request(
+          { ...input, purpose: "link" },
+          req.ip || null,
+        );
+        const request = await identityService.requestOtpIdentityLink(
+          userId,
+          {
+            ...input,
+            challengeId: challenge.challengeId,
+            expiresAt: challenge.expiresAt,
+            ip: req.ip || null,
+          },
+        );
+        res.setHeader("Cache-Control", "no-store");
+        res.status(202).json({ challengeId: challenge.challengeId, ...request });
+      } catch (error) {
+        await auditIdentityLinkFailure(identityService, userId, {
+          provider: input.channel,
+          stage: "request",
+          ip: req.ip || null,
+        }, error);
+        throw error;
+      }
     }),
   );
 
   router.post(
     "/link/confirm",
     authenticate,
-    otpVerifyLimiter,
+    identityLinkVerifyLimiter,
     route(async (req, res) => {
       const input = identityLinkConfirmSchema.parse(req.body);
       const userId = getAuthenticatedUserId(req);
-      const pending = await identityService.getPendingOtpIdentityLink(userId, input.linkToken);
-      if (
-        pending.challengeId !== input.challengeId
-        || pending.providerId !== normalizeOtpDestination(input.destination)
-      ) {
-        throw new DomainError("INVALID_AUTH_TOKEN", "Identity link request is invalid or expired");
-      }
+      let provider: "telegram_otp" | "sms_otp" | undefined;
+      try {
+        const pending = await identityService.getPendingOtpIdentityLink(userId, input.linkToken);
+        provider = pending.provider;
+        if (
+          pending.challengeId !== input.challengeId
+          || pending.providerId !== normalizeOtpDestination(input.destination)
+        ) {
+          throw new DomainError("INVALID_AUTH_TOKEN", "Identity link request is invalid or expired");
+        }
 
-      const verified = await otpService.verify(
-        {
-          challengeId: input.challengeId,
-          code: input.code,
-          destination: input.destination,
-        },
-        req.ip || null,
-        async (challenge) => {
-          if (
-            challenge.purpose !== "link"
-            || challenge.channel !== pending.provider
-            || normalizeOtpDestination(challenge.destination) !== pending.providerId
-          ) {
-            throw new DomainError("OTP_INVALID", "OTP is invalid, expired, or already used");
-          }
-        },
-      );
-      const identities = await identityService.confirmOtpIdentityLink(
-        userId,
-        input.linkToken,
-        verified,
-        req.ip || null,
-      );
-      res.setHeader("Cache-Control", "no-store");
-      res.status(201).json({ identities });
+        const verified = await otpService.verify(
+          {
+            challengeId: input.challengeId,
+            code: input.code,
+            destination: input.destination,
+          },
+          req.ip || null,
+          async (challenge) => {
+            if (
+              challenge.purpose !== "link"
+              || challenge.channel !== pending.provider
+              || normalizeOtpDestination(challenge.destination) !== pending.providerId
+            ) {
+              throw new DomainError("OTP_INVALID", "OTP is invalid, expired, or already used");
+            }
+          },
+        );
+        const identities = await identityService.confirmOtpIdentityLink(
+          userId,
+          input.linkToken,
+          verified,
+          req.ip || null,
+        );
+        res.setHeader("Cache-Control", "no-store");
+        res.status(201).json({ identities });
+      } catch (error) {
+        await auditIdentityLinkFailure(identityService, userId, {
+          provider,
+          stage: "verify",
+          ip: req.ip || null,
+        }, error);
+        throw error;
+      }
     }),
   );
   return router;

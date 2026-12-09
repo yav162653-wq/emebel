@@ -101,6 +101,7 @@ function createService(repository = new MemoryOtpRepository()) {
     config: {
       ttlSeconds: 300,
       maxAttempts: 2,
+      linkMaxAttempts: 3,
       limits: {
         destinationMaxRequests: 3,
         destinationWindowMs: 900_000,
@@ -173,6 +174,47 @@ test("OTP failed attempts are counted and capped", async () => {
     (error: unknown) => error instanceof DomainError && error.code === "OTP_INVALID",
   );
   assert.equal(repository.challenge?.attempts, 2);
+});
+
+test("identity link challenges use the configured link attempt limit", async () => {
+  const { repository, service } = createService();
+  await service.request({
+    channel: "telegram_otp",
+    destination: "@member",
+    purpose: "link",
+  }, null);
+
+  assert.equal(repository.challenge?.maxAttempts, 3);
+});
+
+test("an unregistered OTP channel is reported as not implemented", async () => {
+  const repository = new MemoryOtpRepository();
+  const service = new OtpService({
+    repository,
+    providers: [],
+    hasher: new HmacOtpSecretHasher("test-secret"),
+    config: {
+      ttlSeconds: 300,
+      maxAttempts: 5,
+      limits: {
+        destinationMaxRequests: 3,
+        destinationWindowMs: 900_000,
+        ipMaxRequests: 10,
+        ipWindowMs: 3_600_000,
+      },
+    },
+    generateCode: () => "123456",
+  });
+
+  await assert.rejects(
+    service.request({
+      channel: "telegram_otp",
+      destination: "@member",
+      purpose: "link",
+    }, null),
+    (error: unknown) =>
+      error instanceof DomainError && error.code === "OTP_PROVIDER_NOT_IMPLEMENTED",
+  );
 });
 
 test("OTP verification binds the destination and leaves a valid challenge usable after profile validation fails", async () => {

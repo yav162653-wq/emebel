@@ -13,6 +13,7 @@ const HeroPage = lazy(() => import("@/pages/Hero/HeroPage"));
 const ProductDetail = lazy(() => import("@/pages/Product/ProductDetail"));
 const CheckoutPage = lazy(() => import("@/pages/Checkout/CheckoutPage"));
 const AccountPage = lazy(() => import("@/pages/Account/AccountPage"));
+const SecuritySettingsPage = lazy(() => import("@/pages/Settings/SecuritySettingsPage"));
 const AdminDashboard = lazy(() => import("@/pages/Admin/AdminDashboard"));
 const WishlistPage = lazy(() => import("@/pages/Wishlist/WishlistPage"));
 const NotFound = lazy(() => import("@/pages/not-found"));
@@ -96,6 +97,9 @@ export function AppRouter() {
             </Route>
             <Route path="/account">
               {() => <ProtectedRoute component={AccountPage} />}
+            </Route>
+            <Route path="/settings/security">
+              {() => <ProtectedRoute component={SecuritySettingsPage} />}
             </Route>
             <Route path="/admin">
               {() => <ProtectedRoute component={AdminDashboard} />}

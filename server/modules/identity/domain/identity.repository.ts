@@ -101,6 +101,7 @@ export interface IdentityRepository {
     challengeId: string;
     tokenHash: string;
     expiresAt: Date;
+    ip?: string | null;
   }): Promise<void>;
   findIdentityLinkRequest(
     userId: number,
@@ -116,6 +117,13 @@ export interface IdentityRepository {
     now: Date;
     ip?: string | null;
   }): Promise<StoredIdentity | null>;
+  recordIdentityLinkFailure(input: {
+    userId: number;
+    provider?: "telegram_otp" | "sms_otp";
+    stage: "request" | "verify";
+    errorCode: string;
+    ip?: string | null;
+  }): Promise<void>;
   touchIdentity(id: number, credentials?: Record<string, unknown>): Promise<void>;
   updateProfile(id: number, input: { name?: string; email?: string }): Promise<IdentityAccount>;
   markEmailVerified(id: number, email: string): Promise<IdentityAccount>;

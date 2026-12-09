@@ -42,6 +42,7 @@ export interface PublicIdentity {
   provider: IdentityProvider | string;
   providerId: string;
   createdAt: string;
+  verifiedAt: string | null;
   lastUsedAt: string | null;
 }
 

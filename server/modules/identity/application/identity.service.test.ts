@@ -28,6 +28,13 @@ class FakeRepository implements IdentityRepository {
     tokenHash: string;
     confirmedAt: Date | null;
   }> = [];
+  linkAudit: Array<{
+    action: "IdentityLinkRequested" | "IdentityLinkFailed";
+    userId: number;
+    provider?: "telegram_otp" | "sms_otp";
+    stage?: "request" | "verify";
+    errorCode?: string;
+  }> = [];
   private nextUserId = 1;
   private nextIdentityId = 1;
 
@@ -253,6 +260,26 @@ class FakeRepository implements IdentityRepository {
       tokenHash: input.tokenHash,
       expiresAt: input.expiresAt,
       confirmedAt: null,
+    });
+    this.linkAudit.push({
+      action: "IdentityLinkRequested",
+      userId: input.userId,
+      provider: input.provider,
+    });
+  }
+
+  async recordIdentityLinkFailure(input: {
+    userId: number;
+    provider?: "telegram_otp" | "sms_otp";
+    stage: "request" | "verify";
+    errorCode: string;
+  }) {
+    this.linkAudit.push({
+      action: "IdentityLinkFailed",
+      userId: input.userId,
+      provider: input.provider,
+      stage: input.stage,
+      errorCode: input.errorCode,
     });
   }
 
@@ -714,6 +741,11 @@ test("manual OTP identity linking binds the request to its owner and challenge",
 
   assert.equal(repository.linkRequests[0].providerId, "+998901234567");
   assert.notEqual(repository.linkRequests[0].tokenHash, request.linkToken);
+  assert.deepEqual(repository.linkAudit[0], {
+    action: "IdentityLinkRequested",
+    userId: account.id,
+    provider: "sms_otp",
+  });
   await assert.rejects(
     () => service.getPendingOtpIdentityLink(account.id + 1, request.linkToken),
     (error: unknown) => error instanceof DomainError && error.code === "INVALID_AUTH_TOKEN",
@@ -739,6 +771,52 @@ test("manual OTP identity linking binds the request to its owner and challenge",
     }),
     (error: unknown) => error instanceof DomainError && error.code === "INVALID_AUTH_TOKEN",
   );
+});
+
+test("auto and manual policies never merge an OTP identity already owned by another user", async () => {
+  for (const policy of ["auto", "manual"] as const) {
+    const repository = new FakeRepository();
+    const target = repository.seedAccount({ name: `Target ${policy}` });
+    const owner = repository.seedAccount({ name: `Owner ${policy}` });
+    await repository.addIdentity({
+      userId: owner.id,
+      provider: "telegram_otp",
+      providerId: "telegram-chat",
+      verifiedAt: new Date("2026-01-01T00:00:00Z"),
+    });
+    const { service } = createService(repository, policy);
+
+    await assert.rejects(
+      service.validateOtpIdentityLink(target.id, "telegram_otp", "telegram-chat"),
+      (error: unknown) =>
+        error instanceof DomainError && error.code === "IDENTITY_ALREADY_LINKED",
+    );
+    assert.equal((await service.listIdentities(target.id)).length, 0);
+    assert.equal((await service.listIdentities(owner.id)).length, 1);
+  }
+});
+
+test("identity link failures are audited without recording provider IDs or OTP values", async () => {
+  const repository = new FakeRepository();
+  const account = repository.seedAccount({ name: "Link Audit" });
+  const { service } = createService(repository);
+
+  await service.recordOtpIdentityLinkFailure(account.id, {
+    provider: "telegram_otp",
+    stage: "verify",
+    errorCode: "OTP_INVALID",
+    ip: "192.0.2.1",
+  });
+
+  assert.deepEqual(repository.linkAudit, [{
+    action: "IdentityLinkFailed",
+    userId: account.id,
+    provider: "telegram_otp",
+    stage: "verify",
+    errorCode: "OTP_INVALID",
+  }]);
+  assert.equal(JSON.stringify(repository.linkAudit).includes("123456"), false);
+  assert.equal(JSON.stringify(repository.linkAudit).includes("192.0.2.1"), false);
 });
 
 test("unlinking the last verified identity is rejected even when unverified identities remain", async () => {

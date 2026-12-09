@@ -64,6 +64,7 @@ export const otpService = new OtpService({
   config: {
     ttlSeconds: env.AUTH_OTP_TTL_SECONDS,
     maxAttempts: env.AUTH_OTP_MAX_ATTEMPTS,
+    linkMaxAttempts: env.AUTH_OTP_LINK_MAX_ATTEMPTS,
     limits: {
       destinationMaxRequests: env.AUTH_OTP_DESTINATION_MAX_REQUESTS,
       destinationWindowMs: env.AUTH_OTP_DESTINATION_WINDOW_SECONDS * 1000,
