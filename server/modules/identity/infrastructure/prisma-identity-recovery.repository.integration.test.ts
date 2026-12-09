@@ -196,14 +196,6 @@ test("identity recovery transfers an identity, revokes source sessions, audits s
     await db.identityRecoveryRequest.deleteMany({
       where: { OR: [{ sourceUserId: source.id }, { targetUserId: target.id }] },
     });
-    await db.identityAuditLog.deleteMany({
-      where: {
-        OR: [
-          { actorId: target.id },
-          { targetIdentityId: { in: identityIds } },
-        ],
-      },
-    });
     await db.authSession.deleteMany({ where: { identityId: { in: identityIds } } });
     await db.otpChallenge.deleteMany({ where: { id: { in: challengeIds } } });
     await db.identity.deleteMany({ where: { id: { in: identityIds } } });
