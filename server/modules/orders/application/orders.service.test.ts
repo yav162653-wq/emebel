@@ -190,3 +190,15 @@ test("missing products fail before the transaction while insufficient stock is r
   );
   assert.equal(lowStock.transactionCalls(), 1);
 });
+
+test("order totals that exceed JavaScript safe integer precision are rejected", async () => {
+  const harness = createHarness({
+    products: [{ ...product, price: Number.MAX_SAFE_INTEGER }],
+  });
+
+  await assert.rejects(
+    harness.service.createOrder(42, dto, idempotencyKey),
+    ValidationError,
+  );
+  assert.equal(harness.transactionCalls(), 0);
+});

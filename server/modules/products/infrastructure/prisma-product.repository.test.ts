@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { db } from "../../../db/client";
+import { fromDatabaseMoney, toDatabaseMoney } from "../../../db/money";
 import { PrismaProductRepository } from "./prisma-product.repository";
 
 function createClientMock() {
@@ -83,4 +84,41 @@ test("Prisma product repository performs detail lookup by identifier", async () 
     operation: "findUnique",
     input: { where: { id: 7 } },
   }]);
+});
+
+test("Prisma product repository converts BigInt prices to safe API numbers", async () => {
+  const product = {
+    id: 7,
+    name: "Oak Chair",
+    description: "Solid oak",
+    price: 3_036_800_000n,
+    category: "Seating",
+    image: "https://example.test/chair.jpg",
+    stock: 5,
+    material: "Oak",
+    warranty: "5 years",
+    origin: "Local",
+    assembly: "Required",
+    colors: ["Natural"],
+  };
+  const client = {
+    product: {
+      async findUnique() {
+        return product;
+      },
+    },
+  } as unknown as typeof db;
+  const repository = new PrismaProductRepository(client);
+
+  assert.equal((await repository.findById(7))?.price, 3_036_800_000);
+});
+
+test("database money conversions preserve large values and reject unsafe integers", () => {
+  assert.equal(toDatabaseMoney(3_036_800_000, "product.price"), 3_036_800_000n);
+  assert.equal(fromDatabaseMoney(3_036_800_000n, "product.price"), 3_036_800_000);
+  assert.throws(() => toDatabaseMoney(Number.MAX_SAFE_INTEGER + 1, "product.price"), RangeError);
+  assert.throws(
+    () => fromDatabaseMoney(BigInt(Number.MAX_SAFE_INTEGER) + 1n, "order.total"),
+    RangeError,
+  );
 });

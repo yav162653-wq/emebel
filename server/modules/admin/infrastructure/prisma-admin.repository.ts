@@ -1,4 +1,5 @@
 import { db } from "../../../db/client";
+import { fromDatabaseMoney, toDatabaseMoney } from "../../../db/money";
 import { adminOrderSelect } from "../../orders/infrastructure/orders.select";
 import type {
   AdminCustomerListQuery,
@@ -17,6 +18,7 @@ import type {
   ProductUpdate,
 } from "../domain/admin.entity";
 import type { AdminRepository } from "../domain/admin.repository";
+import type { Prisma, Product as PrismaProduct } from "@prisma/client";
 
 type AdminCustomerWhere = {
   id?: number;
@@ -55,6 +57,41 @@ interface AdminCustomerRecord {
 }
 
 type AdminCustomerOrderRecord = AdminCustomerOrder;
+type PrismaCustomerOrder = Prisma.OrderGetPayload<{ select: typeof adminCustomerOrderSelect }>;
+type PrismaAdminOrder = Prisma.OrderGetPayload<{ select: typeof adminOrderSelect }>;
+
+function mapAdminProduct({ price, ...product }: PrismaProduct): AdminProduct {
+  return { ...product, price: fromDatabaseMoney(price, "product.price") };
+}
+
+function mapCustomerOrder(order: PrismaCustomerOrder): AdminCustomerOrderRecord {
+  return {
+    id: order.id,
+    status: order.status,
+    total: fromDatabaseMoney(order.total, "order total"),
+    createdAt: order.createdAt,
+    items: order.items.map(({ price, ...item }) => ({
+      ...item,
+      price: fromDatabaseMoney(price, "order item price"),
+    })),
+  };
+}
+
+function mapAdminOrder(order: PrismaAdminOrder): AdminOrder {
+  return {
+    id: order.id,
+    userId: order.userId,
+    total: fromDatabaseMoney(order.total, "order total"),
+    status: order.status,
+    address: order.address,
+    createdAt: order.createdAt,
+    items: order.items.map(({ price, ...item }) => ({
+      ...item,
+      price: fromDatabaseMoney(price, "order item price"),
+    })),
+    user: order.user,
+  };
+}
 
 export type InventoryAggregate = {
   productCount: string;
@@ -149,18 +186,55 @@ const defaultClient: AdminPrismaClient = {
     findFirst: (args) => db.user.findFirst(args),
   },
   product: {
-    create: (args) => db.product.create(args),
-    findMany: (args) => db.product.findMany(args),
-    findUnique: (args) => db.product.findUnique(args),
-    update: (args) => db.product.update(args),
+    create: async ({ data }) => mapAdminProduct(await db.product.create({
+      data: { ...data, price: toDatabaseMoney(data.price, "product.price") },
+    })),
+    findMany: async (args) => {
+      const products = await db.product.findMany(args);
+      return products.map(({ price, ...product }) => ({
+        ...product,
+        price: fromDatabaseMoney(price, "product.price"),
+      }));
+    },
+    findUnique: async (args) => {
+      const product = await db.product.findUnique(args);
+      return product ? mapAdminProduct(product) : null;
+    },
+    update: async ({ where, data }) => {
+      const product = await db.product.update({
+        where,
+        data: {
+          ...data,
+          ...(data.price !== undefined
+            ? { price: toDatabaseMoney(data.price, "product.price") }
+            : {}),
+        },
+      });
+      return mapAdminProduct(product);
+    },
   },
   order: {
-    findManyCustomerOrders: (args) => db.order.findMany(args),
-    findManyAdminOrders: (args) => db.order.findMany(args),
+    findManyCustomerOrders: async (args) => {
+      const orders = await db.order.findMany(args);
+      return orders.map(mapCustomerOrder);
+    },
+    findManyAdminOrders: async (args) => {
+      const orders = await db.order.findMany(args);
+      return orders.map(mapAdminOrder);
+    },
     count: (args) => db.order.count(args),
-    aggregate: (args) => db.order.aggregate(args),
+    aggregate: async (args) => {
+      const result = await db.order.aggregate(args);
+      return {
+        _sum: {
+          total: result._sum.total === null
+            ? null
+            : fromDatabaseMoney(result._sum.total, "order total"),
+        },
+      };
+    },
     findUnique: (args) => db.order.findUnique(args),
-    update: (args) => db.order.update(args),
+    update: async (args) => mapAdminOrder(await db.order.update(args)),
   },
   review: {
     count: () => db.review.count(),

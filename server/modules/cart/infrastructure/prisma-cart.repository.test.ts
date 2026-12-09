@@ -6,6 +6,20 @@ import { PrismaCartRepository } from "./prisma-cart.repository";
 function createClientMock() {
   const calls: Array<{ operation: string; input: unknown }> = [];
   const item = { id: 3, userId: 42, productId: 7, quantity: 5 };
+  const product = {
+    id: 7,
+    name: "Oak Chair",
+    description: "Solid oak",
+    price: 3_036_800_000n,
+    category: "Seating",
+    image: "https://example.test/chair.jpg",
+    stock: 5,
+    material: "Oak",
+    warranty: "5 years",
+    origin: "Local",
+    assembly: "Required",
+    colors: ["Natural"],
+  };
   const transactionClient = {
     cartItem: {
       async updateMany(input: unknown) {
@@ -28,7 +42,7 @@ function createClientMock() {
     cartItem: {
       async findMany(input: unknown) {
         calls.push({ operation: "findMany", input });
-        return [item];
+        return [{ ...item, product }];
       },
       async upsert(input: unknown) {
         calls.push({ operation: "upsert", input });
@@ -90,7 +104,8 @@ test("Prisma cart repository keeps user-scoped listing and clear", async () => {
   const mock = createClientMock();
   const repository = new PrismaCartRepository(mock.client);
 
-  await repository.findByUser(42);
+  const items = await repository.findByUser(42);
+  assert.equal(items[0]?.product.price, 3_036_800_000);
   await repository.clearByUser(42);
 
   assert.deepEqual(mock.calls, [

@@ -92,8 +92,17 @@ function buildOrderInput(
     };
   });
 
+  let total = 0;
+  for (const item of items) {
+    const lineTotal = item.price * item.quantity;
+    total += lineTotal;
+    if (!Number.isSafeInteger(lineTotal) || !Number.isSafeInteger(total)) {
+      throw new ValidationError("Order total exceeds the supported safe integer range");
+    }
+  }
+
   return {
-    total: items.reduce((sum, item) => sum + item.price * item.quantity, 0),
+    total,
     address: dto.address,
     items,
   };

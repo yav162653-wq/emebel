@@ -180,6 +180,14 @@ test("admin product creation contract validates supported product fields", () =>
     ...input,
     priceCents: 0,
   }).success, false);
+  assert.equal(adminProductCreateSchema.parse({
+    ...input,
+    priceCents: 3_036_800_000,
+  }).priceCents, 3_036_800_000);
+  assert.equal(adminProductCreateSchema.safeParse({
+    ...input,
+    priceCents: Number.MAX_SAFE_INTEGER + 1,
+  }).success, false);
   assert.equal(adminProductCreateSchema.safeParse({
     ...input,
     category: "Other",

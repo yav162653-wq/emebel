@@ -131,13 +131,14 @@ test("runtime app role can insert products", async () => {
       data: {
         name: `Role Insert Probe ${process.pid}-${Date.now()}`,
         description: "Disposable runtime role insert probe",
-        price: 10_000,
+        price: 3_036_800_000n,
         category: "Seating",
         image: "https://example.com/role-test-product.jpg",
         stock: 10,
       },
     });
     assert.ok(product.id > 0);
+    assert.equal(product.price, 3_036_800_000n);
   } finally {
     await db.$disconnect();
   }

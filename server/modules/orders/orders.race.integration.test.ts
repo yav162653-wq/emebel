@@ -16,6 +16,27 @@ function orderInput(product: { id: number }): CreateOrderDto {
   };
 }
 
+test("large product prices survive order persistence and reads exactly", async (t) => {
+  const fixture = await createIntegrationFixture(1, 3_036_800_000);
+  t.after(() => fixture.cleanup());
+
+  const order = await ordersService.createOrder(
+    fixture.user.id,
+    orderInput(fixture.product),
+    randomUUID(),
+  );
+
+  assert.equal(order.total, 3_036_800_000);
+  assert.equal(order.items[0]?.price, 3_036_800_000);
+  assert.equal(
+    (await db.order.findUniqueOrThrow({
+      where: { id: order.id },
+      include: { items: true },
+    })).total,
+    3_036_800_000n,
+  );
+});
+
 test("concurrent retries with one idempotency key create one order and reserve stock once", async (t) => {
   const fixture = await createIntegrationFixture(1);
   t.after(() => fixture.cleanup());

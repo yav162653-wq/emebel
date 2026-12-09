@@ -30,7 +30,7 @@ export type User = PublicUser;
 export const insertProductSchema = z.object({
   name: z.string().min(1),
   description: z.string(),
-  price: z.number().int().positive(),
+  price: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   category: z.string().min(1),
   image: z.string(),
   stock: z.number().int().default(0),

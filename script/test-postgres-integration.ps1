@@ -32,6 +32,7 @@ try {
   $env:SHOPIFY_SYNC_ROLE_TEST_DATABASE_URL = "postgresql://emebel_shopify_sync:disposable-shopify-sync-only@127.0.0.1:55437/emebel_test"
   npx tsx --test `
     server/db/cart.race.integration.test.ts `
+    server/modules/admin/infrastructure/prisma-admin.repository.integration.test.ts `
     server/modules/orders/orders.race.integration.test.ts `
     server/modules/identity/infrastructure/prisma-identity-recovery.repository.integration.test.ts `
     server/db/migration.integration.test.ts `
