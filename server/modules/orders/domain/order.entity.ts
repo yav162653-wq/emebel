@@ -6,6 +6,7 @@ export interface OrderItem {
   productId: number;
   name: string;
   price: number;
+  currency: string;
   quantity: number;
   image: string;
 }
@@ -14,6 +15,7 @@ export interface Order {
   id: number;
   userId: number;
   total: number;
+  currency: string;
   status: OrderStatus;
   address: string;
   createdAt: Date;
@@ -26,17 +28,20 @@ export interface OrderProductSnapshot {
   id: number;
   name: string;
   price: number;
+  currency: string;
   image: string;
   stock: number;
 }
 
 export interface CreateOrderData {
   total: number;
+  currency: string;
   address: string;
   items: Array<{
     productId: number;
     name: string;
     price: number;
+    currency: string;
     quantity: number;
     image: string;
   }>;
@@ -46,6 +51,7 @@ export interface UserOrderItem {
   id: number;
   name: string;
   price: number;
+  currency: string;
   quantity: number;
   image: string;
 }
@@ -54,6 +60,7 @@ export interface UserOrder {
   id: number;
   userId: number;
   total: number;
+  currency: string;
   status: OrderStatus;
   address: string;
   createdAt: Date;

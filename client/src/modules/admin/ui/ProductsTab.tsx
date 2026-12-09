@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import type { Product } from "@shared/schema";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
 import { CreateProductDialog } from "./CreateProductDialog";
+import { formatMoney } from "@shared/currency";
 
 function StockEditor({
   product,
@@ -242,7 +243,7 @@ export function ProductsTab() {
                         )}
                       </td>
                       <td className="px-5 py-3.5 text-right font-mono text-sm">
-                        ${(product.price / 100).toFixed(0)}
+                        {formatMoney(product.price, product.currency)}
                       </td>
                       <td className="px-5 py-3.5">
                         <div className="flex justify-end">

@@ -15,6 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReviewSummary } from "@shared/schema";
 import { useTranslation } from "react-i18next";
 import { fetchReviewSummary } from "@/api/reviews";
+import { formatMoney } from "@shared/currency";
 
 interface QuickViewProps {
   product: Product | null;
@@ -47,9 +48,7 @@ export function QuickView({ product, onClose }: QuickViewProps) {
   const isOutOfStock = product.stock === 0;
   const isLowStock = product.stock > 0 && product.stock <= 5;
 
-  const formattedPrice = new Intl.NumberFormat("en-US", {
-    style: "currency", currency: "USD", maximumFractionDigits: 0,
-  }).format(product.price / 100);
+  const formattedPrice = formatMoney(product.price, product.currency);
 
   const handleWishlist = () => {
     toggle(product.id);

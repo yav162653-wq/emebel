@@ -71,6 +71,7 @@ export const envSchema = z.object({
   FEATURE_IDENTITY_RECOVERY: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   FEATURE_GOOGLE_LOGIN: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   FEATURE_TELEGRAM_LOGIN: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
+  PRODUCT_CURRENCY_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   APP_ORIGIN:     z.string().optional(),
   IMAGE_CDN_ORIGINS: optionalImageCdnOrigins,
   LOG_LEVEL:      z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),

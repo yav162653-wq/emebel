@@ -1,18 +1,14 @@
 import type { TFunction } from "i18next";
+import { formatMoney } from "@shared/currency";
 
 export type ProductCardVariant = "grid" | "featured" | "compact";
 
 export function formatProductPrice(
   priceInMinorUnits: number,
+  currency: string,
   locale = "en-US",
-  currency = "USD",
 ): string {
-  if (!Number.isFinite(priceInMinorUnits)) return "";
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(priceInMinorUnits / 100);
+  return formatMoney(priceInMinorUnits, currency, locale);
 }
 
 export function getCategoryTranslationKey(category: string): string | undefined {

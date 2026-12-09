@@ -6,6 +6,7 @@ import type { Order } from "@shared/schema";
 import { PremiumButton } from "@/shared/components/PremiumButton";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { formatMoney } from "@shared/currency";
 
 const STATUS_COLORS: Record<string, string> = {
   Delivered:  "bg-green-100  text-green-800  dark:bg-green-900/30  dark:text-green-400",
@@ -99,7 +100,7 @@ export function OrdersTab({ orders, isLoading }: OrdersTabProps) {
               </div>
             </div>
             <div className="text-right shrink-0">
-              <p className="font-mono font-bold text-foreground">${(order.total / 100).toFixed(2)}</p>
+              <p className="font-mono font-bold text-foreground">{formatMoney(order.total, order.currency)}</p>
             </div>
           </div>
           {order.status === "Delivered" && (

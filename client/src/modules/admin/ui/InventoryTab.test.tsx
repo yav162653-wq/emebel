@@ -17,13 +17,13 @@ vi.mock("@/api/admin", () => ({
 describe("InventoryTab", () => {
   beforeEach(() => {
     vi.mocked(fetchAdminInventory).mockResolvedValue([
-      { id: 8, name: "Chair", stock: 2, priceCents: 12500 },
+      { id: 8, name: "Chair", stock: 2, priceCents: 12500, currency: "USD" },
     ]);
     vi.mocked(fetchAdminLowStock).mockResolvedValue([
-      { id: 8, name: "Chair", stock: 2, priceCents: 12500, threshold: 5 },
+      { id: 8, name: "Chair", stock: 2, priceCents: 12500, currency: "USD", threshold: 5 },
     ]);
     vi.mocked(fetchAdminOutOfStock).mockResolvedValue([
-      { id: 9, name: "Lamp", priceCents: 5000 },
+      { id: 9, name: "Lamp", priceCents: 5000, currency: "USD" },
     ]);
   });
 

@@ -15,6 +15,7 @@ import {
 } from "@shared/routes";
 import { fetchAdminOrders, updateAdminOrderStatus } from "@/api/admin";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
+import { formatMoney } from "@shared/currency";
 import { ListPagination } from "@/shared/components/ListPagination";
 
 const STATUSES = ["All", "Processing", "Shipped", "Delivered"] as const;
@@ -98,7 +99,7 @@ export function OrdersTab() {
       {/* KPI Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: "Total Revenue",  value: `$${((summary?.totalRevenue ?? 0) / 100).toLocaleString()}`, sub: "All time"        },
+          { label: "Total Revenue",  value: "By currency", sub: "See each order's currency" },
           { label: "Total Orders",   value: summary?.orderCount ?? 0,                                     sub: "Placed"          },
           { label: "Processing",     value: summary?.processingCount ?? 0,                                sub: "Needs fulfillment"},
           { label: "Shipped",        value: summary?.shippedCount ?? 0,                                   sub: "In transit"      },
@@ -223,7 +224,7 @@ export function OrdersTab() {
 
                 {/* Total */}
                 <div className="shrink-0 text-right w-24">
-                  <p className="font-mono text-sm font-bold">${(order.total / 100).toFixed(2)}</p>
+                  <p className="font-mono text-sm font-bold">{formatMoney(order.total, order.currency)}</p>
                   <p className="text-[11px] text-muted-foreground">
                     {order.items.reduce((s, i) => s + i.quantity, 0)} items
                   </p>

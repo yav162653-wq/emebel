@@ -17,6 +17,7 @@ const order = {
   id: 11,
   userId: 42,
   total: 240,
+  currency: "USD",
   status: "Processing",
   address: "12 Oak Street",
   createdAt: new Date("2026-01-01T00:00:00.000Z"),
@@ -116,7 +117,14 @@ function createService(): {
       };
     },
     async getCustomerOrders(id) {
-      return [{ id, status: "Processing", total: 2500, createdAt: "2026-01-01T00:00:00.000Z", items: [] }];
+      return [{
+        id,
+        status: "Processing",
+        total: 2500,
+        currency: "USD",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        items: [],
+      }];
     },
     async createProduct(data, context) {
       createdProducts.push(data);
@@ -125,7 +133,8 @@ function createService(): {
         id: 8,
         name: data.name,
         description: data.description,
-        price: data.priceCents,
+        price: data.price,
+        currency: data.currency,
         category: data.category,
         image: data.image,
         stock: data.stock,
@@ -257,13 +266,13 @@ test("admin customer routes return paginated customers, detail, and orders", asy
 test("admin inventory routes return inventory, low-stock, and out-of-stock items", async (t) => {
   const { service } = createService();
   service.getInventory = async () => [
-    { id: 8, name: "Low stock chair", stock: 2, priceCents: 12500 },
+    { id: 8, name: "Low stock chair", stock: 2, priceCents: 12500, currency: "USD" },
   ];
   service.getLowStock = async () => [
-    { id: 8, name: "Low stock chair", stock: 2, priceCents: 12500, threshold: 5 },
+    { id: 8, name: "Low stock chair", stock: 2, priceCents: 12500, currency: "USD", threshold: 5 },
   ];
   service.getOutOfStock = async () => [
-    { id: 9, name: "Sold out lamp", priceCents: 5000 },
+    { id: 9, name: "Sold out lamp", priceCents: 5000, currency: "USD" },
   ];
   const baseUrl = await startHttpTestServer(
     t,
@@ -274,19 +283,19 @@ test("admin inventory routes return inventory, low-stock, and out-of-stock items
   const inventory = await fetch(`${baseUrl}/api/admin/inventory`);
   assert.equal(inventory.status, 200);
   assert.deepEqual(await inventory.json(), [
-    { id: 8, name: "Low stock chair", stock: 2, priceCents: 12500 },
+    { id: 8, name: "Low stock chair", stock: 2, priceCents: 12500, currency: "USD" },
   ]);
 
   const lowStock = await fetch(`${baseUrl}/api/admin/inventory/low-stock`);
   assert.equal(lowStock.status, 200);
   assert.deepEqual(await lowStock.json(), [
-    { id: 8, name: "Low stock chair", stock: 2, priceCents: 12500, threshold: 5 },
+    { id: 8, name: "Low stock chair", stock: 2, priceCents: 12500, currency: "USD", threshold: 5 },
   ]);
 
   const outOfStock = await fetch(`${baseUrl}/api/admin/inventory/out-of-stock`);
   assert.equal(outOfStock.status, 200);
   assert.deepEqual(await outOfStock.json(), [
-    { id: 9, name: "Sold out lamp", priceCents: 5000 },
+    { id: 9, name: "Sold out lamp", priceCents: 5000, currency: "USD" },
   ]);
 });
 
@@ -300,7 +309,8 @@ test("admin product creation validates input, passes actor context, and returns 
   const input = {
     name: "Test Product",
     description: "Test description",
-    priceCents: 10000,
+    price: 10000,
+    currency: "USD",
     category: "Seating",
     image: "https://example.com/image.jpg",
     stock: 10,
@@ -317,7 +327,8 @@ test("admin product creation validates input, passes actor context, and returns 
     id: 8,
     name: input.name,
     description: input.description,
-    price: input.priceCents,
+    price: input.price,
+    currency: input.currency,
     category: input.category,
     image: input.image,
     stock: input.stock,
@@ -360,7 +371,8 @@ test("admin routes reject invalid status and product inputs before service calls
     body: JSON.stringify({
       name: "",
       description: "Test",
-      priceCents: 10000,
+      price: 10000,
+      currency: "USD",
       category: "Unknown",
       image: "not-a-url",
       stock: -1,

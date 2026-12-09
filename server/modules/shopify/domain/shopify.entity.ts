@@ -2,6 +2,7 @@ export interface ProductSnapshot {
   id: number;
   name: string;
   price: number;
+  currency: string;
   stock: number;
 }
 

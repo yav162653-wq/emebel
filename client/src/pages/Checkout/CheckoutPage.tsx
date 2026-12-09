@@ -13,6 +13,7 @@ import { createShopifyCheckout } from "@/api/commerce";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StorefrontStoreInfo } from "@/modules/store-settings/ui/StorefrontStoreInfo";
+import { formatMoney, SHOPIFY_CHECKOUT_CURRENCY } from "@shared/currency";
 
 type Step = "cart" | "shipping" | "payment";
 
@@ -25,8 +26,11 @@ export default function CheckoutPage() {
   const { items, total, isLoading, isError, refetch } = useCart();
   const { toast } = useToast();
 
-  const shipping = total > 50000 ? 0 : 2900;
-  const tax      = Math.round(total * 0.08);
+  const hasMixedCurrencies = new Set(items.map((item) => item.product.currency)).size > 1;
+  const currency = items[0]?.product.currency ?? SHOPIFY_CHECKOUT_CURRENCY;
+  const checkoutSupported = !hasMixedCurrencies && currency === SHOPIFY_CHECKOUT_CURRENCY;
+  const shipping = checkoutSupported && total <= 50000 ? 2900 : 0;
+  const tax      = checkoutSupported ? Math.round(total * 0.08) : 0;
   const grandTotal = total + shipping + tax;
 
   const [shippingData, setShippingData] = useState({ email: "" });
@@ -38,6 +42,7 @@ export default function CheckoutPage() {
   ];
 
   const handlePlaceOrder = async () => {
+    if (!checkoutSupported) return;
     setIsProcessing(true);
     const checkoutWindow = window.open("about:blank", "_blank");
     try {
@@ -161,7 +166,7 @@ export default function CheckoutPage() {
                           <p className="text-xs text-muted-foreground mt-1">{t("checkout.qty")}: {item.quantity}</p>
                         </div>
                         <span className="font-mono text-sm font-semibold shrink-0">
-                          ${((item.product.price * item.quantity) / 100).toFixed(0)}
+                          {formatMoney(item.product.price * item.quantity, item.product.currency)}
                         </span>
                       </div>
                     ))}
@@ -203,6 +208,13 @@ export default function CheckoutPage() {
               {step === "payment" && (
                 <motion.div key="payment" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }} className="space-y-6">
                   <h2 className="font-display text-2xl font-medium">{t("checkout.paymentDetails")}</h2>
+                  {!checkoutSupported && (
+                    <p role="alert" className="rounded-sm border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+                      {hasMixedCurrencies
+                        ? "Products in different currencies cannot be checked out together."
+                        : "Shopify checkout is currently available for USD products only."}
+                    </p>
+                  )}
                   <div className="p-4 rounded-sm border border-border bg-secondary/20 text-sm text-muted-foreground flex items-center gap-2">
                     <CreditCard className="h-4 w-4 shrink-0" />
                     {t("checkout.securePaymentNotice")}
@@ -214,10 +226,11 @@ export default function CheckoutPage() {
                     <PremiumButton
                       className="flex-1" size="lg"
                       isLoading={isProcessing}
+                      disabled={!checkoutSupported}
                       onClick={handlePlaceOrder}
                       data-testid="button-place-order"
                     >
-                      {t("checkout.placeOrder")} · ${(grandTotal / 100).toFixed(2)}
+                      {t("checkout.placeOrder")} · {checkoutSupported ? formatMoney(grandTotal, currency) : "—"}
                     </PremiumButton>
                   </div>
                 </motion.div>
@@ -235,31 +248,31 @@ export default function CheckoutPage() {
                     <span className="text-muted-foreground truncate">
                       {item.product.name} <span className="text-muted-foreground/60">×{item.quantity}</span>
                     </span>
-                    <span className="font-mono shrink-0">${((item.product.price * item.quantity) / 100).toFixed(0)}</span>
+                    <span className="font-mono shrink-0">{formatMoney(item.product.price * item.quantity, item.product.currency)}</span>
                   </div>
                 ))}
               </div>
               <Separator />
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between text-muted-foreground">
-                  <span>{t("checkout.subtotal")}</span><span className="font-mono">${(total / 100).toFixed(2)}</span>
+                  <span>{t("checkout.subtotal")}</span><span className="font-mono">{hasMixedCurrencies ? "—" : formatMoney(total, currency)}</span>
                 </div>
                 <div className="flex justify-between text-muted-foreground">
                   <span>{t("checkout.shipping_label")}</span>
                   <span className="font-mono">
                     {shipping === 0
                       ? <span className="text-green-600 dark:text-green-400">{t("checkout.free")}</span>
-                      : `$${(shipping / 100).toFixed(2)}`
+                      : formatMoney(shipping, currency)
                     }
                   </span>
                 </div>
                 <div className="flex justify-between text-muted-foreground">
-                  <span>{t("checkout.tax")}</span><span className="font-mono">${(tax / 100).toFixed(2)}</span>
+                  <span>{t("checkout.tax")}</span><span className="font-mono">{formatMoney(tax, currency)}</span>
                 </div>
                 <Separator />
                 <div className="flex justify-between font-bold text-foreground">
                   <span>{t("checkout.total")}</span>
-                  <span className="font-mono text-lg">${(grandTotal / 100).toFixed(2)}</span>
+                  <span className="font-mono text-lg">{checkoutSupported ? formatMoney(grandTotal, currency) : "—"}</span>
                 </div>
               </div>
               <div className="flex items-center gap-2 text-xs text-muted-foreground bg-secondary/30 rounded-sm px-3 py-2">

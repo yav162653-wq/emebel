@@ -12,6 +12,7 @@ import {
 } from "./store-settings.router";
 
 const publicSettings = {
+  baseCurrency: "UZS",
   storeName: "Example Store",
   contactPhone: null,
   contactEmail: "hello@example.com",

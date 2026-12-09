@@ -19,6 +19,7 @@ import type {
 } from "../domain/admin.entity";
 import type { AdminRepository } from "../domain/admin.repository";
 import type { Prisma, Product as PrismaProduct } from "@prisma/client";
+import { parseCurrencyCode } from "../../../../shared/currency";
 
 type AdminCustomerWhere = {
   id?: number;
@@ -43,8 +44,9 @@ const adminCustomerOrderSelect = {
   id: true,
   status: true,
   total: true,
+  currency: true,
   createdAt: true,
-  items: { select: { productId: true, quantity: true, price: true } },
+  items: { select: { productId: true, quantity: true, price: true, currency: true } },
 } as const;
 
 interface AdminCustomerRecord {
@@ -60,8 +62,12 @@ type AdminCustomerOrderRecord = AdminCustomerOrder;
 type PrismaCustomerOrder = Prisma.OrderGetPayload<{ select: typeof adminCustomerOrderSelect }>;
 type PrismaAdminOrder = Prisma.OrderGetPayload<{ select: typeof adminOrderSelect }>;
 
-function mapAdminProduct({ price, ...product }: PrismaProduct): AdminProduct {
-  return { ...product, price: fromDatabaseMoney(price, "product.price") };
+function mapAdminProduct({ price, currency, ...product }: PrismaProduct): AdminProduct {
+  return {
+    ...product,
+    price: fromDatabaseMoney(price, "product.price"),
+    currency: parseCurrencyCode(currency),
+  };
 }
 
 function mapCustomerOrder(order: PrismaCustomerOrder): AdminCustomerOrderRecord {
@@ -69,6 +75,7 @@ function mapCustomerOrder(order: PrismaCustomerOrder): AdminCustomerOrderRecord 
     id: order.id,
     status: order.status,
     total: fromDatabaseMoney(order.total, "order total"),
+    currency: order.currency,
     createdAt: order.createdAt,
     items: order.items.map(({ price, ...item }) => ({
       ...item,
@@ -82,6 +89,7 @@ function mapAdminOrder(order: PrismaAdminOrder): AdminOrder {
     id: order.id,
     userId: order.userId,
     total: fromDatabaseMoney(order.total, "order total"),
+    currency: order.currency,
     status: order.status,
     address: order.address,
     createdAt: order.createdAt,
@@ -116,6 +124,7 @@ interface AdminInventoryProductRecord {
   name: string;
   stock: number;
   price: number;
+  currency: string;
 }
 
 export interface AdminPrismaClient {
@@ -143,7 +152,7 @@ export interface AdminPrismaClient {
   product: {
     create(args: { data: ProductCreate }): Promise<AdminProduct>;
     findMany(args: {
-      select: { id: true; name: true; stock: true; price: true };
+      select: { id: true; name: true; stock: true; price: true; currency: true };
       where?: { stock: { lte?: number; gt?: number; equals?: number } };
       orderBy?: { stock: "asc" };
     }): Promise<AdminInventoryProductRecord[]>;
@@ -367,7 +376,7 @@ export class PrismaAdminRepository implements AdminRepository {
 
   async getInventory(): Promise<AdminInventoryItem[]> {
     const products = await this.client.product.findMany({
-      select: { id: true, name: true, stock: true, price: true },
+      select: { id: true, name: true, stock: true, price: true, currency: true },
       orderBy: { stock: "asc" },
     });
     return products.map(({ price, ...product }) => ({
@@ -378,7 +387,7 @@ export class PrismaAdminRepository implements AdminRepository {
 
   async getLowStock(threshold: number): Promise<AdminInventoryItem[]> {
     const products = await this.client.product.findMany({
-      select: { id: true, name: true, stock: true, price: true },
+      select: { id: true, name: true, stock: true, price: true, currency: true },
       where: { stock: { lte: threshold, gt: 0 } },
       orderBy: { stock: "asc" },
     });
@@ -390,14 +399,15 @@ export class PrismaAdminRepository implements AdminRepository {
 
   async getOutOfStock(): Promise<AdminOutOfStockItem[]> {
     const products = await this.client.product.findMany({
-      select: { id: true, name: true, stock: true, price: true },
+      select: { id: true, name: true, stock: true, price: true, currency: true },
       where: { stock: { equals: 0 } },
       orderBy: { stock: "asc" },
     });
-    return products.map(({ id, name, price }) => ({
+    return products.map(({ id, name, price, currency }) => ({
       id,
       name,
       priceCents: price,
+      currency,
     }));
   }
 

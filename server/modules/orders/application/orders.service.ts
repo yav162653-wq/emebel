@@ -78,6 +78,12 @@ function buildOrderInput(
   }
 
   const productsById = new Map(products.map((product) => [product.id, product]));
+  const currencies = new Set(products.map((product) => product.currency));
+  if (currencies.size !== 1) {
+    throw new ValidationError("Products with different currencies cannot be checked out together");
+  }
+  const currency = products[0]?.currency;
+  if (!currency) throw new ValidationError("One or more products not found");
   const items = dto.items.map((item) => {
     const product = productsById.get(item.productId);
     if (!product) {
@@ -87,6 +93,7 @@ function buildOrderInput(
       productId: product.id,
       name: product.name,
       price: product.price,
+      currency: product.currency,
       quantity: item.quantity,
       image: product.image,
     };
@@ -103,6 +110,7 @@ function buildOrderInput(
 
   return {
     total,
+    currency,
     address: dto.address,
     items,
   };

@@ -14,6 +14,7 @@ export class PrismaStoreSettingsRepository implements StoreSettingsRepository {
     return this.client.storeSettings.findUnique({
       where: { id: DEFAULT_ID },
       select: {
+        baseCurrency: true,
         storeName: true,
         contactPhone: true,
         contactEmail: true,
@@ -31,6 +32,7 @@ export class PrismaStoreSettingsRepository implements StoreSettingsRepository {
       create: { id: DEFAULT_ID, ...input },
       update: input,
       select: {
+        baseCurrency: true,
         storeName: true,
         contactPhone: true,
         contactEmail: true,

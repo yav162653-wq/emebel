@@ -12,6 +12,7 @@ const order: Order = {
   id: 11,
   userId: 42,
   total: 240,
+  currency: "USD",
   status: "Processing",
   address: "12 Oak Street",
   idempotencyKey: "order-request-key-2026-001",

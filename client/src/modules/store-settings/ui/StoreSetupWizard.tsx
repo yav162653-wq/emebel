@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { fetchFurnitureCollection } from "@/api/products";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
+import { CURRENCY_CATALOG, CURRENCY_CODES } from "@shared/currency";
 import {
   useAdminStoreSettings,
   useCompleteAdminStoreSetup,
@@ -18,6 +19,7 @@ import {
 type SetupStep = 1 | 2 | 3;
 
 const EMPTY_FORM: StoreSettingsUpdate = {
+  baseCurrency: "UZS",
   storeName: "",
   contactPhone: "",
   contactEmail: "",
@@ -44,6 +46,7 @@ export function StoreSetupWizard({ onOpenProducts }: { onOpenProducts: () => voi
     const saved = settingsQuery.data;
     if (!saved) return;
     setValues({
+      baseCurrency: saved.baseCurrency,
       storeName: saved.storeName ?? "",
       contactPhone: saved.contactPhone ?? "",
       contactEmail: saved.contactEmail ?? "",
@@ -158,6 +161,21 @@ export function StoreSetupWizard({ onOpenProducts }: { onOpenProducts: () => voi
               onChange={(event) => setValues({ ...values, storeName: event.target.value })}
               autoComplete="organization"
             />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="store-setup-currency">Store currency</Label>
+            <select
+              id="store-setup-currency"
+              value={values.baseCurrency}
+              onChange={(event) => setValues({ ...values, baseCurrency: event.target.value })}
+              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            >
+              {CURRENCY_CODES.map((code) => (
+                <option key={code} value={code}>
+                  {code} — {CURRENCY_CATALOG[code].name}
+                </option>
+              ))}
+            </select>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">

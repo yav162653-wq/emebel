@@ -147,8 +147,9 @@ export function useAdminProductUpdate() {
       id,
       stock,
       price,
-    }: { id: number; stock?: number; price?: number }) =>
-      updateAdminProduct(id, { stock, price }),
+      currency,
+    }: { id: number; stock?: number; price?: number; currency?: string }) =>
+      updateAdminProduct(id, { stock, price, currency }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/products"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });

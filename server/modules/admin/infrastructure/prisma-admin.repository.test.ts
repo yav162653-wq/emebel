@@ -16,6 +16,7 @@ function createClient() {
     name: "New chair",
     description: "A new chair",
     price: 12500,
+    currency: "USD",
     category: "Seating",
     image: "https://example.com/chair.jpg",
     stock: 4,
@@ -33,9 +34,9 @@ function createClient() {
     orderCounts: Array<Parameters<AdminPrismaClient["order"]["count"]>[0]>;
   } = { inventoryQueries: [], orderCounts: [] };
   const inventoryProducts = [
-    { id: 2, name: "Sold out table", stock: 0, price: 50000 },
-    { id: 3, name: "Low stock chair", stock: 2, price: 15000 },
-    { id: 1, name: "Available lamp", stock: 10, price: 8000 },
+    { id: 2, name: "Sold out table", stock: 0, price: 50000, currency: "USD" },
+    { id: 3, name: "Low stock chair", stock: 2, price: 15000, currency: "USD" },
+    { id: 1, name: "Available lamp", stock: 10, price: 8000, currency: "USD" },
   ];
   const client: AdminPrismaClient = {
     $queryRaw: async (query) => {
@@ -107,12 +108,12 @@ function createClient() {
 test("inventory repository selects, filters, sorts, and maps product prices to cents", async () => {
   const { client, calls } = createClient();
   const repository = new PrismaAdminRepository(client);
-  const select = { id: true, name: true, stock: true, price: true };
+  const select = { id: true, name: true, stock: true, price: true, currency: true };
 
   assert.deepEqual(await repository.getInventory(), [
-    { id: 2, name: "Sold out table", stock: 0, priceCents: 50000 },
-    { id: 3, name: "Low stock chair", stock: 2, priceCents: 15000 },
-    { id: 1, name: "Available lamp", stock: 10, priceCents: 8000 },
+    { id: 2, name: "Sold out table", stock: 0, priceCents: 50000, currency: "USD" },
+    { id: 3, name: "Low stock chair", stock: 2, priceCents: 15000, currency: "USD" },
+    { id: 1, name: "Available lamp", stock: 10, priceCents: 8000, currency: "USD" },
   ]);
   assert.deepEqual(calls.inventoryQueries[0], {
     select,
@@ -120,7 +121,7 @@ test("inventory repository selects, filters, sorts, and maps product prices to c
   });
 
   assert.deepEqual(await repository.getLowStock(5), [
-    { id: 3, name: "Low stock chair", stock: 2, priceCents: 15000 },
+    { id: 3, name: "Low stock chair", stock: 2, priceCents: 15000, currency: "USD" },
   ]);
   assert.deepEqual(calls.inventoryQueries[1], {
     select,
@@ -129,7 +130,7 @@ test("inventory repository selects, filters, sorts, and maps product prices to c
   });
 
   assert.deepEqual(await repository.getOutOfStock(), [
-    { id: 2, name: "Sold out table", priceCents: 50000 },
+    { id: 2, name: "Sold out table", priceCents: 50000, currency: "USD" },
   ]);
   assert.deepEqual(calls.inventoryQueries[2], {
     select,
@@ -145,6 +146,7 @@ test("product creation persists the domain product fields through Prisma", async
     name: "New chair",
     description: "A new chair",
     price: 12500,
+    currency: "USD",
     category: "Seating",
     image: "https://example.com/chair.jpg",
     stock: 4,

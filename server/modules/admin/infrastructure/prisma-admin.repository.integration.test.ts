@@ -12,6 +12,7 @@ test("admin repository persists and returns prices above PostgreSQL INTEGER rang
     name: `Large price integration product ${process.pid}-${Date.now()}`,
     description: "Disposable integration-test product",
     price,
+    currency: "USD",
     category: "integration-test",
     image: "https://example.test/large-price-product.png",
     stock: 0,

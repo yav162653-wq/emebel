@@ -1,4 +1,5 @@
 export interface StoreSettings {
+  baseCurrency: string;
   storeName: string | null;
   contactPhone: string | null;
   contactEmail: string | null;
@@ -9,6 +10,7 @@ export interface StoreSettings {
 }
 
 export interface StoreSettingsFormData {
+  baseCurrency: string;
   storeName: string;
   contactPhone: string;
   contactEmail: string;
@@ -18,6 +20,7 @@ export interface StoreSettingsFormData {
 }
 
 export interface StoreSettingsUpdate {
+  baseCurrency: string;
   storeName: string | null;
   contactPhone: string | null;
   contactEmail: string | null;
@@ -27,6 +30,7 @@ export interface StoreSettingsUpdate {
 }
 
 export interface PublicStoreSettings {
+  baseCurrency: string;
   storeName: string | null;
   contactPhone: string | null;
   contactEmail: string | null;

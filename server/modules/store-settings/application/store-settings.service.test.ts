@@ -42,6 +42,7 @@ test("public settings return only public profile fields and safe empty defaults"
   const service = createStoreSettingsService({ repository: harness.repository });
 
   assert.deepEqual(await service.getPublic(), {
+    baseCurrency: "UZS",
     storeName: null,
     contactPhone: null,
     contactEmail: null,
@@ -56,6 +57,7 @@ test("saving setup normalizes empty optional values and reports whether products
   const service = createStoreSettingsService({ repository: harness.repository });
 
   const saved = await service.save({
+    baseCurrency: "UZS",
     storeName: "Example Store",
     contactPhone: "+998 90 000 00 00",
     contactEmail: "",
@@ -67,6 +69,7 @@ test("saving setup normalizes empty optional values and reports whether products
   assert.equal(saved.hasProducts, true);
   assert.equal(saved.contactEmail, null);
   assert.deepEqual(harness.getSavedInput(), {
+    baseCurrency: "UZS",
     storeName: "Example Store",
     contactPhone: "+998 90 000 00 00",
     contactEmail: null,
@@ -89,6 +92,7 @@ test("setup completion records a timestamp once required details and a product e
   const fixedNow = new Date("2026-12-09T12:00:00.000Z");
   const harness = createRepository({
     settings: {
+      baseCurrency: "UZS",
       storeName: "Example Store",
       contactPhone: "+998 90 000 00 00",
       contactEmail: null,

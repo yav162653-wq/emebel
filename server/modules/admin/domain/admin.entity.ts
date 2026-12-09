@@ -12,18 +12,21 @@ export interface AdminInventoryItem {
   name: string;
   stock: number;
   priceCents: number;
+  currency: string;
 }
 
 export interface AdminOutOfStockItem {
   id: number;
   name: string;
   priceCents: number;
+  currency: string;
 }
 
 export interface AdminOrder {
   id: number;
   userId: number;
   total: number;
+  currency: string;
   status: string;
   address: string;
   createdAt: Date;
@@ -33,6 +36,7 @@ export interface AdminOrder {
     productId: number;
     name: string;
     price: number;
+    currency: string;
     quantity: number;
     image: string;
   }>;
@@ -63,11 +67,13 @@ export interface AdminCustomerOrder {
   id: number;
   status: string;
   total: number;
+  currency: string;
   createdAt: Date;
   items: Array<{
     productId: number;
     quantity: number;
     price: number;
+    currency: string;
   }>;
 }
 
@@ -97,12 +103,14 @@ export interface OrderListResult {
 export interface ProductUpdate {
   stock?: number;
   price?: number;
+  currency?: string;
 }
 
 export interface ProductCreate {
   name: string;
   description: string;
   price: number;
+  currency: string;
   category: string;
   image: string;
   stock: number;

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   cartAddSchema,
+  currencySchema,
   registerSchema,
   reviewInputSchema,
 } from "../lib/api-zod/src";
@@ -31,6 +32,7 @@ export const insertProductSchema = z.object({
   name: z.string().min(1),
   description: z.string(),
   price: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  currency: currencySchema,
   category: z.string().min(1),
   image: z.string(),
   stock: z.number().int().default(0),

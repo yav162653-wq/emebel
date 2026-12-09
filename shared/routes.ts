@@ -81,6 +81,8 @@ export type {
   UserRole,
 } from "../lib/api-zod/src";
 
+export type { CurrencyCode } from "./currency";
+
 export const api = apiSpec;
 export {
   apiErrorSchema,

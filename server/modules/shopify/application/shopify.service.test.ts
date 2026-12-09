@@ -15,6 +15,7 @@ const product: ProductSnapshot = {
   id: 7,
   name: "Oak Chair",
   price: 12000,
+  currency: "USD",
   stock: 5,
 };
 
@@ -39,11 +40,13 @@ function createHarness({
   shopifyProducts = [shopifyProduct],
   checkoutUrl = "https://shop.example/checkout/123",
   userErrors = [],
+  productCurrencyEnabled = false,
 }: {
   products?: ProductSnapshot[];
   shopifyProducts?: ShopifyProduct[];
   checkoutUrl?: string | null;
   userErrors?: Array<{ field?: string[]; message: string }>;
+  productCurrencyEnabled?: boolean;
 } = {}) {
   const catalogLookups: number[][] = [];
   const cartInputs: ShopifyCartInput[] = [];
@@ -64,7 +67,7 @@ function createHarness({
   };
 
   return {
-    service: createShopifyService({ productCatalog, storefront }),
+    service: createShopifyService({ productCatalog, storefront, productCurrencyEnabled }),
     catalogLookups,
     cartInputs,
   };
@@ -166,6 +169,33 @@ test("application rejects price and currency mismatches before creating a cart",
     );
     assert.deepEqual(harness.cartInputs, []);
   }
+});
+
+test("Shopify checkout reports disabled and unsupported product currencies clearly", async () => {
+  const productCurrencyDisabled = createHarness({
+    products: [{ ...product, currency: "UZS" }],
+  });
+  await assert.rejects(
+    productCurrencyDisabled.service.createCheckoutUrl(dto),
+    (error: unknown) =>
+      error instanceof AppError
+      && error.code === "PRODUCT_CURRENCY_DISABLED"
+      && error.message === "Checkout for non-USD products is disabled",
+  );
+  assert.deepEqual(productCurrencyDisabled.cartInputs, []);
+
+  const unsupportedByShopify = createHarness({
+    products: [{ ...product, currency: "UZS" }],
+    productCurrencyEnabled: true,
+  });
+  await assert.rejects(
+    unsupportedByShopify.service.createCheckoutUrl(dto),
+    (error: unknown) =>
+      error instanceof AppError
+      && error.code === "SHOPIFY_CURRENCY_UNSUPPORTED"
+      && error.message === "Shopify checkout does not support UZS products yet",
+  );
+  assert.deepEqual(unsupportedByShopify.cartInputs, []);
 });
 
 test("application maps cart errors and missing checkout URLs", async () => {

@@ -47,6 +47,7 @@ test("identity linking and OTP limits have safe, validated defaults", () => {
   assert.equal(parsed.success, true);
   if (!parsed.success) return;
   assert.equal(parsed.data.ACCOUNT_LINKING_POLICY, "manual");
+  assert.equal(parsed.data.PRODUCT_CURRENCY_ENABLED, false);
   assert.equal(parsed.data.AUTH_OTP_TTL_SECONDS, 300);
   assert.equal(parsed.data.AUTH_OTP_MAX_ATTEMPTS, 5);
   assert.equal(parsed.data.AUTH_OTP_LINK_MAX_ATTEMPTS, 3);
@@ -67,6 +68,21 @@ test("identity linking and OTP limits have safe, validated defaults", () => {
     ...productionEnvironment,
     ACCOUNT_LINKING_POLICY: "automatic",
     AUTH_OTP_MAX_ATTEMPTS: "11",
+  });
+
+  test("product currency feature flag defaults off and accepts explicit enablement", () => {
+    const enabled = envSchema.safeParse({
+      NODE_ENV: "development",
+      PRODUCT_CURRENCY_ENABLED: "true",
+    });
+    assert.equal(enabled.success, true);
+    if (enabled.success) assert.equal(enabled.data.PRODUCT_CURRENCY_ENABLED, true);
+
+    const invalid = envSchema.safeParse({
+      NODE_ENV: "development",
+      PRODUCT_CURRENCY_ENABLED: "yes",
+    });
+    assert.equal(invalid.success, false);
   });
   assert.equal(invalid.success, false);
 });

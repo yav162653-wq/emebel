@@ -25,6 +25,7 @@ vi.mock("@/api/products", () => ({
 
 vi.mock("../application/use-store-settings", () => {
   const data = {
+    baseCurrency: "UZS",
     storeName: null,
     contactPhone: null,
     contactEmail: null,

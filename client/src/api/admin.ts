@@ -94,7 +94,7 @@ export async function fetchAdminOrders(
 
 export async function updateAdminProduct(
   id: number,
-  values: { stock?: number; price?: number },
+  values: { stock?: number; price?: number; currency?: string },
 ): Promise<Product> {
   const url = buildUrl(api.admin.updateProduct.path, { id });
   return apiRequestJson(
