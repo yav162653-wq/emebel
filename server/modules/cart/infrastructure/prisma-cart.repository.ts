@@ -1,4 +1,5 @@
 import { db } from "../../../db/client";
+import { fromDatabaseMoney } from "../../../db/money";
 import type { CartRepository } from "../domain/cart.repository";
 import type {
   CartItemInput,
@@ -16,12 +17,19 @@ export class PrismaCartRepository implements CartRepository {
     });
   }
 
-  findByUser(userId: number) {
-    return this.client.cartItem.findMany({
+  async findByUser(userId: number) {
+    const items = await this.client.cartItem.findMany({
       where: { userId },
       include: { product: true },
       orderBy: { id: "asc" },
     });
+    return items.map(({ product, ...item }) => ({
+      ...item,
+      product: {
+        ...product,
+        price: fromDatabaseMoney(product.price, "product.price"),
+      },
+    }));
   }
 
   addOrIncrement({ userId, productId, quantity }: CartItemInput) {

@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { promisify } from "node:util";
 import { db } from "../server/db/client";
+import { fromDatabaseMoney } from "../server/db/money";
 import { recordAuditEvent } from "../server/modules/audit/audit.composition";
 import {
   assertShopifySyncDatabaseRole,
@@ -372,7 +373,13 @@ async function main() {
       orderBy: { id: "asc" },
       select: { id: true, name: true, description: true, price: true, stock: true },
     });
-    const productsToSync = selectShopifyProducts(products, scope.requestedNames);
+    const productsToSync = selectShopifyProducts(
+      products.map(({ price, ...product }) => ({
+        ...product,
+        price: fromDatabaseMoney(price, "product.price"),
+      })),
+      scope.requestedNames,
+    );
     productCount = productsToSync.length;
 
     const { location, publication } = await getTargets();

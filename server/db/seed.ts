@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { logger } from "../config/logger";
+import { toDatabaseMoney } from "./money";
 import { runSeedOnlyWhenAllowed } from "./seed-policy";
 
 async function seed() {
@@ -219,7 +220,10 @@ async function seed() {
         stock: 40, material: "100% Belgian Linen", warranty: "N/A", origin: "Belgium",
         colors: ["Natural", "Stone", "Dune", "Slate"],
       },
-    ],
+    ].map(({ price, ...product }) => ({
+      ...product,
+      price: toDatabaseMoney(price, "seed product price"),
+    })),
   });
 
     logger.info("✅ Seeded 24 products.");

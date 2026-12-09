@@ -35,7 +35,7 @@ export function assertIntegrationDatabaseTarget(): void {
   }
 }
 
-export async function createIntegrationFixture(stock = 25) {
+export async function createIntegrationFixture(stock = 25, price = 2500) {
   assertIntegrationDatabaseTarget();
   const suffix = randomUUID();
   const user = await db.user.create({
@@ -45,7 +45,7 @@ export async function createIntegrationFixture(stock = 25) {
     data: {
       name: `Integration Product ${suffix}`,
       description: "Disposable integration-test fixture",
-      price: 2500,
+      price: BigInt(price),
       category: "integration-test",
       image: "https://example.test/integration-product.png",
       stock,

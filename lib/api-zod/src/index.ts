@@ -270,7 +270,7 @@ export const productResponseSchema = z.object({
   id: z.number().int().positive(),
   name: z.string(),
   description: z.string(),
-  price: z.number().int(),
+  price: z.number().int().max(Number.MAX_SAFE_INTEGER),
   category: z.string(),
   image: z.string(),
   stock: z.number().int(),
@@ -316,7 +316,7 @@ export const orderItemResponseSchema = z.object({
   orderId: z.number().int().positive(),
   productId: z.number().int().positive(),
   name: z.string(),
-  price: z.number().int(),
+  price: z.number().int().max(Number.MAX_SAFE_INTEGER),
   quantity: z.number().int().positive(),
   image: z.string(),
 });
@@ -324,7 +324,7 @@ export const orderItemResponseSchema = z.object({
 export const orderResponseSchema = z.object({
   id: z.number().int().positive(),
   userId: z.number().int().positive(),
-  total: z.number().int(),
+  total: z.number().int().max(Number.MAX_SAFE_INTEGER),
   status: z.string(),
   address: z.string(),
   createdAt: z.string().datetime(),
@@ -346,7 +346,7 @@ export const orderListEntryResponseSchema = orderResponseSchema.extend({
     z.object({
       id: z.number().int().positive(),
       name: z.string(),
-      price: z.number().int(),
+      price: z.number().int().max(Number.MAX_SAFE_INTEGER),
       quantity: z.number().int().positive(),
       image: z.string(),
     }),
@@ -368,7 +368,7 @@ export const adminStatsResponseSchema = z.object({
   userCount: z.number().int().nonnegative(),
   orderCount: z.number().int().nonnegative(),
   reviewCount: z.number().int().nonnegative(),
-  totalInventoryValue: z.number(),
+  totalInventoryValue: z.number().nonnegative().max(Number.MAX_SAFE_INTEGER),
   lowStock: z.number().int().nonnegative(),
   outOfStock: z.number().int().nonnegative(),
 });
@@ -377,7 +377,7 @@ export const adminInventoryItemSchema = z.object({
   id: z.number().int().positive(),
   name: z.string(),
   stock: z.number().int().nonnegative(),
-  priceCents: z.number().nonnegative(),
+  priceCents: z.number().nonnegative().max(Number.MAX_SAFE_INTEGER),
 });
 
 export const adminLowStockItemSchema = adminInventoryItemSchema.extend({
@@ -387,7 +387,7 @@ export const adminLowStockItemSchema = adminInventoryItemSchema.extend({
 export const adminOutOfStockItemSchema = z.object({
   id: z.number().int().positive(),
   name: z.string(),
-  priceCents: z.number().nonnegative(),
+  priceCents: z.number().nonnegative().max(Number.MAX_SAFE_INTEGER),
 });
 
 export const adminUserResponseSchema = z.object({
@@ -432,12 +432,12 @@ export const adminCustomerListResponseSchema = z.object({
 export const adminCustomerOrderSchema = z.object({
   id: z.number().int().positive(),
   status: z.string(),
-  total: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
   createdAt: z.string().datetime(),
   items: z.array(z.object({
     productId: z.number().int().positive(),
     quantity: z.number().int().positive(),
-    price: z.number().int().nonnegative(),
+    price: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
   })),
 });
 
@@ -445,13 +445,13 @@ export const adminCustomerOrdersResponseSchema = z.array(adminCustomerOrderSchem
 
 export const adminProductUpdateSchema = z.object({
   stock: z.number().int().min(0).optional(),
-  price: z.number().int().positive().optional(),
+  price: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
 });
 
 export const adminProductCreateSchema = z.object({
   name: z.string().trim().min(1).max(200),
   description: z.string().trim().min(1).max(2000),
-  priceCents: z.number().int().positive(),
+  priceCents: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   category: z.enum(["Seating", "Tables", "Lighting", "Storage", "Bedroom", "Outdoor", "Decor"]),
   image: z.string().url(),
   stock: z.number().int().min(0),
@@ -488,7 +488,7 @@ export const adminOrderListResponseSchema = z.object({
   pageSize: z.number().int().positive(),
   summary: z.object({
     orderCount: z.number().int().nonnegative(),
-    totalRevenue: z.number().nonnegative(),
+    totalRevenue: z.number().nonnegative().max(Number.MAX_SAFE_INTEGER),
     processingCount: z.number().int().nonnegative(),
     shippedCount: z.number().int().nonnegative(),
     deliveredCount: z.number().int().nonnegative(),
