@@ -154,6 +154,16 @@ instance, and secret set per customer. See the
 [deployment model](docs/deployment/DEPLOYMENT_MODEL.md); the current
 Organization/Membership tables do not make commerce data multi-tenant.
 
+## First Store Setup
+
+After signing in with an administrator account, open **Store setup** in the
+admin navigation. Save the store name and at least one customer contact method,
+add optional delivery and payment instructions, and create the first product
+from the existing Products section. Instructions are displayed to customers;
+checkout and payment continue through Shopify. Do not enter payment-provider
+credentials or other secrets in these fields. The settings permission is
+granted to the administrator role by the store-settings migration.
+
 ## Checks and Build
 
 ```powershell

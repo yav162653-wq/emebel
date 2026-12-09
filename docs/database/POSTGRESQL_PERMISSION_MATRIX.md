@@ -32,6 +32,7 @@ Legend:
 | `otp_challenges` | Yes | Yes | Yes | No | Count, create, read, and update OTP challenges |
 | `identity_recovery_requests` | Yes | Yes | Yes | No | Create and complete identity recovery requests |
 | `identity_audit_logs` | Yes | Yes | No | No | Append OTP/identity audit entries; immutable log |
+| `store_settings` | Yes | Yes | Yes | No | Read and manage the independent installation's public store setup |
 | `auth_tokens` | Yes | Yes | Yes | Yes | Create, consume, and delete magic/account-link tokens |
 | `external_auth_transactions` | Yes | Yes | Yes | Yes | Create, claim, and clean OAuth transactions |
 | `session` | Yes | Yes | Yes | Yes | connect-pg-simple get/set/touch/destroy/prune |

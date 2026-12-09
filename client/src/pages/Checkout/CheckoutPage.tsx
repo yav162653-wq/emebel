@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { createShopifyCheckout } from "@/api/commerce";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StorefrontStoreInfo } from "@/modules/store-settings/ui/StorefrontStoreInfo";
 
 type Step = "cart" | "shipping" | "payment";
 
@@ -264,6 +265,9 @@ export default function CheckoutPage() {
               <div className="flex items-center gap-2 text-xs text-muted-foreground bg-secondary/30 rounded-sm px-3 py-2">
                 <Truck className="h-3.5 w-3.5 shrink-0" /> {t("checkout.whiteGlove")}
               </div>
+            </div>
+            <div className="mx-auto mt-8 max-w-5xl">
+              <StorefrontStoreInfo />
             </div>
           </div>
         </div>

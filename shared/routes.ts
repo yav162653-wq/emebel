@@ -44,6 +44,7 @@ export type {
   AdminStaff,
   AdminStaffCreate,
   AdminStaffListResponse,
+  AdminStoreSettingsResponse,
   LatestReviewResponse,
   CsrfTokenResponse,
   IdempotencyKey,
@@ -66,6 +67,7 @@ export type {
   PermissionResponse,
   PublicIdentity,
   PublicStatsResponse,
+  PublicStoreSettingsResponse,
   PublicUser,
   RolePermissionsResponse,
   ReadyResponse,
@@ -74,6 +76,7 @@ export type {
   ReviewListQuery,
   ShopifyCheckoutInput,
   ShopifyCheckoutResponse,
+  StoreSettingsUpdate,
   UserProfileUpdate,
   UserRole,
 } from "../lib/api-zod/src";
