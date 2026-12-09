@@ -125,7 +125,7 @@ test("product archiving migration preserves existing products as active", async 
 
   await db.$transaction(async (transaction) => {
     await transaction.$executeRawUnsafe(
-      'CREATE TEMP TABLE "products" ("id" INTEGER PRIMARY KEY) ON COMMIT DROP',
+      'CREATE TEMP TABLE "products" ("id" INTEGER PRIMARY KEY, "category" TEXT) ON COMMIT DROP',
     );
     await transaction.$executeRawUnsafe(
       'INSERT INTO "products" ("id") VALUES (1), (2)',
