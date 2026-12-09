@@ -204,6 +204,9 @@ test("RBAC contracts validate staff credentials and resource permission codes", 
   });
   assert.equal(adminStaffCreateSchema.safeParse({ ...staff, password: "short" }).success, false);
   assert.equal(permissionSchema.safeParse("promo.*").success, true);
+  assert.equal(permissionSchema.safeParse("store.settings.manage").success, true);
+  assert.equal(permissionSchema.safeParse("store.settings.*").success, true);
+  assert.equal(permissionSchema.safeParse("store.*.manage").success, false);
   assert.equal(permissionSchema.safeParse("../secrets").success, false);
   assert.equal(rolePermissionsUpdateSchema.safeParse({
     permissions: ["product.read", "product.read"],
