@@ -11,6 +11,7 @@ function createClientMock() {
     name: "Oak Chair",
     description: "Solid oak",
     price: 3_036_800_000n,
+    archivedAt: null,
     category: "Seating",
     image: "https://example.test/chair.jpg",
     stock: 5,
@@ -34,8 +35,8 @@ function createClientMock() {
   };
   const client = {
     product: {
-      async findUnique(input: unknown) {
-        calls.push({ operation: "productFindUnique", input });
+      async findFirst(input: unknown) {
+        calls.push({ operation: "productFindFirst", input });
         return { id: 7 };
       },
     },
@@ -112,7 +113,7 @@ test("Prisma cart repository keeps user-scoped listing and clear", async () => {
     {
       operation: "findMany",
       input: {
-        where: { userId: 42 },
+        where: { userId: 42, product: { archivedAt: null } },
         include: { product: true },
         orderBy: { id: "asc" },
       },

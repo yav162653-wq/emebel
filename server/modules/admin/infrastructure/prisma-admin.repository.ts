@@ -62,7 +62,13 @@ type AdminCustomerOrderRecord = AdminCustomerOrder;
 type PrismaCustomerOrder = Prisma.OrderGetPayload<{ select: typeof adminCustomerOrderSelect }>;
 type PrismaAdminOrder = Prisma.OrderGetPayload<{ select: typeof adminOrderSelect }>;
 
-function mapAdminProduct({ price, currency, ...product }: PrismaProduct): AdminProduct {
+function mapAdminProduct({
+  price,
+  currency,
+  archivedAt,
+  ...product
+}: PrismaProduct): AdminProduct {
+  void archivedAt;
   return {
     ...product,
     price: fromDatabaseMoney(price, "product.price"),
@@ -119,6 +125,21 @@ export interface AdminOrderWhere {
   >;
 }
 
+export interface AdminArchiveTransaction {
+  product: {
+    updateMany(args: {
+      where: { id: number; archivedAt: null };
+      data: { archivedAt: Date };
+    }): Promise<{ count: number }>;
+  };
+  cartItem: {
+    deleteMany(args: { where: { productId: number } }): Promise<unknown>;
+  };
+  wishlist: {
+    deleteMany(args: { where: { productId: number } }): Promise<unknown>;
+  };
+}
+
 interface AdminInventoryProductRecord {
   id: number;
   name: string;
@@ -129,6 +150,7 @@ interface AdminInventoryProductRecord {
 
 export interface AdminPrismaClient {
   $queryRaw(query: TemplateStringsArray): Promise<InventoryAggregate[]>;
+  $transaction<T>(operation: (tx: AdminArchiveTransaction) => Promise<T>): Promise<T>;
   user: {
     count(args?: { where?: AdminCustomerWhere }): Promise<number>;
     findManyUsers(args: {
@@ -153,10 +175,13 @@ export interface AdminPrismaClient {
     create(args: { data: ProductCreate }): Promise<AdminProduct>;
     findMany(args: {
       select: { id: true; name: true; stock: true; price: true; currency: true };
-      where?: { stock: { lte?: number; gt?: number; equals?: number } };
+      where?: {
+        archivedAt?: null;
+        stock?: { lte?: number; gt?: number; equals?: number };
+      };
       orderBy?: { stock: "asc" };
     }): Promise<AdminInventoryProductRecord[]>;
-    findUnique(args: { where: { id: number } }): Promise<AdminProduct | null>;
+    findFirst(args: { where: { id: number; archivedAt: null } }): Promise<AdminProduct | null>;
     update(args: { where: { id: number }; data: ProductUpdate }): Promise<AdminProduct>;
   };
   order: {
@@ -188,6 +213,17 @@ export interface AdminPrismaClient {
 
 const defaultClient: AdminPrismaClient = {
   $queryRaw: (query) => db.$queryRaw<InventoryAggregate[]>(query),
+  $transaction: (operation) => db.$transaction((tx) => operation({
+    product: {
+      updateMany: (args) => tx.product.updateMany(args),
+    },
+    cartItem: {
+      deleteMany: (args) => tx.cartItem.deleteMany(args),
+    },
+    wishlist: {
+      deleteMany: (args) => tx.wishlist.deleteMany(args),
+    },
+  })),
   user: {
     count: (args) => db.user.count(args),
     findManyUsers: (args) => db.user.findMany(args),
@@ -205,8 +241,8 @@ const defaultClient: AdminPrismaClient = {
         price: fromDatabaseMoney(price, "product.price"),
       }));
     },
-    findUnique: async (args) => {
-      const product = await db.product.findUnique(args);
+    findFirst: async (args) => {
+      const product = await db.product.findFirst(args);
       return product ? mapAdminProduct(product) : null;
     },
     update: async ({ where, data }) => {
@@ -284,6 +320,7 @@ export class PrismaAdminRepository implements AdminRepository {
           COUNT(*) FILTER (WHERE stock > 0 AND stock <= 5)::text AS "lowStock",
           COUNT(*) FILTER (WHERE stock = 0)::text AS "outOfStock"
         FROM "products"
+        WHERE "archivedAt" IS NULL
       `,
     );
     const [inventory, userCount, orderCount, reviewCount] = await Promise.all([
@@ -377,6 +414,7 @@ export class PrismaAdminRepository implements AdminRepository {
   async getInventory(): Promise<AdminInventoryItem[]> {
     const products = await this.client.product.findMany({
       select: { id: true, name: true, stock: true, price: true, currency: true },
+      where: { archivedAt: null },
       orderBy: { stock: "asc" },
     });
     return products.map(({ price, ...product }) => ({
@@ -388,7 +426,7 @@ export class PrismaAdminRepository implements AdminRepository {
   async getLowStock(threshold: number): Promise<AdminInventoryItem[]> {
     const products = await this.client.product.findMany({
       select: { id: true, name: true, stock: true, price: true, currency: true },
-      where: { stock: { lte: threshold, gt: 0 } },
+      where: { archivedAt: null, stock: { lte: threshold, gt: 0 } },
       orderBy: { stock: "asc" },
     });
     return products.map(({ price, ...product }) => ({
@@ -400,7 +438,7 @@ export class PrismaAdminRepository implements AdminRepository {
   async getOutOfStock(): Promise<AdminOutOfStockItem[]> {
     const products = await this.client.product.findMany({
       select: { id: true, name: true, stock: true, price: true, currency: true },
-      where: { stock: { equals: 0 } },
+      where: { archivedAt: null, stock: { equals: 0 } },
       orderBy: { stock: "asc" },
     });
     return products.map(({ id, name, price, currency }) => ({
@@ -416,9 +454,26 @@ export class PrismaAdminRepository implements AdminRepository {
   }
 
   async updateProduct(id: number, data: ProductUpdate) {
-    const product = await this.client.product.findUnique({ where: { id } });
+    const product = await this.client.product.findFirst({
+      where: { id, archivedAt: null },
+    });
     if (!product) return null;
     return this.client.product.update({ where: { id }, data });
+  }
+
+  archiveProduct(id: number): Promise<boolean> {
+    return this.client.$transaction(async (tx) => {
+      const result = await tx.product.updateMany({
+        where: { id, archivedAt: null },
+        data: { archivedAt: new Date() },
+      });
+      if (result.count === 0) return false;
+      await Promise.all([
+        tx.cartItem.deleteMany({ where: { productId: id } }),
+        tx.wishlist.deleteMany({ where: { productId: id } }),
+      ]);
+      return true;
+    });
   }
 
   async getAllOrders({ page, pageSize, status, search, orderId }: AdminOrderListCriteria) {

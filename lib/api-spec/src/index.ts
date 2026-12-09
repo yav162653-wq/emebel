@@ -477,6 +477,12 @@ export const apiSpec = {
       input: adminProductUpdateSchema,
       responses: { 200: productResponseSchema, 400: apiErrorSchema, 401: apiErrorSchema, 403: apiErrorSchema, 404: apiErrorSchema },
     },
+    archiveProduct: {
+      method: "DELETE" as const,
+      path: "/api/admin/products/:id",
+      params: z.object({ id: idParamSchema }),
+      responses: { 204: z.void(), 400: apiErrorSchema, 401: apiErrorSchema, 403: apiErrorSchema, 404: apiErrorSchema },
+    },
     updateOrderStatus: {
       method: "PATCH" as const,
       path: "/api/admin/orders/:id/status",

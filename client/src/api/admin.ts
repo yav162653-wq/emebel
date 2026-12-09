@@ -105,6 +105,11 @@ export async function updateAdminProduct(
   );
 }
 
+export async function archiveAdminProduct(id: number): Promise<void> {
+  const url = buildUrl(api.admin.archiveProduct.path, { id });
+  await apiRequest(api.admin.archiveProduct.method, url);
+}
+
 export async function createAdminProduct(values: AdminProductCreate): Promise<Product> {
   const input = api.admin.createProduct.input.parse(values);
   return apiRequestJson(

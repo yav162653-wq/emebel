@@ -1,4 +1,5 @@
 import { db } from "../../../db/client";
+import { NotFoundError } from "../../../utils/errors";
 import type { SyncInput } from "../domain/wishlist.entity";
 import type { WishlistRepository } from "../domain/wishlist.repository";
 
@@ -31,7 +32,7 @@ export class PrismaWishlistRepository implements WishlistRepository {
   constructor(private readonly client = db) {
     this.synchronize = createWishlistSynchronizer(
       (productIds) => this.client.product.findMany({
-        where: { id: { in: productIds } },
+        where: { id: { in: productIds }, archivedAt: null },
         select: { id: true },
       }),
       (input) => this.client.wishlist.createMany(input),
@@ -40,7 +41,7 @@ export class PrismaWishlistRepository implements WishlistRepository {
 
   async getIds(userId: number): Promise<number[]> {
     const rows = await this.client.wishlist.findMany({
-      where: { userId },
+      where: { userId, product: { archivedAt: null } },
       select: { productId: true },
       orderBy: { createdAt: "desc" },
     });
@@ -48,6 +49,11 @@ export class PrismaWishlistRepository implements WishlistRepository {
   }
 
   async add(userId: number, productId: number): Promise<void> {
+    const product = await this.client.product.findFirst({
+      where: { id: productId, archivedAt: null },
+      select: { id: true },
+    });
+    if (!product) throw new NotFoundError("Product");
     await this.client.wishlist.upsert({
       where: { userId_productId: { userId, productId } },
       update: {},

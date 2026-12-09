@@ -8,8 +8,8 @@ function createClientMock() {
   const calls: Array<{ operation: string; input: unknown }> = [];
   const client = {
     product: {
-      async findUnique(input: unknown) {
-        calls.push({ operation: "findUnique", input });
+      async findFirst(input: unknown) {
+        calls.push({ operation: "findFirst", input });
         return null;
       },
       async findMany(input: unknown) {
@@ -40,6 +40,7 @@ test("Prisma product repository translates category, search, cursor, and sort", 
     operation: "findMany",
     input: {
       where: {
+        archivedAt: null,
         category: "Seating",
         OR: [
           { name: { contains: "oak", mode: "insensitive" } },
@@ -64,6 +65,7 @@ test("Prisma product repository counts filters without applying the cursor", asy
     operation: "count",
     input: {
       where: {
+        archivedAt: null,
         category: "Seating",
         OR: [
           { name: { contains: "oak", mode: "insensitive" } },
@@ -81,8 +83,8 @@ test("Prisma product repository performs detail lookup by identifier", async () 
 
   assert.equal(await repository.findById(7), null);
   assert.deepEqual(mock.calls, [{
-    operation: "findUnique",
-    input: { where: { id: 7 } },
+    operation: "findFirst",
+    input: { where: { id: 7, archivedAt: null } },
   }]);
 });
 
@@ -103,7 +105,7 @@ test("Prisma product repository converts BigInt prices to safe API numbers", asy
   };
   const client = {
     product: {
-      async findUnique() {
+      async findFirst() {
         return product;
       },
     },

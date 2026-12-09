@@ -7,6 +7,10 @@ function createClientMock() {
   const calls: Array<{ operation: string; input: unknown }> = [];
   const client = {
     product: {
+      async findFirst(input: unknown) {
+        calls.push({ operation: "productFindFirst", input });
+        return { id: 7 };
+      },
       async findMany(input: unknown) {
         calls.push({ operation: "productFindMany", input });
         return [{ id: 7 }, { id: 8 }];
@@ -46,9 +50,16 @@ test("Prisma wishlist repository preserves user-scoped listing and idempotent up
     {
       operation: "findMany",
       input: {
-        where: { userId: 42 },
+        where: { userId: 42, product: { archivedAt: null } },
         select: { productId: true },
         orderBy: { createdAt: "desc" },
+      },
+    },
+    {
+      operation: "productFindFirst",
+      input: {
+        where: { id: 7, archivedAt: null },
+        select: { id: true },
       },
     },
     {
@@ -84,7 +95,10 @@ test("Prisma wishlist sync filters missing products and inserts merge-safe rows"
   assert.deepEqual(mock.calls, [
     {
       operation: "productFindMany",
-      input: { where: { id: { in: [7, 404, 8] } }, select: { id: true } },
+      input: {
+        where: { id: { in: [7, 404, 8] }, archivedAt: null },
+        select: { id: true },
+      },
     },
     {
       operation: "createMany",

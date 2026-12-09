@@ -1,8 +1,8 @@
 export const CURRENCY_CATALOG = {
-  USD: { name: "US Dollar", symbol: "$", minorUnits: 2 },
-  UZS: { name: "Uzbekistani Som", symbol: "so'm", minorUnits: 0 },
-  KZT: { name: "Kazakhstani Tenge", symbol: "₸", minorUnits: 2 },
-  RUB: { name: "Russian Ruble", symbol: "₽", minorUnits: 2 },
+  USD: { name: "US Dollar", symbol: "$", symbolPosition: "before", minorUnits: 2 },
+  UZS: { name: "Uzbekistani Som", symbol: "so'm", symbolPosition: "after", minorUnits: 0 },
+  KZT: { name: "Kazakhstani Tenge", symbol: "₸", symbolPosition: "after", minorUnits: 2 },
+  RUB: { name: "Russian Ruble", symbol: "₽", symbolPosition: "after", minorUnits: 2 },
 } as const;
 
 export type CurrencyCode = keyof typeof CURRENCY_CATALOG;
@@ -53,12 +53,13 @@ export function formatMoney(
   locale = "en-US",
 ): string {
   if (!Number.isSafeInteger(amountInMinorUnits)) return "";
-  const { minorUnits } = getCurrency(currency);
+  const { minorUnits, symbol, symbolPosition } = getCurrency(currency);
   const amount = amountInMinorUnits / (10 ** minorUnits);
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency,
+  const formattedAmount = new Intl.NumberFormat(locale, {
     minimumFractionDigits: 0,
     maximumFractionDigits: minorUnits,
   }).format(amount);
+  return symbolPosition === "before"
+    ? `${symbol}${formattedAmount}`
+    : `${formattedAmount} ${symbol}`;
 }

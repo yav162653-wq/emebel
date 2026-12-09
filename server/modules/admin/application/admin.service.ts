@@ -206,6 +206,16 @@ export function createAdminService({
       return product;
     },
 
+    async archiveProduct(id: number, context: AdminMutationContext) {
+      const archived = await repository.archiveProduct(id);
+      if (!archived) throw new NotFoundError("Product");
+      audit({
+        event: "admin.product.archived",
+        ...context,
+        productId: id,
+      });
+    },
+
     getAllOrders(query: AdminOrderListQuery) {
       const { page, pageSize, status, search } = query;
       const orderIdMatch = search?.match(/^(?:SP-)?0*(\d+)$/i);

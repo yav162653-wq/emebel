@@ -58,7 +58,11 @@ test("Prisma review repository preserves latest and product list query ordering"
     {
       operation: "findMany",
       input: {
-        where: { body: { not: null }, rating: { gte: 4 } },
+        where: {
+          body: { not: null },
+          rating: { gte: 4 },
+          product: { archivedAt: null },
+        },
         include: {
           user: { select: { id: true, name: true, username: true } },
           product: { select: { id: true, name: true } },
@@ -70,7 +74,7 @@ test("Prisma review repository preserves latest and product list query ordering"
     {
       operation: "findMany",
       input: {
-        where: { productId: 7 },
+        where: { productId: 7, product: { archivedAt: null } },
         include: {
           user: { select: { id: true, name: true, username: true } },
         },
@@ -79,7 +83,10 @@ test("Prisma review repository preserves latest and product list query ordering"
         take: 5,
       },
     },
-    { operation: "count", input: { where: { productId: 7 } } },
+    {
+      operation: "count",
+      input: { where: { productId: 7, product: { archivedAt: null } } },
+    },
   ]);
   assert.equal(list.total, 14);
   assert.equal(list.page, 2);

@@ -11,25 +11,29 @@ export class PrismaCartRepository implements CartRepository {
   constructor(private readonly client = db) {}
 
   findProductById(productId: number) {
-    return this.client.product.findUnique({
-      where: { id: productId },
+    return this.client.product.findFirst({
+      where: { id: productId, archivedAt: null },
       select: { id: true },
     });
   }
 
   async findByUser(userId: number) {
     const items = await this.client.cartItem.findMany({
-      where: { userId },
+      where: { userId, product: { archivedAt: null } },
       include: { product: true },
       orderBy: { id: "asc" },
     });
-    return items.map(({ product, ...item }) => ({
-      ...item,
-      product: {
-        ...product,
-        price: fromDatabaseMoney(product.price, "product.price"),
-      },
-    }));
+    return items.map(({ product, ...item }) => {
+      const { archivedAt, ...activeProduct } = product;
+      void archivedAt;
+      return {
+        ...item,
+        product: {
+          ...activeProduct,
+          price: fromDatabaseMoney(product.price, "product.price"),
+        },
+      };
+    });
   }
 
   addOrIncrement({ userId, productId, quantity }: CartItemInput) {

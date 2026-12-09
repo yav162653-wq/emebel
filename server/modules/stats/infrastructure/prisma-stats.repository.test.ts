@@ -3,7 +3,7 @@ import test from "node:test";
 import { db } from "../../../db/client";
 import { PrismaStatsRepository } from "./prisma-stats.repository";
 
-test("Prisma stats repository performs three unfiltered count queries", async () => {
+test("Prisma stats repository counts active products and all historical records", async () => {
   const calls: Array<{ model: string; args: unknown[] }> = [];
   const client = {
     product: {
@@ -35,7 +35,7 @@ test("Prisma stats repository performs three unfiltered count queries", async ()
 
   assert.deepEqual(counts, [14, 23, 31]);
   assert.deepEqual(calls, [
-    { model: "product", args: [] },
+    { model: "product", args: [{ where: { archivedAt: null } }] },
     { model: "review", args: [] },
     { model: "order", args: [] },
   ]);

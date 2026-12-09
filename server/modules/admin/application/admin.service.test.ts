@@ -15,7 +15,12 @@ import type {
 import type { AdminRepository } from "../domain/admin.repository";
 import type { StaffRepository } from "../domain/staff.repository";
 import type { PasswordHasher } from "../../../../packages/platform/src";
-import { ConflictError, ForbiddenError, ValidationError } from "../../../utils/errors";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from "../../../utils/errors";
 import { LastActiveAdminError } from "../domain/staff.errors";
 
 const product: AdminProduct = {
@@ -90,6 +95,9 @@ function createRepository(
     },
     async updateProduct() {
       return product;
+    },
+    async archiveProduct() {
+      return true;
     },
     async getAllOrders(query) {
       return {
@@ -259,6 +267,7 @@ test("admin mutations audit only successful updates with actor and safe metadata
   });
 
   await service.updateProduct(7, { price: 250 }, { actorId: 42, requestId: "req-7" });
+  await service.archiveProduct(7, { actorId: 42, requestId: "req-archive" });
   await service.updateOrderStatus(11, "Delivered", { actorId: 42 });
 
   assert.deepEqual(events, [
@@ -268,6 +277,12 @@ test("admin mutations audit only successful updates with actor and safe metadata
       requestId: "req-7",
       productId: 7,
       changedFields: ["price"],
+    },
+    {
+      event: "admin.product.archived",
+      actorId: 42,
+      requestId: "req-archive",
+      productId: 7,
     },
     {
       event: "admin.order.status.updated",
@@ -289,7 +304,19 @@ test("admin mutations audit only successful updates with actor and safe metadata
     missingService.updateProduct(99, { stock: 1 }, { actorId: 42 }),
     { code: "NOT_FOUND" },
   );
-  assert.equal(events.length, 2);
+  const missingArchiveService = createAdminService({
+    repository: createRepository({
+      async archiveProduct() {
+        return false;
+      },
+    }),
+    audit: (event) => events.push(event),
+  });
+  await assert.rejects(
+    missingArchiveService.archiveProduct(99, { actorId: 42 }),
+    (error: unknown) => error instanceof NotFoundError,
+  );
+  assert.equal(events.length, 3);
 });
 
 test("admin product creation maps price cents and audits the created product", async () => {

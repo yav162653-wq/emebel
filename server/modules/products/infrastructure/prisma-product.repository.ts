@@ -8,7 +8,8 @@ import type {
 } from "../domain/product.repository";
 import type { Product as PrismaProduct } from "@prisma/client";
 
-function mapProduct({ price, ...product }: PrismaProduct): Product {
+function mapProduct({ price, archivedAt, ...product }: PrismaProduct): Product {
+  void archivedAt;
   return { ...product, price: fromDatabaseMoney(price, "product.price") };
 }
 
@@ -29,13 +30,16 @@ export class PrismaProductRepository implements ProductRepository {
   constructor(private readonly client = db) {}
 
   async findById(id: number) {
-    const product = await this.client.product.findUnique({ where: { id } });
+    const product = await this.client.product.findFirst({
+      where: { id, archivedAt: null },
+    });
     return product ? mapProduct(product) : null;
   }
 
   async findWithFilter({ category, search, cursor, take }: ProductListCriteria) {
     const filter = buildProductFilter({ category, search });
     const where = {
+      archivedAt: null,
       ...filter,
       ...(cursor ? { id: { gt: cursor } } : {}),
     };
@@ -49,6 +53,8 @@ export class PrismaProductRepository implements ProductRepository {
   }
 
   countWithFilter(filter: ProductFilter) {
-    return this.client.product.count({ where: buildProductFilter(filter) });
+    return this.client.product.count({
+      where: { archivedAt: null, ...buildProductFilter(filter) },
+    });
   }
 }

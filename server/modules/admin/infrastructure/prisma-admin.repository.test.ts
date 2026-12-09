@@ -4,6 +4,7 @@ import { adminOrderSelect } from "../../orders/infrastructure/orders.select";
 import {
   createInventoryAggregateReader,
   PrismaAdminRepository,
+  type AdminArchiveTransaction,
   type AdminOrderWhere,
   type AdminPrismaClient,
   type InventoryAggregate,
@@ -30,9 +31,11 @@ function createClient() {
     rawSql?: string;
     inventoryQueries: unknown[];
     productCreateData?: ProductCreate;
+    archiveOperations: unknown[];
     orderQuery?: Parameters<AdminPrismaClient["order"]["findMany"]>[0];
     orderCounts: Array<Parameters<AdminPrismaClient["order"]["count"]>[0]>;
-  } = { inventoryQueries: [], orderCounts: [] };
+  } = { inventoryQueries: [], orderCounts: [], archiveOperations: [] };
+  let archiveCount = 1;
   const inventoryProducts = [
     { id: 2, name: "Sold out table", stock: 0, price: 50000, currency: "USD" },
     { id: 3, name: "Low stock chair", stock: 2, price: 15000, currency: "USD" },
@@ -48,6 +51,27 @@ function createClient() {
         outOfStock: "1",
       }];
     },
+    $transaction: async <T>(operation: (tx: AdminArchiveTransaction) => Promise<T>) =>
+      operation({
+        product: {
+          updateMany: async (args) => {
+            calls.archiveOperations.push({ operation: "archiveProduct", input: args });
+            return { count: archiveCount };
+          },
+        },
+        cartItem: {
+          deleteMany: async (args) => {
+            calls.archiveOperations.push({ operation: "deleteCartItems", input: args });
+            return { count: 1 };
+          },
+        },
+        wishlist: {
+          deleteMany: async (args) => {
+            calls.archiveOperations.push({ operation: "deleteWishlistItems", input: args });
+            return { count: 1 };
+          },
+        },
+      }),
     user: {
       count: async () => 4,
       findManyUsers: async () => [],
@@ -70,7 +94,7 @@ function createClient() {
           })
           .sort((left, right) => left.stock - right.stock);
       },
-      findUnique: async () => null,
+      findFirst: async () => null,
       update: async () => {
         throw new Error("Unexpected product update");
       },
@@ -102,7 +126,13 @@ function createClient() {
       count: async () => 6,
     },
   };
-  return { client, calls };
+  return {
+    client,
+    calls,
+    setArchiveCount(count: number) {
+      archiveCount = count;
+    },
+  };
 }
 
 test("inventory repository selects, filters, sorts, and maps product prices to cents", async () => {
@@ -117,6 +147,7 @@ test("inventory repository selects, filters, sorts, and maps product prices to c
   ]);
   assert.deepEqual(calls.inventoryQueries[0], {
     select,
+    where: { archivedAt: null },
     orderBy: { stock: "asc" },
   });
 
@@ -125,7 +156,7 @@ test("inventory repository selects, filters, sorts, and maps product prices to c
   ]);
   assert.deepEqual(calls.inventoryQueries[1], {
     select,
-    where: { stock: { lte: 5, gt: 0 } },
+    where: { archivedAt: null, stock: { lte: 5, gt: 0 } },
     orderBy: { stock: "asc" },
   });
 
@@ -134,7 +165,7 @@ test("inventory repository selects, filters, sorts, and maps product prices to c
   ]);
   assert.deepEqual(calls.inventoryQueries[2], {
     select,
-    where: { stock: { equals: 0 } },
+    where: { archivedAt: null, stock: { equals: 0 } },
     orderBy: { stock: "asc" },
   });
 });
@@ -178,8 +209,40 @@ test("inventory aggregate uses numeric price-times-stock SQL and returns parsed 
     outOfStock: 1,
   });
   assert.match(calls.rawSql ?? "", /SUM\(price::numeric \* stock::numeric\)/);
+  assert.match(calls.rawSql ?? "", /WHERE "archivedAt" IS NULL/);
   assert.match(calls.rawSql ?? "", /stock > 0 AND stock <= 5/);
   assert.match(calls.rawSql ?? "", /stock = 0/);
+});
+
+test("product archiving is transactional and clears cart and wishlist references", async () => {
+  const { client, calls } = createClient();
+  const repository = new PrismaAdminRepository(client);
+
+  assert.equal(await repository.archiveProduct(9), true);
+  const [archiveOperation, deleteCartOperation, deleteWishlistOperation] =
+    calls.archiveOperations as Array<{
+      operation: string;
+      input: { where?: unknown; data?: { archivedAt: Date } };
+    }>;
+  assert.deepEqual(archiveOperation?.input.where, { id: 9, archivedAt: null });
+  assert.ok(archiveOperation?.input.data?.archivedAt instanceof Date);
+  assert.deepEqual(deleteCartOperation, {
+    operation: "deleteCartItems",
+    input: { where: { productId: 9 } },
+  });
+  assert.deepEqual(deleteWishlistOperation, {
+    operation: "deleteWishlistItems",
+    input: { where: { productId: 9 } },
+  });
+});
+
+test("product archive does not remove references when the product was already archived", async () => {
+  const { client, calls, setArchiveCount } = createClient();
+  const repository = new PrismaAdminRepository(client);
+  setArchiveCount(0);
+
+  assert.equal(await repository.archiveProduct(9), false);
+  assert.equal(calls.archiveOperations.length, 1);
 });
 
 test("inventory aggregate reader rejects unsafe values and missing rows", async () => {

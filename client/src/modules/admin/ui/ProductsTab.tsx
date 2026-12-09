@@ -1,11 +1,20 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Check, Pencil, Plus, Search, X } from "lucide-react";
+import { Check, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useFurniture } from "@/modules/furniture/hooks/use-furniture";
-import { useAdminProductUpdate } from "../hooks/use-admin";
+import { useAdminProductArchive, useAdminProductUpdate } from "../hooks/use-admin";
 import { cn } from "@/lib/utils";
 import type { Product } from "@shared/schema";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
@@ -85,6 +94,7 @@ export function ProductsTab() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [productToDelete, setProductToDelete] = useState<Product | null>(null);
   const {
     data: products,
     total,
@@ -100,6 +110,7 @@ export function ProductsTab() {
     search: search.trim() || undefined,
   });
   const updateProduct = useAdminProductUpdate();
+  const archiveProduct = useAdminProductArchive();
   const productItems = products ?? [];
 
   if (isError) {
@@ -183,6 +194,7 @@ export function ProductsTab() {
                 <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden 2xl:table-cell">Colors</th>
                 <th className="text-right px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Price</th>
                 <th className="text-right px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Stock</th>
+                <th className="text-right px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -202,6 +214,7 @@ export function ProductsTab() {
                       <td className="px-5 py-3.5 hidden 2xl:table-cell"><Skeleton className="h-4 w-28" /></td>
                       <td className="px-5 py-3.5 text-right"><Skeleton className="h-4 w-14 ml-auto" /></td>
                       <td className="px-5 py-3.5 text-right"><Skeleton className="h-4 w-10 ml-auto" /></td>
+                      <td className="px-5 py-3.5 text-right"><Skeleton className="h-8 w-8 ml-auto" /></td>
                     </tr>
                   ))
                 : productItems.map((product) => (
@@ -254,6 +267,18 @@ export function ProductsTab() {
                           />
                         </div>
                       </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Delete ${product.name}`}
+                          data-testid={`button-delete-product-${product.id}`}
+                          onClick={() => setProductToDelete(product)}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </td>
                     </tr>
                   ))}
             </tbody>
@@ -278,6 +303,40 @@ export function ProductsTab() {
           </Button>
         </div>
       )}
+      <AlertDialog
+        open={productToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open && !archiveProduct.isPending) setProductToDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete product?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {productToDelete
+                ? `${productToDelete.name} will be removed from the storefront and checkout. Existing orders and reviews will be kept.`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={archiveProduct.isPending}>Cancel</AlertDialogCancel>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={!productToDelete || archiveProduct.isPending}
+              aria-busy={archiveProduct.isPending}
+              onClick={() => {
+                if (!productToDelete) return;
+                archiveProduct.mutate(productToDelete.id, {
+                  onSuccess: () => setProductToDelete(null),
+                });
+              }}
+            >
+              {archiveProduct.isPending ? "Deleting…" : "Delete product"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -28,6 +28,7 @@ const order = {
 function createService(): {
   service: AdminRouterService;
   createdProducts: CreateAdminProduct[];
+  archivedProducts: number[];
   createdStaff: AdminStaffCreate[];
   staffContexts: StaffMutationContext[];
   updatedStaffRoles: Array<{ id: number; role: AdminRole }>;
@@ -38,6 +39,7 @@ function createService(): {
 } {
   const updatedStatuses: string[] = [];
   const createdProducts: CreateAdminProduct[] = [];
+  const archivedProducts: number[] = [];
   const createdStaff: AdminStaffCreate[] = [];
   const staffContexts: StaffMutationContext[] = [];
   const updatedStaffRoles: Array<{ id: number; role: AdminRole }> = [];
@@ -149,6 +151,10 @@ function createService(): {
       mutationContexts.push(context);
       throw new NotFoundError("Product");
     },
+    async archiveProduct(id, context) {
+      archivedProducts.push(id);
+      mutationContexts.push(context);
+    },
     async getAllOrders(query) {
       listQueries.push(query);
       return {
@@ -174,6 +180,7 @@ function createService(): {
   return {
     service,
     createdProducts,
+    archivedProducts,
     createdStaff,
     staffContexts,
     updatedStaffRoles,
@@ -339,6 +346,26 @@ test("admin product creation validates input, passes actor context, and returns 
     colors: [],
   });
   assert.deepEqual(createdProducts, [input]);
+  assert.deepEqual(mutationContexts, [{ actorId: 42 }]);
+});
+
+test("admin product deletion requires product.write and passes actor context", async (t) => {
+  const { service, archivedProducts, mutationContexts } = createService();
+  const permissions: string[] = [];
+  const baseUrl = await startHttpTestServer(
+    t,
+    createAdminRouter(service, (permission) => {
+      permissions.push(permission);
+      return allowAdmin(permission);
+    }),
+    { mountPath: "/api/admin", userId: 42 },
+  );
+
+  const response = await fetch(`${baseUrl}/api/admin/products/8`, { method: "DELETE" });
+
+  assert.equal(response.status, 204);
+  assert.equal(permissions.filter((permission) => permission === "product.write").length, 3);
+  assert.deepEqual(archivedProducts, [8]);
   assert.deepEqual(mutationContexts, [{ actorId: 42 }]);
 });
 

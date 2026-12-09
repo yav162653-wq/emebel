@@ -5,7 +5,7 @@ export class PrismaStatsRepository implements StatsRepository {
   constructor(private readonly client = db) {}
 
   countProducts() {
-    return this.client.product.count();
+    return this.client.product.count({ where: { archivedAt: null } });
   }
 
   countReviews() {
