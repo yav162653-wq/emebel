@@ -27,7 +27,7 @@ export const permissionSchema = z.string()
   .trim()
   .min(3)
   .max(100)
-  .regex(/^[a-z][a-z0-9_-]*\.(?:[a-z][a-z0-9_-]*|\*)$/);
+  .regex(/^[a-z][a-z0-9_-]*\.(?:[a-z][a-z0-9_-]*\.)*(?:[a-z][a-z0-9_-]*|\*)$/);
 
 export const adminStaffCreateSchema = z.object({
   username: z.string().trim().min(3).max(50),
