@@ -6,6 +6,7 @@ import type {
   OtpRateLimits,
   OtpRequest,
   OtpSecretHasher,
+  AtomicOtpVerification,
   VerifiedOtpChallenge,
 } from "../domain/otp";
 import { normalizeOtpDestination } from "../domain/otp";
@@ -14,6 +15,7 @@ export interface OtpServiceConfig {
   ttlSeconds: number;
   maxAttempts: number;
   linkMaxAttempts?: number;
+  recoveryMaxAttempts?: number;
   limits: OtpRateLimits;
 }
 
@@ -62,7 +64,9 @@ export class OtpService {
       codeHash: this.dependencies.hasher.hash(`code:${code}`),
       maxAttempts: input.purpose === "link"
         ? this.dependencies.config.linkMaxAttempts ?? this.dependencies.config.maxAttempts
-        : this.dependencies.config.maxAttempts,
+        : input.purpose === "identity_recovery"
+          ? this.dependencies.config.recoveryMaxAttempts ?? this.dependencies.config.maxAttempts
+          : this.dependencies.config.maxAttempts,
       expiresAt,
       now,
       ip,
@@ -165,6 +169,57 @@ export class OtpService {
       throw this.invalidCodeError();
     }
     return verifiedChallenge;
+  }
+
+  async prepareAtomicVerification(
+    input: { challengeId: string; code: string; destination: string },
+    ip: string | null,
+    validate?: (challenge: VerifiedOtpChallenge) => Promise<void> | void,
+  ): Promise<AtomicOtpVerification> {
+    const now = this.clock.now();
+    const challenge = await this.dependencies.repository.findById(input.challengeId);
+    const destination = normalizeOtpDestination(input.destination);
+    if (
+      !challenge
+      || challenge.usedAt
+      || challenge.expiresAt <= now
+      || challenge.attempts >= challenge.maxAttempts
+    ) {
+      await this.dependencies.repository.recordFailure(input.challengeId, now, ip);
+      throw this.invalidCodeError();
+    }
+
+    const destinationHash = this.dependencies.hasher.hash(
+      `destination:${challenge.channel}:${destination}`,
+    );
+    if (
+      !this.dependencies.hasher.verify(
+        `destination:${challenge.channel}:${destination}`,
+        challenge.destinationHash,
+      )
+      || !this.dependencies.hasher.verify(`code:${input.code}`, challenge.codeHash)
+    ) {
+      await this.dependencies.repository.recordFailedAttempt(
+        input.challengeId,
+        now,
+        challenge.maxAttempts,
+        ip,
+      );
+      throw this.invalidCodeError();
+    }
+
+    const verifiedChallenge: VerifiedOtpChallenge = {
+      channel: challenge.channel,
+      destination,
+      purpose: challenge.purpose,
+    };
+    await validate?.(verifiedChallenge);
+    return {
+      ...verifiedChallenge,
+      codeHash: this.dependencies.hasher.hash(`code:${input.code}`),
+      destinationHash,
+      maxAttempts: challenge.maxAttempts,
+    };
   }
 
   private invalidCodeError(): DomainError {

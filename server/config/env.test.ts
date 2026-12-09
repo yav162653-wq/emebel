@@ -50,10 +50,16 @@ test("identity linking and OTP limits have safe, validated defaults", () => {
   assert.equal(parsed.data.AUTH_OTP_TTL_SECONDS, 300);
   assert.equal(parsed.data.AUTH_OTP_MAX_ATTEMPTS, 5);
   assert.equal(parsed.data.AUTH_OTP_LINK_MAX_ATTEMPTS, 3);
+  assert.equal(parsed.data.AUTH_OTP_RECOVERY_MAX_ATTEMPTS, 3);
+  assert.equal(parsed.data.IDENTITY_RECOVERY_RESEND_COOLDOWN_SECONDS, 60);
   assert.equal(parsed.data.IDENTITY_LINK_REQUEST_RATE_LIMIT_MAX, 3);
   assert.equal(parsed.data.IDENTITY_LINK_REQUEST_RATE_LIMIT_WINDOW_SECONDS, 3600);
   assert.equal(parsed.data.IDENTITY_LINK_VERIFY_RATE_LIMIT_MAX, 5);
   assert.equal(parsed.data.IDENTITY_LINK_VERIFY_RATE_LIMIT_WINDOW_SECONDS, 60);
+  assert.equal(parsed.data.IDENTITY_RECOVERY_REQUEST_RATE_LIMIT_MAX, 3);
+  assert.equal(parsed.data.IDENTITY_RECOVERY_REQUEST_RATE_LIMIT_WINDOW_SECONDS, 3600);
+  assert.equal(parsed.data.IDENTITY_RECOVERY_VERIFY_RATE_LIMIT_MAX, 5);
+  assert.equal(parsed.data.IDENTITY_RECOVERY_VERIFY_RATE_LIMIT_WINDOW_SECONDS, 60);
   assert.equal(parsed.data.AUTH_OTP_DESTINATION_MAX_REQUESTS, 3);
   assert.equal(parsed.data.AUTH_OTP_IP_MAX_REQUESTS, 10);
 
@@ -136,6 +142,7 @@ test("external and OTP login feature flags default off and parse explicit values
   if (defaults.success) {
     assert.equal(defaults.data.FEATURE_OTP_LOGIN, false);
     assert.equal(defaults.data.FEATURE_TELEGRAM_OTP, false);
+    assert.equal(defaults.data.FEATURE_IDENTITY_RECOVERY, false);
     assert.equal(defaults.data.FEATURE_GOOGLE_LOGIN, false);
     assert.equal(defaults.data.FEATURE_TELEGRAM_LOGIN, false);
   }
@@ -152,6 +159,7 @@ test("external and OTP login feature flags default off and parse explicit values
   if (enabled.success) {
     assert.equal(enabled.data.FEATURE_OTP_LOGIN, true);
     assert.equal(enabled.data.FEATURE_TELEGRAM_OTP, true);
+    assert.equal(enabled.data.FEATURE_IDENTITY_RECOVERY, false);
     assert.equal(enabled.data.FEATURE_GOOGLE_LOGIN, true);
     assert.equal(enabled.data.FEATURE_TELEGRAM_LOGIN, false);
   }
@@ -167,6 +175,12 @@ test("external and OTP login feature flags default off and parse explicit values
     FEATURE_TELEGRAM_OTP: "true",
   });
   assert.equal(missingTelegramToken.success, false);
+
+  const missingTelegramFeature = envSchema.safeParse({
+    ...productionEnvironment,
+    FEATURE_IDENTITY_RECOVERY: "true",
+  });
+  assert.equal(missingTelegramFeature.success, false);
 });
 
 test("Valkey mode rejects missing URLs and non-Redis protocols", () => {

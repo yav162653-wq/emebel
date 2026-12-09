@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { Button } from "@/components/ui/button";
 import { LinkedAccountsSection } from "@/modules/identity/ui/LinkedAccountsSection";
+import { IdentityRecoverySection } from "@/modules/identity/ui/IdentityRecoverySection";
 
 export default function SecuritySettingsPage() {
   const { t } = useTranslation();
@@ -27,6 +28,7 @@ export default function SecuritySettingsPage() {
           </p>
         </div>
         <LinkedAccountsSection />
+        <IdentityRecoverySection />
         <Button asChild variant="outline">
           <Link href="/account">{t("account.backToAccount")}</Link>
         </Button>

@@ -118,7 +118,7 @@ export const identityIdParamSchema = z.object({
 export const otpRequestSchema = z.object({
   channel: otpChannelSchema,
   destination: z.string().trim().min(3).max(254),
-  purpose: z.enum(["sign_in", "link", "verify"]),
+  purpose: z.enum(["sign_in", "link", "verify", "identity_recovery"]),
 });
 
 export const otpRequestResponseSchema = z.object({
@@ -153,6 +153,32 @@ export const identityLinkRequestResponseSchema = z.object({
 
 export const identityLinkConfirmResponseSchema = z.object({
   identities: z.array(publicIdentitySchema),
+});
+
+export const identityRecoveryConfigResponseSchema = z.object({
+  enabled: z.boolean(),
+  otpTtlSeconds: z.number().int().positive(),
+  resendCooldownSeconds: z.number().int().positive(),
+  maxAttempts: z.number().int().positive(),
+});
+
+export const identityRecoveryRequestSchema = z.object({
+  currentPassword: z.string().min(1).max(100),
+  destination: z.string().trim().min(3).max(254),
+}).strict();
+
+export const identityRecoveryRequestResponseSchema = z.object({
+  challengeId: z.string().min(1).max(64),
+  expiresAt: z.string().datetime(),
+});
+
+export const identityRecoveryVerifySchema = z.object({
+  challengeId: z.string().trim().min(1).max(64),
+  code: z.string().trim().regex(/^\d{6}$/),
+}).strict();
+
+export const identityRecoveryVerifyResponseSchema = z.object({
+  recovered: z.literal(true),
 });
 
 export const loginSchema = z.object({
@@ -555,6 +581,11 @@ export type IdentityLinkRequest = z.input<typeof identityLinkRequestSchema>;
 export type IdentityLinkConfirm = z.input<typeof identityLinkConfirmSchema>;
 export type IdentityLinkRequestResponse = z.infer<typeof identityLinkRequestResponseSchema>;
 export type IdentityLinkConfirmResponse = z.infer<typeof identityLinkConfirmResponseSchema>;
+export type IdentityRecoveryConfigResponse = z.infer<typeof identityRecoveryConfigResponseSchema>;
+export type IdentityRecoveryRequest = z.input<typeof identityRecoveryRequestSchema>;
+export type IdentityRecoveryRequestResponse = z.infer<typeof identityRecoveryRequestResponseSchema>;
+export type IdentityRecoveryVerify = z.input<typeof identityRecoveryVerifySchema>;
+export type IdentityRecoveryVerifyResponse = z.infer<typeof identityRecoveryVerifyResponseSchema>;
 export type LoginRequest = z.input<typeof loginSchema>;
 export type OtpRequest = z.input<typeof otpRequestSchema>;
 export type OtpRequestResponse = z.infer<typeof otpRequestResponseSchema>;

@@ -537,6 +537,27 @@ test("password login checks the stored credential and returns a stable user", as
   assert.equal(user.workspaces.length, 1);
 });
 
+test("identity recovery step-up accepts only the active admin's local password", async () => {
+  const repository = new FakeRepository();
+  const admin = repository.seedAccount({
+    username: "admin-recovery",
+    name: "Recovery Admin",
+    role: "admin",
+  });
+  const member = repository.seedAccount({
+    username: "member-recovery",
+    name: "Recovery Member",
+    role: "user",
+  });
+  repository.passwordHashes.set("admin-recovery", "hashed:admin-password");
+  repository.passwordHashes.set("member-recovery", "hashed:member-password");
+  const { service } = createService(repository);
+
+  assert.equal(await service.verifyAdminPasswordForUser(admin.id, "admin-password"), true);
+  assert.equal(await service.verifyAdminPasswordForUser(admin.id, "incorrect"), false);
+  assert.equal(await service.verifyAdminPasswordForUser(member.id, "member-password"), false);
+});
+
 test("inactive accounts cannot sign in or be resolved as the current user", async () => {
   const repository = new FakeRepository();
   const inactive = repository.seedAccount({

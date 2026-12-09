@@ -751,6 +751,12 @@ router.post(
   route(async (req, res) => {
     requireOtpLoginEnabled();
     const input = otpRequestSchema.parse(req.body);
+    if (input.purpose === "identity_recovery") {
+      throw new DomainError(
+        "IDENTITY_RECOVERY_FLOW_REQUIRED",
+        "Use the authenticated identity recovery flow",
+      );
+    }
     const challenge = await otpService.request(input, req.ip || null);
     res.status(202).json(challenge);
   }),
