@@ -111,3 +111,49 @@ test("product currency migration backfills old prices without changing amounts",
     ]);
   });
 });
+
+test("product archiving migration preserves existing products as active", async () => {
+  await assertIntegrationDatabaseConnection();
+  const migrationPath = fileURLToPath(new URL(
+    "../../prisma/migrations/20261210120000_add_product_archiving/migration.sql",
+    import.meta.url,
+  ));
+  const statements = readFileSync(migrationPath, "utf8")
+    .split(";")
+    .map((statement) => statement.trim())
+    .filter((statement) => statement && !/^(BEGIN|COMMIT)$/i.test(statement));
+
+  await db.$transaction(async (transaction) => {
+    await transaction.$executeRawUnsafe(
+      'CREATE TEMP TABLE "products" ("id" INTEGER PRIMARY KEY) ON COMMIT DROP',
+    );
+    await transaction.$executeRawUnsafe(
+      'INSERT INTO "products" ("id") VALUES (1), (2)',
+    );
+
+    for (const statement of statements) {
+      await transaction.$executeRawUnsafe(statement);
+    }
+
+    await transaction.$executeRawUnsafe(
+      'INSERT INTO "products" ("id") VALUES (3)',
+    );
+    const products = await transaction.$queryRawUnsafe<Array<{
+      id: number;
+      archivedAt: Date | null;
+    }>>('SELECT "id", "archivedAt" FROM "products" ORDER BY "id"');
+    assert.deepEqual(products, [
+      { id: 1, archivedAt: null },
+      { id: 2, archivedAt: null },
+      { id: 3, archivedAt: null },
+    ]);
+
+    await transaction.$executeRawUnsafe(
+      'UPDATE "products" SET "archivedAt" = CURRENT_TIMESTAMP WHERE "id" = 2',
+    );
+    const activeCount = await transaction.$queryRawUnsafe<Array<{ count: bigint }>>(
+      'SELECT COUNT(*) AS "count" FROM "products" WHERE "archivedAt" IS NULL',
+    );
+    assert.deepEqual(activeCount, [{ count: 2n }]);
+  });
+});

@@ -15,6 +15,12 @@ export type AuditEvent =
       changedFields: string[];
     }
   | {
+      event: "admin.product.archived";
+      actorId: number;
+      requestId?: string;
+      productId: number;
+    }
+  | {
       event: "admin.order.status.updated";
       actorId: number;
       requestId?: string;

@@ -45,7 +45,7 @@ export class PrismaStoreSettingsRepository implements StoreSettingsRepository {
   }
 
   countProducts(): Promise<number> {
-    return this.client.product.count();
+    return this.client.product.count({ where: { archivedAt: null } });
   }
 
   async completeSetup(at: Date): Promise<void> {

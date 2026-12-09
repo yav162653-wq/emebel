@@ -24,5 +24,7 @@ test("major amounts convert exactly using each currency's minor-unit scale", () 
 test("money formatter respects the configured currency and fraction scale", () => {
   assert.equal(formatMoney(30_368_000, "UZS"), "30,368,000 so'm");
   assert.equal(formatMoney(1234, "USD"), "$12.34");
+  assert.equal(formatMoney(1234, "KZT"), "12.34 ₸");
+  assert.equal(formatMoney(1234, "RUB"), "12.34 ₽");
   assert.equal(formatMoney(Number.MAX_SAFE_INTEGER + 1, "USD"), "");
 });

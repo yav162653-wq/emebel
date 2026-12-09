@@ -30,6 +30,7 @@ export interface AdminRepository {
   findCustomerOrders(id: number): Promise<AdminCustomerOrder[]>;
   createProduct(data: ProductCreate): Promise<AdminProduct>;
   updateProduct(id: number, data: ProductUpdate): Promise<AdminProduct | null>;
+  archiveProduct(id: number): Promise<boolean>;
   getAllOrders(criteria: AdminOrderListCriteria): Promise<OrderListResult>;
   updateOrderStatus(id: number, status: OrderStatus): Promise<AdminOrder | null>;
 }

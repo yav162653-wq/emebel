@@ -7,7 +7,7 @@ export class PrismaProductCatalogRepository implements ProductCatalogRepository 
 
   async findOrderProducts(productIds: number[]) {
     const products = await this.client.product.findMany({
-      where: { id: { in: productIds } },
+      where: { id: { in: productIds }, archivedAt: null },
       select: { id: true, name: true, price: true, currency: true, image: true, stock: true },
     });
     return products.map(({ price, ...product }) => ({

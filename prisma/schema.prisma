@@ -328,6 +328,7 @@ model Product {
   category    String
   image       String
   stock       Int        @default(0)
+  archivedAt  DateTime?
   material    String     @default("Premium Grade")
   warranty    String     @default("Lifetime")
   origin      String     @default("Studio Crafted")
@@ -338,6 +339,7 @@ model Product {
   wishlists   Wishlist[]
 
   @@index([category, id])
+  @@index([archivedAt, category, id])
   @@map("products")
 }
 

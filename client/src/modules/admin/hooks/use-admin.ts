@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import {
   createAdminProduct,
+  archiveAdminProduct,
   createAdminStaff,
   deactivateAdminStaff,
   fetchAdminRoles,
@@ -180,6 +181,30 @@ export function useAdminProductCreate() {
     },
     onError: () => {
       toast({ variant: "destructive", title: "Error", description: "Could not create product." });
+    },
+  });
+}
+
+export function useAdminProductArchive() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: archiveAdminProduct,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/inventory"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/inventory/low-stock"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/inventory/out-of-stock"] });
+      toast({ title: "Product deleted", description: "The product was removed from the catalog." });
+    },
+    onError: (error: Error) => {
+      toast({
+        variant: "destructive",
+        title: "Could not delete product",
+        description: error.message,
+      });
     },
   });
 }

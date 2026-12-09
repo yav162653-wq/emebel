@@ -23,7 +23,7 @@ jobs:
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     permissions:
       contents: read
       id-token: write
@@ -220,54 +220,73 @@ jobs:
             '{InstanceIds:[$instance],DocumentName:"AWS-RunShellScript",Parameters:{commands:[$command],executionTimeout:["2400"]},TimeoutSeconds:600,Comment:("eMebel staging deploy "+$sha)}' \
             > "$payload"
 
-          command_id="$(aws ssm send-command \
-            --region "$AWS_REGION" \
-            --cli-input-json "file://$payload" \
-            --query 'Command.CommandId' \
-            --output text)"
-          if [[ ! "$command_id" =~ ^[0-9a-f-]{36}$ ]]; then
-            echo "::error::SSM did not return a valid command ID."
-            exit 1
-          fi
-          echo "SSM command started for commit $DEPLOY_SHA."
-
-          for attempt in $(seq 1 220); do
-            if invocation="$(aws ssm get-command-invocation \
+          for deploy_attempt in 1 2; do
+            command_id="$(aws ssm send-command \
               --region "$AWS_REGION" \
-              --command-id "$command_id" \
-              --instance-id "$EC2_INSTANCE_ID" \
-              --output json 2>"$error_file")"; then
-              status="$(jq -r '.Status' <<< "$invocation")"
-              details="$(jq -r '.StatusDetails // ""' <<< "$invocation")"
-              if [[ "$status" == "Success" ]]; then
-                command_output="$(jq -r '.StandardOutputContent // ""' <<< "$invocation")"
-                live_sha="$(sed -n 's/^DEPLOYED_LIVE_SHA=//p' <<< "$command_output" | tail -n 1)"
-                if [[ "$live_sha" != "$DEPLOY_SHA" ]]; then
-                  echo "::error::SSM reported success but live SHA was '${live_sha:-missing}' (expected $DEPLOY_SHA)."
-                  exit 1
-                fi
-                grep '^REVISION_RETRY=' <<< "$command_output" || true
-                echo "SSM deployment command succeeded; live SHA is $live_sha."
-                exit 0
-              fi
-              case "$status" in
-                Failed|Cancelled|TimedOut|Cancelling|Undeliverable|Terminated|DeliveryTimedOut|ExecutionTimedOut|InvalidPlatform|AccessDenied|NoInstancesInTag)
-                  diagnostic="$(jq -r '[.StandardOutputContent // "", .StandardErrorContent // ""] | join("\n")' <<< "$invocation" | grep -E '^Live app revision mismatch: expected [0-9a-f]{40}, found .+\.$' | tail -n 1 || true)"
-                  if [[ -n "$diagnostic" ]]; then
-                    echo "::error::$diagnostic"
-                  fi
-                  echo "::error::SSM deployment ended with status $status ($details)."
-                  exit 1
-                  ;;
-              esac
-            elif ! grep -q 'InvocationDoesNotExist' "$error_file"; then
-              cat "$error_file"
+              --cli-input-json "file://$payload" \
+              --query 'Command.CommandId' \
+              --output text)"
+            if [[ ! "$command_id" =~ ^[0-9a-f-]{36}$ ]]; then
+              echo "::error::SSM did not return a valid command ID."
               exit 1
             fi
-            sleep 10
+            echo "SSM deployment attempt $deploy_attempt/2 started for commit $DEPLOY_SHA."
+            retry_deploy=false
+
+            for attempt in $(seq 1 220); do
+              if invocation="$(aws ssm get-command-invocation \
+                --region "$AWS_REGION" \
+                --command-id "$command_id" \
+                --instance-id "$EC2_INSTANCE_ID" \
+                --output json 2>"$error_file")"; then
+                status="$(jq -r '.Status' <<< "$invocation")"
+                details="$(jq -r '.StatusDetails // ""' <<< "$invocation")"
+                if [[ "$status" == "Success" ]]; then
+                  result="$(node script/deployment/ssm-deploy-result.mjs "$DEPLOY_SHA" <<< "$invocation")"
+                  disposition="$(jq -r '.disposition' <<< "$result")"
+                  if [[ "$disposition" == "verified" ]]; then
+                    live_sha="$(jq -r '.liveSha' <<< "$result")"
+                    command_output="$(jq -r '.StandardOutputContent // ""' <<< "$invocation")"
+                    grep '^REVISION_RETRY=' <<< "$command_output" || true
+                    echo "SSM deployment command succeeded; live SHA is $live_sha."
+                    exit 0
+                  fi
+                  if [[ "$disposition" == "retry" ]]; then
+                    reason="$(jq -r '.reason' <<< "$result")"
+                    observed_sha="$(jq -r '.liveSha // "missing"' <<< "$result")"
+                    echo "::warning::SSM returned success without verifying the expected live SHA (reason: $reason, found: $observed_sha)."
+                    retry_deploy=true
+                    break
+                  fi
+                fi
+                case "$status" in
+                  Failed|Cancelled|TimedOut|Cancelling|Undeliverable|Terminated|DeliveryTimedOut|ExecutionTimedOut|InvalidPlatform|AccessDenied|NoInstancesInTag)
+                    diagnostic="$(jq -r '[.StandardOutputContent // "", .StandardErrorContent // ""] | join("\n")' <<< "$invocation" | grep -E '^Live app revision mismatch: expected [0-9a-f]{40}, found .+\.$' | tail -n 1 || true)"
+                    if [[ -n "$diagnostic" ]]; then
+                      echo "::error::$diagnostic"
+                    fi
+                    echo "::error::SSM deployment ended with status $status ($details)."
+                    exit 1
+                    ;;
+                esac
+              elif ! grep -q 'InvocationDoesNotExist' "$error_file"; then
+                cat "$error_file"
+                exit 1
+              fi
+              sleep 10
+            done
+
+            if [[ "$retry_deploy" != true ]]; then
+              echo "::error::Timed out waiting for the SSM deployment result."
+              exit 1
+            fi
+            if [[ "$deploy_attempt" -eq 1 ]]; then
+              echo "Retrying the complete deployment; it will remove and recreate the staging app container."
+            else
+              echo "::error::SSM returned success without a verified live SHA after 2 complete deployment attempts."
+              exit 1
+            fi
           done
-          echo "::error::Timed out waiting for the SSM deployment result."
-          exit 1
 
       - name: Verify public staging health
         run: |

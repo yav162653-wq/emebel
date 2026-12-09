@@ -7,7 +7,11 @@ export class PrismaReviewRepository implements ReviewRepository {
 
   getLatest(limit: number) {
     return this.client.review.findMany({
-      where: { body: { not: null }, rating: { gte: 4 } },
+      where: {
+        body: { not: null },
+        rating: { gte: 4 },
+        product: { archivedAt: null },
+      },
       include: {
         user: { select: { id: true, name: true, username: true } },
         product: { select: { id: true, name: true } },
@@ -18,7 +22,7 @@ export class PrismaReviewRepository implements ReviewRepository {
   }
 
   async getByProduct(productId: number, { page, pageSize }: ReviewListQuery) {
-    const where = { productId };
+    const where = { productId, product: { archivedAt: null } };
     const [items, total] = await Promise.all([
       this.client.review.findMany({
         where,
@@ -37,7 +41,7 @@ export class PrismaReviewRepository implements ReviewRepository {
 
   async getSummary(productId: number) {
     const summary = await this.client.review.aggregate({
-      where: { productId },
+      where: { productId, product: { archivedAt: null } },
       _avg: { rating: true },
       _count: { _all: true },
     });

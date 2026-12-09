@@ -42,6 +42,7 @@ jobs:
       - run: npm run lint
       - run: npm run check
       - run: npm test
+      - run: npm run test:product-archive
       - run: npm run test:bootstrap
       - run: pwsh -NoProfile -File script/test-bootstrap-compose.ps1
       - run: pwsh -NoProfile -File script/test-shopify-compose.ps1

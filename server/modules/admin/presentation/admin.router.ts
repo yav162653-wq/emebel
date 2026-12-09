@@ -134,6 +134,19 @@ export function createAdminRouter(
     })
   );
 
+  router.delete(
+    "/products/:id",
+    authorizePermission("product.write"),
+    asyncHandler(async (req, res) => {
+      const id = idParamSchema.parse(req.params.id);
+      await service.archiveProduct(id, {
+        actorId: getAuthenticatedUserId(req),
+        ...(typeof req.id === "string" ? { requestId: req.id } : {}),
+      });
+      res.sendStatus(204);
+    })
+  );
+
   router.get(
     "/orders",
     authorizePermission("order.read"),

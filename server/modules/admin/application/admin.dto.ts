@@ -50,7 +50,13 @@ export interface AdminMutationContext {
 
 export type AdminAuditEvent = Extract<
   AuditEvent,
-  { event: "admin.product.created" | "admin.product.updated" | "admin.order.status.updated" }
+  {
+    event:
+      | "admin.product.created"
+      | "admin.product.updated"
+      | "admin.product.archived"
+      | "admin.order.status.updated";
+  }
 >;
 
 export type AdminAuditPort = (event: AdminAuditEvent) => void;
