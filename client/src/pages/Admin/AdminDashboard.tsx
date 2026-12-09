@@ -16,8 +16,17 @@ import { StaffTab } from "@/modules/admin/ui/StaffTab";
 import { OrdersTab } from "@/modules/admin/ui/OrdersTab";
 import { AccountSettingsTab, type AccountSettingsTabProps } from "@/pages/Account/sections/AccountSettingsTab";
 import { changePassword, requestAccountLink, updateProfile } from "@/api/account";
+import { StoreSetupWizard } from "@/modules/store-settings/ui/StoreSetupWizard";
 
-function TabContent({ tab, settings }: { tab: AdminTab; settings: AccountSettingsTabProps }) {
+function TabContent({
+  tab,
+  settings,
+  onOpenProducts,
+}: {
+  tab: AdminTab;
+  settings: AccountSettingsTabProps;
+  onOpenProducts: () => void;
+}) {
   if (tab === "overview") return <OverviewTab />;
   if (tab === "products") return <ProductsTab />;
   if (tab === "inventory") return <InventoryTab />;
@@ -32,6 +41,7 @@ function TabContent({ tab, settings }: { tab: AdminTab; settings: AccountSetting
       </div>
     );
   }
+  if (tab === "storeSetup") return <StoreSetupWizard onOpenProducts={onOpenProducts} />;
   return null;
 }
 
@@ -192,7 +202,11 @@ export default function AdminDashboard() {
 
         {/* Scrollable content */}
         <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-8">
-          <TabContent tab={displayedTab} settings={settings} />
+          <TabContent
+            tab={displayedTab}
+            settings={settings}
+            onOpenProducts={() => setActiveTab("products")}
+          />
         </main>
       </div>
     </div>

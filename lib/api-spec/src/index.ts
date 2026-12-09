@@ -19,6 +19,7 @@ import {
   adminStaffListResponseSchema,
   adminStaffResponseSchema,
   adminStatsResponseSchema,
+  adminStoreSettingsResponseSchema,
   adminUserListResponseSchema,
   apiErrorSchema,
   cartAddSchema,
@@ -64,6 +65,7 @@ import {
   rolePermissionsResponseSchema,
   rolePermissionsUpdateSchema,
   publicStatsResponseSchema,
+  publicStoreSettingsResponseSchema,
   publicUserSchema,
   readyResponseSchema,
   registerSchema,
@@ -75,6 +77,7 @@ import {
   reviewSummaryResponseSchema,
   shopifyCheckoutResponseSchema,
   shopifyCheckoutSchema,
+  storeSettingsUpdateSchema,
   tokenSchema,
   staffIdParamSchema,
   wishlistSyncSchema,
@@ -299,6 +302,13 @@ export const apiSpec = {
       query: productListQuerySchema,
       responses: { 200: productListResponseSchema, 400: apiErrorSchema },
     },
+    store: {
+      settings: {
+        method: "GET" as const,
+        path: "/api/store/settings",
+        responses: { 200: publicStoreSettingsResponseSchema },
+      },
+    },
     get: {
       method: "GET" as const,
       path: "/api/products/:id",
@@ -388,6 +398,22 @@ export const apiSpec = {
     },
   },
   admin: {
+    storeSettings: {
+      method: "GET" as const,
+      path: "/api/admin/settings",
+      responses: { 200: adminStoreSettingsResponseSchema, 401: apiErrorSchema, 403: apiErrorSchema },
+    },
+    updateStoreSettings: {
+      method: "PUT" as const,
+      path: "/api/admin/settings",
+      input: storeSettingsUpdateSchema,
+      responses: { 200: adminStoreSettingsResponseSchema, 400: apiErrorSchema, 401: apiErrorSchema, 403: apiErrorSchema },
+    },
+    completeStoreSetup: {
+      method: "POST" as const,
+      path: "/api/admin/settings/complete",
+      responses: { 200: adminStoreSettingsResponseSchema, 400: apiErrorSchema, 401: apiErrorSchema, 403: apiErrorSchema },
+    },
     stats: {
       method: "GET" as const,
       path: "/api/admin/stats",

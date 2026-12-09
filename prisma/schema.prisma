@@ -259,6 +259,21 @@ model Membership {
   @@map("memberships")
 }
 
+model StoreSettings {
+  id                   String    @id @default("default")
+  storeName            String?
+  contactPhone         String?
+  contactEmail         String?
+  businessAddress      String?
+  deliveryInstructions String?
+  paymentInstructions  String?
+  setupCompletedAt     DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@map("store_settings")
+}
+
 model AuthToken {
   id         String    @id @default(cuid())
   userId     Int?

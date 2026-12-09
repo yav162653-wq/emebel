@@ -10,6 +10,7 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.identity_sessions TO emebel_app;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.otp_challenges TO emebel_app;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.identity_recovery_requests TO emebel_app;
 GRANT SELECT, INSERT ON TABLE public.identity_audit_logs TO emebel_app;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.store_settings TO emebel_app;
 
 GRANT SELECT, INSERT, UPDATE, DELETE
 ON TABLE public.auth_tokens, public.external_auth_transactions, public.session

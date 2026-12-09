@@ -25,6 +25,11 @@ import {
   createIdentityRouter,
 } from "./modules/identity/presentation/identity.router";
 import { createIdentityRecoveryRouter } from "./modules/identity/presentation/identity-recovery.router";
+import {
+  createAdminStoreSettingsRouter,
+  createPublicStoreSettingsRouter,
+} from "./modules/store-settings/presentation/store-settings.router";
+import { storeSettingsService } from "./modules/store-settings/composition";
 import { healthRouter } from "./modules/health/health.composition";
 import { metricsRouter } from "./modules/metrics/metrics.composition";
 import {
@@ -134,6 +139,7 @@ export function createApp() {
   app.get("/api/csrf-token", csrfTokenHandler);
 
   // ── API Routes ────────────────────────────────────────────────────────
+  app.use("/api/store", createPublicStoreSettingsRouter(storeSettingsService));
   app.use(
     "/api/auth",
     createIdentityRouter({
@@ -145,6 +151,7 @@ export function createApp() {
     }),
   );
   app.use("/api/identity", createIdentityLinkRouter({ identityService, otpService }));
+  app.use("/api/admin", createAdminStoreSettingsRouter(storeSettingsService));
   app.use(
     "/api/identity/recovery",
     createIdentityRecoveryRouter(identityRecoveryService),

@@ -181,6 +181,37 @@ export const identityRecoveryVerifyResponseSchema = z.object({
   recovered: z.literal(true),
 });
 
+export const storeSettingsUpdateSchema = z.object({
+  storeName: z.string().trim().min(1).max(120),
+  contactPhone: z.string().trim().max(40),
+  contactEmail: z.string().trim().max(254).email().or(z.literal("")),
+  businessAddress: z.string().trim().max(300),
+  deliveryInstructions: z.string().trim().max(1000),
+  paymentInstructions: z.string().trim().max(1000),
+}).superRefine((settings, ctx) => {
+  if (!settings.contactPhone && !settings.contactEmail) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["contactPhone"],
+      message: "Provide a phone number or email address",
+    });
+  }
+});
+
+export const publicStoreSettingsResponseSchema = z.object({
+  storeName: z.string().nullable(),
+  contactPhone: z.string().nullable(),
+  contactEmail: z.string().nullable(),
+  businessAddress: z.string().nullable(),
+  deliveryInstructions: z.string().nullable(),
+  paymentInstructions: z.string().nullable(),
+});
+
+export const adminStoreSettingsResponseSchema = publicStoreSettingsResponseSchema.extend({
+  setupCompletedAt: z.string().datetime().nullable(),
+  hasProducts: z.boolean(),
+});
+
 export const loginSchema = z.object({
   username: z.string().trim().min(1, "Username is required"),
   password: z.string().min(1, "Password is required"),
@@ -432,6 +463,7 @@ export const adminProductCreateSchema = z.object({
 });
 
 export type AdminProductCreate = z.infer<typeof adminProductCreateSchema>;
+export type StoreSettingsUpdate = z.input<typeof storeSettingsUpdateSchema>;
 
 export const idempotencyKeySchema = z.string()
   .trim()
@@ -586,6 +618,8 @@ export type IdentityRecoveryRequest = z.input<typeof identityRecoveryRequestSche
 export type IdentityRecoveryRequestResponse = z.infer<typeof identityRecoveryRequestResponseSchema>;
 export type IdentityRecoveryVerify = z.input<typeof identityRecoveryVerifySchema>;
 export type IdentityRecoveryVerifyResponse = z.infer<typeof identityRecoveryVerifyResponseSchema>;
+export type PublicStoreSettingsResponse = z.infer<typeof publicStoreSettingsResponseSchema>;
+export type AdminStoreSettingsResponse = z.infer<typeof adminStoreSettingsResponseSchema>;
 export type LoginRequest = z.input<typeof loginSchema>;
 export type OtpRequest = z.input<typeof otpRequestSchema>;
 export type OtpRequestResponse = z.infer<typeof otpRequestResponseSchema>;

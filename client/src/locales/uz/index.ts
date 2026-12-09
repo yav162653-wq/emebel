@@ -7,6 +7,7 @@ import common from "./common";
 import landing from "./landing";
 import product from "./product";
 import shop from "./shop";
+import storeSetup from "./storeSetup";
 import wishlist from "./wishlist";
 
 const translations = {
@@ -14,6 +15,7 @@ const translations = {
   ...auth,
   ...product,
   ...shop,
+  ...storeSetup,
   ...cart,
   ...checkout,
   ...account,

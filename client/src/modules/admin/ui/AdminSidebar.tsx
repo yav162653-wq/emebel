@@ -1,4 +1,5 @@
-import { BarChart3, Boxes, ChevronRight, LogOut, Package, Settings, ShoppingBag, Shield, UserRound, Users } from "lucide-react";
+import { BarChart3, Boxes, ChevronRight, LogOut, Package, Settings, ShoppingBag, Shield, Store, UserRound, Users } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 
@@ -10,7 +11,8 @@ export type AdminTab =
   | "users"
   | "staff"
   | "orders"
-  | "settings";
+  | "settings"
+  | "storeSetup";
 
 const NAV_ITEMS: { id: AdminTab; label: string; icon: React.ElementType }[] = [
   { id: "overview",  label: "Overview",  icon: BarChart3   },
@@ -21,6 +23,7 @@ const NAV_ITEMS: { id: AdminTab; label: string; icon: React.ElementType }[] = [
   { id: "staff",     label: "Staff",     icon: Shield      },
   { id: "users",     label: "Users",     icon: Users       },
   { id: "settings",  label: "Settings",  icon: Settings    },
+  { id: "storeSetup", label: "Store setup", icon: Store },
 ];
 
 const TAB_PERMISSIONS: Partial<Record<AdminTab, string>> = {
@@ -31,6 +34,7 @@ const TAB_PERMISSIONS: Partial<Record<AdminTab, string>> = {
   users: "staff.manage",
   staff: "staff.manage",
   orders: "order.read",
+  storeSetup: "store.settings.manage",
 };
 
 export function getVisibleAdminTabs(permissions: string[]): AdminTab[] {
@@ -49,6 +53,7 @@ interface AdminSidebarProps {
 }
 
 export function AdminSidebar({ active, onSelect }: AdminSidebarProps) {
+  const { t } = useTranslation();
   const { user, logout } = useAuth();
   const visibleTabs = new Set(getVisibleAdminTabs(user?.permissions ?? []));
 
@@ -78,7 +83,7 @@ export function AdminSidebar({ active, onSelect }: AdminSidebarProps) {
           >
             <div className="flex items-center gap-2.5">
               <Icon className="h-4 w-4 shrink-0" />
-              {label}
+              {id === "storeSetup" ? t("storeSetup.title") : label}
             </div>
             {active === id && <ChevronRight className="h-3.5 w-3.5 opacity-60" />}
           </button>

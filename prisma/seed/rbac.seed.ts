@@ -25,6 +25,7 @@ export const DEFAULT_PERMISSION_DEFINITIONS: ReadonlyArray<{
   { code: "category.*", description: "Manage product categories" },
   { code: "finance.read", description: "View financial reports" },
   { code: "finance.write", description: "Update financial records" },
+  { code: "store.settings.manage", description: "Manage public store setup and settings" },
 ];
 
 export const DEFAULT_ROLE_PERMISSION_CODES: Readonly<Record<AdminRole, readonly Permission[]>> = {
