@@ -6,7 +6,7 @@ on:
 
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       NODE_ENV: test
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/emebel_test
@@ -58,7 +58,18 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install --with-deps chromium
+      - name: Install Playwright fonts and Chromium dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            fonts-unifont \
+            xfonts-cyrillic \
+            xfonts-scalable \
+            fonts-freefont-ttf \
+            fonts-ipafont-gothic \
+            fonts-wqy-zenhei \
+            fonts-tlwg-loma-otf
+          npx playwright install --with-deps chromium
       - run: npm run test:e2e:safety
       - run: npm run test:e2e
       - run: npm run build
