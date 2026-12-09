@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "@/lib/i18n";
 import Login from "./Login";
 
-const auth = vi.hoisted(() => ({ login: vi.fn() }));
+const auth = vi.hoisted(() => ({ login: vi.fn(), verifyOtp: vi.fn() }));
 
 vi.mock("@/hooks/use-auth", () => ({
   useAuth: () => ({
@@ -13,6 +13,8 @@ vi.mock("@/hooks/use-auth", () => ({
     isLoggingIn: false,
     requestMagicLink: vi.fn(),
     isRequestingMagicLink: false,
+    verifyOtp: auth.verifyOtp,
+    isVerifyingOtp: false,
   }),
 }));
 vi.mock("@/app/providers/ThemeProvider", () => ({
@@ -33,6 +35,7 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   auth.login.mockClear();
+  auth.verifyOtp.mockClear();
 });
 
 describe("Login page", () => {
@@ -54,5 +57,19 @@ describe("Login page", () => {
         password: "test-password",
       });
     });
+  });
+
+  it("opens the Telegram OTP sign-in form", async () => {
+    const user = userEvent.setup();
+    render(
+      <I18nextProvider i18n={i18n}>
+        <Login />
+      </I18nextProvider>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Sign in with Telegram" }));
+
+    expect(screen.getByLabelText("Telegram username or chat ID")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Use password instead" })).toBeInTheDocument();
   });
 });

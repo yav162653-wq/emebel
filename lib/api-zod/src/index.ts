@@ -120,6 +120,11 @@ export const otpRequestSchema = z.object({
   purpose: z.enum(["sign_in", "link", "verify"]),
 });
 
+export const otpRequestResponseSchema = z.object({
+  challengeId: z.string().min(1).max(64),
+  expiresAt: z.string().datetime(),
+});
+
 export const otpVerifySchema = z.object({
   challengeId: z.string().trim().min(1).max(64),
   code: z.string().trim().regex(/^\d{6}$/),
@@ -536,6 +541,9 @@ export type PublicUser = z.infer<typeof publicUserSchema>;
 export type UserRole = z.infer<typeof userRoleSchema>;
 export type PublicIdentity = z.infer<typeof publicIdentitySchema>;
 export type LoginRequest = z.input<typeof loginSchema>;
+export type OtpRequest = z.input<typeof otpRequestSchema>;
+export type OtpRequestResponse = z.infer<typeof otpRequestResponseSchema>;
+export type OtpVerifyRequest = z.input<typeof otpVerifySchema>;
 export type CsrfTokenResponse = z.infer<typeof csrfTokenResponseSchema>;
 export type RegisterRequest = z.input<typeof registerSchema>;
 export type UserProfileUpdate = z.input<typeof profileSchema>;

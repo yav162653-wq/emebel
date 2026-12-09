@@ -8,6 +8,7 @@ import {
   logout,
   register,
   requestMagicLink,
+  verifyTelegramOtp,
 } from "@/api/auth";
 import { syncWishlist } from "@/api/wishlist";
 import { useWishlistStore } from "@/modules/furniture/store/furniture-store";
@@ -83,6 +84,22 @@ export function useAuth() {
     },
   });
 
+  const otpLoginMutation = useMutation({
+    mutationFn: async (input: Parameters<typeof verifyTelegramOtp>[0]) => {
+      await verifyTelegramOtp(input);
+      const sessionUser = await fetchCurrentUser();
+      if (!sessionUser) {
+        throw new Error("OTP verification succeeded without an authenticated session");
+      }
+      return sessionUser;
+    },
+    onSuccess: async (data) => {
+      queryClient.setQueryData([api.auth.me.path], data);
+      await syncLocalWishlist();
+      setLocation("/admin");
+    },
+  });
+
   return {
     user,
     isLoading,
@@ -95,5 +112,7 @@ export function useAuth() {
     logout:       logoutMutation.mutate,
     requestMagicLink: magicLinkMutation.mutate,
     isRequestingMagicLink: magicLinkMutation.isPending,
+    verifyOtp: otpLoginMutation.mutateAsync,
+    isVerifyingOtp: otpLoginMutation.isPending,
   };
 }
