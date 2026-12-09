@@ -14,6 +14,8 @@ RUN MIGRATION_DATABASE_URL=postgresql://localhost/emebel npx prisma generate \
     && npm run build
 
 FROM build AS migrate
+ARG DEPLOY_SHA=unknown
+LABEL org.opencontainers.image.revision=$DEPLOY_SHA
 USER root
 RUN apt-get update \
     && apt-get install -y --no-install-recommends postgresql-client \

@@ -26,14 +26,26 @@ export function classifySsmDeployResult(expectedSha, invocation) {
     };
   }
 
+  if (invocation.ResponseCode !== 0) {
+    return {
+      disposition: "failed",
+      reason: "nonzero_response_code",
+      responseCode: invocation.ResponseCode ?? null,
+    };
+  }
+
   const output = typeof invocation.StandardOutputContent === "string"
     ? invocation.StandardOutputContent
     : "";
+  if (!output.trim()) {
+    return { disposition: "failed", reason: "empty_output" };
+  }
+
   const matches = [...output.matchAll(/^DEPLOYED_LIVE_SHA=([0-9a-f]{40})$/gm)];
   const liveSha = matches.at(-1)?.[1] ?? null;
   if (liveSha === expectedSha) return { disposition: "verified", liveSha };
   return {
-    disposition: "retry",
+    disposition: "failed",
     reason: liveSha ? "revision_mismatch" : "missing_revision",
     liveSha,
   };

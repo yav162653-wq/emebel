@@ -47,10 +47,21 @@ jobs:
       - run: pwsh -NoProfile -File script/test-bootstrap-compose.ps1
       - run: pwsh -NoProfile -File script/test-shopify-compose.ps1
       - run: pwsh -NoProfile -File script/test-deployment-compose.ps1
+      - run: pwsh -NoProfile -File script/test-staging-deployment-compose.ps1
       - run: bash script/test-live-revision.sh
+      - run: npm run test:deployment
+      - name: Validate SSM deployment helper behavior
+        run: |
+          bash -n script/deployment/read-staging-state.sh
+          bash -n script/deployment/run-ssm-command.sh
+          bash -n script/deployment/deploy-staging-remote.sh
+          bash -n script/deployment/rollback-staging-remote.sh
+          bash -n script/deployment/test-run-ssm-command.sh
+          bash script/deployment/test-run-ssm-command.sh
       - run: pwsh -NoProfile -File script/test-db-roles.ps1
       - run: pwsh -NoProfile -File script/test-postgres-integration.ps1
       - run: docker build --target shopify-sync .
+      - run: docker build --target migrate --build-arg DEPLOY_SHA="$(git rev-parse HEAD)" .
       - run: pwsh -NoProfile -File script/test-postgres-recovery.ps1
       - run: npm run test:store-settings
       - run: npm run test:client

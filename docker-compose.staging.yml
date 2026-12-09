@@ -23,11 +23,10 @@ services:
     restart: unless-stopped
 
   app:
-    build:
-      context: .
-      target: runtime
+    image: ${STAGING_ECR_REPOSITORY_URI:?Set STAGING_ECR_REPOSITORY_URI}:${APP_IMAGE_TAG:?Set APP_IMAGE_TAG}
+    pull_policy: always
     env_file:
-      - /etc/emebel/staging-app.env
+      - ${STAGING_APP_ENV_FILE:-/etc/emebel/staging-app.env}
     environment:
       NODE_ENV: production
       PORT: 5000
@@ -68,11 +67,10 @@ services:
   migrate:
     profiles:
       - migrate
-    build:
-      context: .
-      target: migrate
+    image: ${STAGING_ECR_REPOSITORY_URI:?Set STAGING_ECR_REPOSITORY_URI}:${MIGRATION_IMAGE_TAG:?Set MIGRATION_IMAGE_TAG}
+    pull_policy: always
     env_file:
-      - /etc/emebel/staging-migrate.env
+      - ${STAGING_MIGRATE_ENV_FILE:-/etc/emebel/staging-migrate.env}
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
