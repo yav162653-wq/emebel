@@ -3,6 +3,17 @@ import { api, apiErrorSchema } from "@shared/routes";
 
 const safeMethods = new Set(["GET", "HEAD", "OPTIONS"]);
 
+export class ApiResponseError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string | undefined,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiResponseError";
+  }
+}
+
 async function getCsrfToken(): Promise<string> {
   const response = await fetch(api.csrf.token.path, { credentials: "include" });
   if (!response.ok) {
@@ -32,14 +43,18 @@ async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
     const text = (await res.text()) || res.statusText;
     let message = text;
+    let code: string | undefined;
     try {
       const payload: unknown = JSON.parse(text);
       const parsed = apiErrorSchema.safeParse(payload);
-      if (parsed.success) message = parsed.data.error;
+      if (parsed.success) {
+        message = parsed.data.error;
+        code = parsed.data.code;
+      }
     } catch (error) {
       if (!(error instanceof SyntaxError)) throw error;
     }
-    throw new Error(`${res.status}: ${message}`);
+    throw new ApiResponseError(res.status, code, `${res.status}: ${message}`);
   }
 }
 

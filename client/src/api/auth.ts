@@ -1,4 +1,11 @@
-import { api, type LoginRequest, type RegisterRequest, type User } from "@shared/routes";
+import {
+  api,
+  type LoginRequest,
+  type OtpRequestResponse,
+  type OtpVerifyRequest,
+  type RegisterRequest,
+  type User,
+} from "@shared/routes";
 import { apiFetch, apiRequest, apiRequestJson, apiResponseJson } from "./http";
 
 export async function fetchCurrentUser(): Promise<User | null> {
@@ -24,6 +31,34 @@ export async function register(data: RegisterRequest): Promise<User> {
     api.auth.register.path,
     input,
     api.auth.register.responses[201],
+  );
+}
+
+export async function requestTelegramOtp(
+  destination: string,
+): Promise<OtpRequestResponse> {
+  const input = api.auth.otpRequest.input.parse({
+    channel: "telegram_otp",
+    destination,
+    purpose: "sign_in",
+  });
+  return apiRequestJson(
+    api.auth.otpRequest.method,
+    api.auth.otpRequest.path,
+    input,
+    api.auth.otpRequest.responses[202],
+  );
+}
+
+export async function verifyTelegramOtp(
+  input: OtpVerifyRequest,
+): Promise<User> {
+  const request = api.auth.otpVerify.input.parse(input);
+  return apiRequestJson(
+    api.auth.otpVerify.method,
+    api.auth.otpVerify.path,
+    request,
+    api.auth.otpVerify.responses[200],
   );
 }
 

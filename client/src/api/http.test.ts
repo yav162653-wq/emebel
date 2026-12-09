@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiFetch } from "./http";
+import { z } from "zod";
+import { ApiResponseError, apiFetch, apiResponseJson } from "./http";
 
 function response(payload: unknown, status = 200): Response {
   return {
     ok: status >= 200 && status < 300,
     status,
     json: async () => payload,
+    text: async () => JSON.stringify(payload),
   } as Response;
 }
 
@@ -49,5 +51,18 @@ describe("apiFetch CSRF protection", () => {
     await apiFetch("/api/products");
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves structured API status and error codes", async () => {
+    await expect(apiResponseJson(response({
+      error: "OTP login is disabled",
+      code: "LOGIN_FEATURE_DISABLED",
+      requestId: "request-123",
+    }, 501), z.unknown())).rejects.toMatchObject({
+      name: "ApiResponseError",
+      status: 501,
+      code: "LOGIN_FEATURE_DISABLED",
+      message: "501: OTP login is disabled",
+    } satisfies Partial<ApiResponseError>);
   });
 });

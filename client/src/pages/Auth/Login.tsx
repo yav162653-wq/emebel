@@ -13,13 +13,22 @@ import { motion } from "framer-motion";
 import { Moon, Sun, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { ExternalAuthButtons } from "@/shared/components/ExternalAuthButtons";
+import { OtpLoginForm } from "./OtpLoginForm";
 
 export default function Login() {
   const { t } = useTranslation();
-  const { login, isLoggingIn, requestMagicLink, isRequestingMagicLink } = useAuth();
+  const {
+    login,
+    isLoggingIn,
+    requestMagicLink,
+    isRequestingMagicLink,
+    verifyOtp,
+    isVerifyingOtp,
+  } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [showPassword, setShowPassword] = useState(false);
   const [showMagicLink, setShowMagicLink] = useState(false);
+  const [showTelegramOtp, setShowTelegramOtp] = useState(false);
   const [magicEmail, setMagicEmail] = useState("");
   const demoModeEnabled =
     import.meta.env.DEV
@@ -114,111 +123,130 @@ export default function Login() {
               <p className="text-muted-foreground text-sm">{t("auth.loginDesc")}</p>
             </div>
 
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
-                <FormField
-                  control={form.control}
-                  name="username"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        {t("auth.username")}
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          data-testid="input-username"
-                          className="h-12 bg-secondary/30 border-border focus:border-primary/50 focus:ring-0 rounded-sm"
-                          placeholder="johndoe"
-                          autoComplete="username"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="password"
-                  render={({ field }) => (
-                    <FormItem>
-                      <div className="flex items-center justify-between">
-                        <FormLabel className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                          {t("auth.password")}
-                        </FormLabel>
-                        <button
-                          type="button"
-                          onClick={() => setShowMagicLink((value) => !value)}
-                          className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-                        >
-                          {showMagicLink ? t("auth.usePassword") : t("auth.forgotPassword")}
-                        </button>
-                      </div>
-                      <FormControl>
-                        <div className="relative">
-                          <Input
-                            data-testid="input-password"
-                            type={showPassword ? "text" : "password"}
-                            aria-label={t("auth.password")}
-                            className="h-12 bg-secondary/30 border-border focus:border-primary/50 focus:ring-0 rounded-sm pr-10"
-                            autoComplete="current-password"
-                            {...field}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowPassword(!showPassword)}
-                            aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                          >
-                            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                          </button>
-                        </div>
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+            {showTelegramOtp ? (
+              <OtpLoginForm
+                verifyOtp={verifyOtp}
+                isVerifying={isVerifyingOtp}
+                onUsePassword={() => setShowTelegramOtp(false)}
+              />
+            ) : (
+              <>
+                <Form {...form}>
+                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+                    <FormField
+                      control={form.control}
+                      name="username"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                            {t("auth.username")}
+                          </FormLabel>
+                          <FormControl>
+                            <Input
+                              data-testid="input-username"
+                              className="h-12 bg-secondary/30 border-border focus:border-primary/50 focus:ring-0 rounded-sm"
+                              placeholder="johndoe"
+                              autoComplete="username"
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="password"
+                      render={({ field }) => (
+                        <FormItem>
+                          <div className="flex items-center justify-between">
+                            <FormLabel className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                              {t("auth.password")}
+                            </FormLabel>
+                            <button
+                              type="button"
+                              onClick={() => setShowMagicLink((value) => !value)}
+                              className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+                            >
+                              {showMagicLink ? t("auth.usePassword") : t("auth.forgotPassword")}
+                            </button>
+                          </div>
+                          <FormControl>
+                            <div className="relative">
+                              <Input
+                                data-testid="input-password"
+                                type={showPassword ? "text" : "password"}
+                                aria-label={t("auth.password")}
+                                className="h-12 bg-secondary/30 border-border focus:border-primary/50 focus:ring-0 rounded-sm pr-10"
+                                autoComplete="current-password"
+                                {...field}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowPassword(!showPassword)}
+                                aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                              >
+                                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                              </button>
+                            </div>
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
 
-                <PremiumButton
-                  data-testid="button-submit-login"
-                  type="submit"
-                  className="w-full"
-                  size="lg"
-                  isLoading={isLoggingIn}
+                    <PremiumButton
+                      data-testid="button-submit-login"
+                      type="submit"
+                      className="w-full"
+                      size="lg"
+                      isLoading={isLoggingIn}
+                    >
+                      {t("auth.signIn")}
+                    </PremiumButton>
+                  </form>
+                </Form>
+
+                <button
+                  type="button"
+                  onClick={() => setShowTelegramOtp(true)}
+                  aria-expanded={showTelegramOtp}
+                  className="w-full text-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                 >
-                  {t("auth.signIn")}
-                </PremiumButton>
-              </form>
-            </Form>
+                  {t("auth.telegramLogin")}
+                </button>
+
+                {showMagicLink && (
+                  <div className="space-y-4 rounded-sm border border-border bg-secondary/20 p-4">
+                    <div>
+                      <p className="text-sm font-semibold text-foreground">{t("auth.magicLinkTitle")}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{t("auth.magicLinkDesc")}</p>
+                    </div>
+                    <Input
+                      type="email"
+                      value={magicEmail}
+                      onChange={(event) => setMagicEmail(event.target.value)}
+                      placeholder="you@example.com"
+                      autoComplete="email"
+                      className="h-11 bg-background border-border rounded-sm"
+                    />
+                    <PremiumButton
+                      type="button"
+                      className="w-full"
+                      variant="outline"
+                      isLoading={isRequestingMagicLink}
+                      disabled={!magicEmail.trim()}
+                      onClick={() => requestMagicLink(magicEmail.trim())}
+                    >
+                      {t("auth.sendMagicLink")}
+                    </PremiumButton>
+                  </div>
+                )}
+              </>
+            )}
 
             <ExternalAuthButtons />
-
-            {showMagicLink && (
-              <div className="space-y-4 rounded-sm border border-border bg-secondary/20 p-4">
-                <div>
-                  <p className="text-sm font-semibold text-foreground">{t("auth.magicLinkTitle")}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{t("auth.magicLinkDesc")}</p>
-                </div>
-                <Input
-                  type="email"
-                  value={magicEmail}
-                  onChange={(event) => setMagicEmail(event.target.value)}
-                  placeholder="you@example.com"
-                  autoComplete="email"
-                  className="h-11 bg-background border-border rounded-sm"
-                />
-                <PremiumButton
-                  type="button"
-                  className="w-full"
-                  variant="outline"
-                  isLoading={isRequestingMagicLink}
-                  disabled={!magicEmail.trim()}
-                  onClick={() => requestMagicLink(magicEmail.trim())}
-                >
-                  {t("auth.sendMagicLink")}
-                </PremiumButton>
-              </div>
-            )}
 
             {demoModeEnabled && (
               <p className="text-center text-xs text-muted-foreground">

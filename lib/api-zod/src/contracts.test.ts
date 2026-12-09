@@ -47,6 +47,44 @@ test("API spec includes the health check and clear-cart route", () => {
   assert.equal(csrfTokenResponseSchema.safeParse({ token: "session-token" }).success, true);
 });
 
+test("API spec describes Telegram OTP request and verification contracts", () => {
+  assert.deepEqual(
+    [apiSpec.auth.otpRequest.method, apiSpec.auth.otpRequest.path],
+    ["POST", "/api/auth/otp/request"],
+  );
+  assert.deepEqual(
+    apiSpec.auth.otpRequest.input.parse({
+      channel: "telegram_otp",
+      destination: "@member",
+      purpose: "sign_in",
+    }),
+    {
+      channel: "telegram_otp",
+      destination: "@member",
+      purpose: "sign_in",
+    },
+  );
+  assert.deepEqual(
+    apiSpec.auth.otpRequest.responses[202].parse({
+      challengeId: "challenge-1",
+      expiresAt: "2026-07-14T12:05:00.000Z",
+    }),
+    {
+      challengeId: "challenge-1",
+      expiresAt: "2026-07-14T12:05:00.000Z",
+    },
+  );
+  assert.deepEqual(
+    [apiSpec.auth.otpVerify.method, apiSpec.auth.otpVerify.path],
+    ["POST", "/api/auth/otp/verify"],
+  );
+  assert.equal(apiSpec.auth.otpVerify.input.safeParse({
+    challengeId: "challenge-1",
+    code: "123456",
+    destination: "@member",
+  }).success, true);
+});
+
 test("readiness contract reports independent database and session-store checks", () => {
   const ready = {
     status: "ready",
