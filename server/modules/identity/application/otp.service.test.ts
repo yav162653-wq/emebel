@@ -92,7 +92,10 @@ class MemoryOtpProvider implements OtpProvider {
   }
 }
 
-function createService(repository = new MemoryOtpRepository()) {
+function createService(
+  repository = new MemoryOtpRepository(),
+  recoveryMaxAttempts = 3,
+) {
   const provider = new MemoryOtpProvider();
   const service = new OtpService({
     repository,
@@ -102,6 +105,7 @@ function createService(repository = new MemoryOtpRepository()) {
       ttlSeconds: 300,
       maxAttempts: 2,
       linkMaxAttempts: 3,
+      recoveryMaxAttempts,
       limits: {
         destinationMaxRequests: 3,
         destinationWindowMs: 900_000,
@@ -185,6 +189,26 @@ test("identity link challenges use the configured link attempt limit", async () 
   }, null);
 
   assert.equal(repository.challenge?.maxAttempts, 3);
+});
+
+test("recovery OTPs use the configured attempt limit and atomic verification does not consume early", async () => {
+  const { repository, service } = createService(new MemoryOtpRepository(), 1);
+  const { challengeId } = await service.request({
+    channel: "telegram_otp",
+    destination: "@member",
+    purpose: "identity_recovery",
+  }, null);
+  assert.equal(repository.challenge?.maxAttempts, 1);
+
+  const verification = await service.prepareAtomicVerification({
+    challengeId,
+    code: "123456",
+    destination: "@member",
+  }, null);
+  assert.equal(verification.purpose, "identity_recovery");
+  assert.equal(verification.maxAttempts, 1);
+  assert.notEqual(verification.codeHash, "123456");
+  assert.equal(repository.challenge?.usedAt, null);
 });
 
 test("an unregistered OTP channel is reported as not implemented", async () => {

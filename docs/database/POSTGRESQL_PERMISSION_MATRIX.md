@@ -30,6 +30,7 @@ Legend:
 | `organizations` | Yes | Yes | Yes | No | Personal workspace creation |
 | `memberships` | Yes | Yes | Yes | No | Workspace membership creation/updates |
 | `otp_challenges` | Yes | Yes | Yes | No | Count, create, read, and update OTP challenges |
+| `identity_recovery_requests` | Yes | Yes | Yes | No | Create and complete identity recovery requests |
 | `identity_audit_logs` | Yes | Yes | No | No | Append OTP/identity audit entries; immutable log |
 | `auth_tokens` | Yes | Yes | Yes | Yes | Create, consume, and delete magic/account-link tokens |
 | `external_auth_transactions` | Yes | Yes | Yes | Yes | Create, claim, and clean OAuth transactions |

@@ -8,6 +8,7 @@ TO emebel_app;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.credentials TO emebel_app;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.identity_sessions TO emebel_app;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.otp_challenges TO emebel_app;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.identity_recovery_requests TO emebel_app;
 GRANT SELECT, INSERT ON TABLE public.identity_audit_logs TO emebel_app;
 
 GRANT SELECT, INSERT, UPDATE, DELETE

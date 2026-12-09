@@ -79,6 +79,22 @@ export function createRateLimiters(storeFactory?: RateLimitStoreFactory) {
         "IDENTITY_LINK_VERIFY_RATE_LIMITED",
       ),
     }),
+    identityRecoveryRequestLimiter: createLimiter("identity-recovery-request", {
+      windowMs: env.IDENTITY_RECOVERY_REQUEST_RATE_LIMIT_WINDOW_SECONDS * 1000,
+      max: env.IDENTITY_RECOVERY_REQUEST_RATE_LIMIT_MAX,
+      handler: rateLimitHandler(
+        "Too many identity recovery requests. Try again later.",
+        "IDENTITY_RECOVERY_REQUEST_RATE_LIMITED",
+      ),
+    }),
+    identityRecoveryVerifyLimiter: createLimiter("identity-recovery-verify", {
+      windowMs: env.IDENTITY_RECOVERY_VERIFY_RATE_LIMIT_WINDOW_SECONDS * 1000,
+      max: env.IDENTITY_RECOVERY_VERIFY_RATE_LIMIT_MAX,
+      handler: rateLimitHandler(
+        "Too many identity recovery verification attempts. Try again later.",
+        "IDENTITY_RECOVERY_VERIFY_RATE_LIMITED",
+      ),
+    }),
     passwordResetLimiter: createLimiter("auth-password-reset", {
       windowMs: env.AUTH_PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS * 1000,
       max: env.AUTH_PASSWORD_RESET_RATE_LIMIT_MAX,
@@ -124,6 +140,8 @@ export const {
   otpVerifyLimiter,
   identityLinkRequestLimiter,
   identityLinkVerifyLimiter,
+  identityRecoveryRequestLimiter,
+  identityRecoveryVerifyLimiter,
   passwordResetLimiter,
   apiLimiter,
   adminLimiter,

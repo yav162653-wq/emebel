@@ -1,9 +1,11 @@
 import { env } from "../../config/env";
 import { IdentityService } from "./application/identity.service";
+import { IdentityRecoveryService } from "./application/identity-recovery.service";
 import { IdentitySessionService } from "./application/identity-session.service";
 import { OtpService } from "./application/otp.service";
 import { ExternalAuthService } from "./application/external-auth.service";
 import { PrismaIdentityRepository } from "./infrastructure/prisma-identity.repository";
+import { PrismaIdentityRecoveryRepository } from "./infrastructure/prisma-identity-recovery.repository";
 import { PrismaIdentitySessionRepository } from "./infrastructure/prisma-identity-session.repository";
 import { BcryptPasswordHasher } from "./infrastructure/bcrypt-password.hasher";
 import { CryptoOneTimeTokenService } from "./infrastructure/crypto-token.service";
@@ -30,6 +32,7 @@ export const identitySessionService = new IdentitySessionService(
   new PrismaIdentitySessionRepository(),
 );
 
+const otpSecretHasher = new HmacOtpSecretHasher(env.SESSION_SECRET);
 const devOtpCode = env.AUTH_OTP_DEV_CODE;
 const otpProviders = devOtpCode
   ? [
@@ -60,11 +63,12 @@ const otpProviders = devOtpCode
 export const otpService = new OtpService({
   repository: new PrismaOtpChallengeRepository(),
   providers: otpProviders,
-  hasher: new HmacOtpSecretHasher(env.SESSION_SECRET),
+  hasher: otpSecretHasher,
   config: {
     ttlSeconds: env.AUTH_OTP_TTL_SECONDS,
     maxAttempts: env.AUTH_OTP_MAX_ATTEMPTS,
     linkMaxAttempts: env.AUTH_OTP_LINK_MAX_ATTEMPTS,
+    recoveryMaxAttempts: env.AUTH_OTP_RECOVERY_MAX_ATTEMPTS,
     limits: {
       destinationMaxRequests: env.AUTH_OTP_DESTINATION_MAX_REQUESTS,
       destinationWindowMs: env.AUTH_OTP_DESTINATION_WINDOW_SECONDS * 1000,
@@ -84,6 +88,21 @@ export const identityService = new IdentityService({
   magicLinkTtlMs: env.AUTH_MAGIC_LINK_TTL_MINUTES * 60 * 1000,
   permissionsForRole: (role) => permissionResolver.resolve(role),
   accountLinkingPolicy: env.ACCOUNT_LINKING_POLICY,
+});
+
+export const identityRecoveryService = new IdentityRecoveryService({
+  repository: new PrismaIdentityRecoveryRepository(),
+  otpService,
+  verifyAdminPassword: (userId, password) =>
+    identityService.verifyAdminPasswordForUser(userId, password),
+  config: {
+    enabled: env.FEATURE_IDENTITY_RECOVERY
+      && env.FEATURE_TELEGRAM_OTP
+      && Boolean(env.TELEGRAM_BOT_TOKEN),
+    otpTtlSeconds: env.AUTH_OTP_TTL_SECONDS,
+    resendCooldownSeconds: env.IDENTITY_RECOVERY_RESEND_COOLDOWN_SECONDS,
+    maxAttempts: env.AUTH_OTP_RECOVERY_MAX_ATTEMPTS,
+  },
 });
 
 function externalCallbackUri(provider: "google" | "github" | "telegram") {

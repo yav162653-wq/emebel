@@ -68,6 +68,7 @@ export const envSchema = z.object({
   SESSION_TOUCH_INTERVAL_SECONDS: z.coerce.number().int().min(1).max(300).default(60),
   FEATURE_OTP_LOGIN: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   FEATURE_TELEGRAM_OTP: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
+  FEATURE_IDENTITY_RECOVERY: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   FEATURE_GOOGLE_LOGIN: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   FEATURE_TELEGRAM_LOGIN: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   APP_ORIGIN:     z.string().optional(),
@@ -89,6 +90,10 @@ export const envSchema = z.object({
   IDENTITY_LINK_REQUEST_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().min(60).max(86400).default(3600),
   IDENTITY_LINK_VERIFY_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(100).default(5),
   IDENTITY_LINK_VERIFY_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().min(60).max(86400).default(60),
+  IDENTITY_RECOVERY_REQUEST_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(100).default(3),
+  IDENTITY_RECOVERY_REQUEST_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().min(60).max(86400).default(3600),
+  IDENTITY_RECOVERY_VERIFY_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(100).default(5),
+  IDENTITY_RECOVERY_VERIFY_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().min(60).max(86400).default(60),
   AUTH_PASSWORD_RESET_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(100).default(5),
   AUTH_PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().min(60).max(86400).default(900),
   AUTH_MAGIC_LINK_TTL_MINUTES: z.coerce.number().int().min(1).max(60).default(15),
@@ -96,6 +101,8 @@ export const envSchema = z.object({
   AUTH_OTP_TTL_SECONDS: z.coerce.number().int().min(60).max(900).default(300),
   AUTH_OTP_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
   AUTH_OTP_LINK_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(3),
+  IDENTITY_RECOVERY_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(1).max(3600).default(60),
+  AUTH_OTP_RECOVERY_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(3),
   AUTH_OTP_DESTINATION_MAX_REQUESTS: z.coerce.number().int().min(1).max(20).default(3),
   AUTH_OTP_DESTINATION_WINDOW_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
   AUTH_OTP_IP_MAX_REQUESTS: z.coerce.number().int().min(1).max(100).default(10),
@@ -160,6 +167,14 @@ export const envSchema = z.object({
       code: z.ZodIssueCode.custom,
       path: ["TELEGRAM_BOT_TOKEN"],
       message: "TELEGRAM_BOT_TOKEN is required when FEATURE_TELEGRAM_OTP is true",
+    });
+  }
+
+  if (data.FEATURE_IDENTITY_RECOVERY && !data.FEATURE_TELEGRAM_OTP) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["FEATURE_IDENTITY_RECOVERY"],
+      message: "FEATURE_TELEGRAM_OTP must be enabled for identity recovery",
     });
   }
 

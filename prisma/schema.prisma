@@ -50,6 +50,8 @@ model User {
   memberships              Membership[]
   authTokens               AuthToken[]
   identityLinkRequests     AccountLinkRequest[]
+  recoveryRequestsAsSource IdentityRecoveryRequest[] @relation("IdentityRecoverySource")
+  recoveryRequestsAsTarget IdentityRecoveryRequest[] @relation("IdentityRecoveryTarget")
   externalAuthTransactions ExternalAuthTransaction[]
   cartItems                CartItem[]
   orders                   Order[]
@@ -72,10 +74,11 @@ model Identity {
   updatedAt      DateTime         @default(now()) @updatedAt
   lastUsedAt     DateTime?
 
-  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  credential Credential?
-  sessions   AuthSession[]
-  challenges OtpChallenge[]
+  user             User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  credential       Credential?
+  sessions         AuthSession[]
+  challenges       OtpChallenge[]
+  recoveryRequests IdentityRecoveryRequest[]
 
   @@unique([provider, providerUserId])
   @@index([userId, provider])
@@ -115,20 +118,21 @@ model AuthSession {
 }
 
 model OtpChallenge {
-  id              String              @id @default(cuid())
+  id              String                   @id @default(cuid())
   identityId      Int?
   channel         OtpChannel
   purpose         String
   destinationHash String
   requestIpHash   String
   codeHash        String
-  attempts        Int                 @default(0)
-  maxAttempts     Int                 @default(5)
+  attempts        Int                      @default(0)
+  maxAttempts     Int                      @default(5)
   expiresAt       DateTime
   usedAt          DateTime?
-  createdAt       DateTime            @default(now())
-  identity        Identity?           @relation(fields: [identityId], references: [id], onDelete: SetNull)
+  createdAt       DateTime                 @default(now())
+  identity        Identity?                @relation(fields: [identityId], references: [id], onDelete: SetNull)
   linkRequest     AccountLinkRequest?
+  recoveryRequest IdentityRecoveryRequest?
 
   @@index([destinationHash, createdAt])
   @@index([requestIpHash, createdAt])
@@ -153,6 +157,26 @@ model AccountLinkRequest {
   @@index([userId, confirmedAt])
   @@index([expiresAt])
   @@map("account_link_requests")
+}
+
+model IdentityRecoveryRequest {
+  id             String       @id @default(cuid())
+  sourceUserId   Int
+  targetUserId   Int
+  identityId     Int
+  otpChallengeId String       @unique
+  expiresAt      DateTime
+  completedAt    DateTime?
+  createdAt      DateTime     @default(now())
+  sourceUser     User         @relation("IdentityRecoverySource", fields: [sourceUserId], references: [id], onDelete: Restrict)
+  targetUser     User         @relation("IdentityRecoveryTarget", fields: [targetUserId], references: [id], onDelete: Restrict)
+  identity       Identity     @relation(fields: [identityId], references: [id], onDelete: Restrict)
+  otpChallenge   OtpChallenge @relation(fields: [otpChallengeId], references: [id], onDelete: Cascade)
+
+  @@index([targetUserId, completedAt])
+  @@index([identityId, completedAt])
+  @@index([expiresAt])
+  @@map("identity_recovery_requests")
 }
 
 model IdentityAuditLog {

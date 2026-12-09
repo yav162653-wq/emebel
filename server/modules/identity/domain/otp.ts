@@ -32,6 +32,15 @@ export interface VerifiedOtpChallenge {
   purpose: OtpRequest["purpose"];
 }
 
+export interface AtomicOtpVerification {
+  channel: OtpChannel;
+  destination: string;
+  purpose: OtpRequest["purpose"];
+  codeHash: string;
+  destinationHash: string;
+  maxAttempts: number;
+}
+
 export interface OtpRateLimits {
   destinationMaxRequests: number;
   destinationWindowMs: number;

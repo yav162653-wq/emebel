@@ -24,12 +24,14 @@ import {
   createIdentityLinkRouter,
   createIdentityRouter,
 } from "./modules/identity/presentation/identity.router";
+import { createIdentityRecoveryRouter } from "./modules/identity/presentation/identity-recovery.router";
 import { healthRouter } from "./modules/health/health.composition";
 import { metricsRouter } from "./modules/metrics/metrics.composition";
 import {
   externalAuthService,
   identitySessionService,
   identityAppOrigin,
+  identityRecoveryService,
   identityService,
   otpService,
 } from "./modules/identity/composition";
@@ -143,6 +145,10 @@ export function createApp() {
     }),
   );
   app.use("/api/identity", createIdentityLinkRouter({ identityService, otpService }));
+  app.use(
+    "/api/identity/recovery",
+    createIdentityRecoveryRouter(identityRecoveryService),
+  );
   app.use("/api/products",   productsRouter);
   app.use("/api/cart",       cartRouter);
   app.use("/api/admin",      adminRouter);

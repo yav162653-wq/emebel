@@ -134,6 +134,23 @@ export class IdentityService {
     return refreshed;
   }
 
+  async verifyAdminPasswordForUser(userId: number, password: string): Promise<boolean> {
+    const account = await this.dependencies.repository.findUserById(userId);
+    if (
+      !account
+      || !account.isActive
+      || account.role !== "admin"
+      || !account.username
+    ) {
+      return false;
+    }
+    const passwordHash = await this.dependencies.repository.findLocalPasswordHash(account.username);
+    return Boolean(
+      passwordHash
+      && await this.dependencies.passwordHasher.verify(password, passwordHash),
+    );
+  }
+
   async hasOtpIdentity(channel: OtpChannel, destination: string): Promise<boolean> {
     return Boolean(await this.dependencies.repository.findIdentity(
       otpIdentityProviders[channel],
