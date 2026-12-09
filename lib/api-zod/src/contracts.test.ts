@@ -195,6 +195,14 @@ test("admin product creation contract validates supported product fields", () =>
     currency: "XYZ",
   }).success, false);
   assert.equal(adminProductCreateSchema.safeParse({
+    name: input.name,
+    description: input.description,
+    priceCents: 3_036_800_000,
+    category: input.category,
+    image: input.image,
+    stock: input.stock,
+  }).success, false);
+  assert.equal(adminProductCreateSchema.safeParse({
     ...input,
     category: "Other",
   }).success, false);
