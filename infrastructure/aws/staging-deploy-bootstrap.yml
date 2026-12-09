@@ -1,0 +1,153 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Staging-only ECR images, SSM command logs, and scoped deployment permissions.
+
+Parameters:
+  StagingEcrRepositoryName:
+    Type: String
+    MinLength: 2
+    MaxLength: 256
+    AllowedPattern: "^[a-z0-9]+(?:[._/-][a-z0-9]+)*$"
+  GitHubDeployRoleName:
+    Type: String
+    Description: Existing GitHub Actions OIDC role used only by the staging workflow.
+  StagingInstanceRoleName:
+    Type: String
+    Description: Existing EC2 instance role attached to the staging host.
+  StagingDeployLogGroupName:
+    Type: String
+    AllowedPattern: "^/[A-Za-z0-9_./#-]+$"
+  LogRetentionDays:
+    Type: Number
+    Default: 90
+    AllowedValues: [1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096]
+  ImageCountToRetain:
+    Type: Number
+    Default: 100
+    MinValue: 2
+    MaxValue: 1000
+  UntaggedImageRetentionDays:
+    Type: Number
+    Default: 14
+    MinValue: 1
+    MaxValue: 365
+
+Resources:
+  StagingEcrRepository:
+    Type: AWS::ECR::Repository
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RepositoryName: !Ref StagingEcrRepositoryName
+      ImageTagMutability: IMMUTABLE
+      EncryptionConfiguration:
+        EncryptionType: AES256
+      LifecyclePolicy:
+        LifecyclePolicyText: !Sub |
+          {
+            "rules": [
+              {
+                "rulePriority": 1,
+                "description": "Retain the newest staging application images",
+                "selection": {
+                  "tagStatus": "tagged",
+                  "tagPrefixList": ["sha-"],
+                  "countType": "imageCountMoreThan",
+                  "countNumber": ${ImageCountToRetain}
+                },
+                "action": { "type": "expire" }
+              },
+              {
+                "rulePriority": 2,
+                "description": "Retain the newest staging migration images",
+                "selection": {
+                  "tagStatus": "tagged",
+                  "tagPrefixList": ["migrate-"],
+                  "countType": "imageCountMoreThan",
+                  "countNumber": ${ImageCountToRetain}
+                },
+                "action": { "type": "expire" }
+              },
+              {
+                "rulePriority": 3,
+                "description": "Expire untagged staging images",
+                "selection": {
+                  "tagStatus": "untagged",
+                  "countType": "sinceImagePushed",
+                  "countUnit": "days",
+                  "countNumber": ${UntaggedImageRetentionDays}
+                },
+                "action": { "type": "expire" }
+              }
+            ]
+          }
+
+  StagingDeployLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Ref StagingDeployLogGroupName
+      RetentionInDays: !Ref LogRetentionDays
+
+  GitHubStagingEcrPushPolicy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: !Sub "${AWS::StackName}-staging-ecr-push"
+      Roles:
+        - !Ref GitHubDeployRoleName
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: EcrAuthorization
+            Effect: Allow
+            Action: ecr:GetAuthorizationToken
+            Resource: "*"
+          - Sid: StagingRepositoryImagePushAndVerification
+            Effect: Allow
+            Action:
+              - ecr:BatchCheckLayerAvailability
+              - ecr:BatchGetImage
+              - ecr:CompleteLayerUpload
+              - ecr:DescribeImages
+              - ecr:GetDownloadUrlForLayer
+              - ecr:InitiateLayerUpload
+              - ecr:PutImage
+              - ecr:UploadLayerPart
+            Resource: !Sub "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/${StagingEcrRepositoryName}"
+
+  StagingInstanceEcrAndLogPolicy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: !Sub "${AWS::StackName}-staging-ecr-pull-logs"
+      Roles:
+        - !Ref StagingInstanceRoleName
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: EcrAuthorization
+            Effect: Allow
+            Action: ecr:GetAuthorizationToken
+            Resource: "*"
+          - Sid: StagingRepositoryImagePull
+            Effect: Allow
+            Action:
+              - ecr:BatchCheckLayerAvailability
+              - ecr:BatchGetImage
+              - ecr:GetDownloadUrlForLayer
+            Resource: !Sub "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/${StagingEcrRepositoryName}"
+          - Sid: SsmCommandLogStreams
+            Effect: Allow
+            Action:
+              - logs:CreateLogStream
+              - logs:PutLogEvents
+            Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${StagingDeployLogGroupName}:*"
+          - Sid: DescribeSsmCommandLogStreams
+            Effect: Allow
+            Action: logs:DescribeLogStreams
+            Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${StagingDeployLogGroupName}:*"
+
+Outputs:
+  StagingEcrRepositoryUri:
+    Value: !GetAtt StagingEcrRepository.RepositoryUri
+  StagingDeployLogGroupName:
+    Value: !Ref StagingDeployLogGroup

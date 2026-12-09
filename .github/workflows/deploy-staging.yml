@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy-staging:
+  staging-gate:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'workflow_run' &&
@@ -23,10 +23,9 @@ jobs:
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    permissions:
-      contents: read
-      id-token: write
+    outputs:
+      enabled: ${{ steps.gate.outputs.enabled }}
+      deploy_sha: ${{ steps.target.outputs.deploy_sha }}
     steps:
       - name: Check out the tested commit
         uses: actions/checkout@v4
@@ -34,42 +33,121 @@ jobs:
           ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
 
-      - name: Validate deployment target and branch
+      - name: Require explicit staging enablement and validate the target
+        id: gate
         env:
+          STAGING_DEPLOY_ENABLED: ${{ vars.STAGING_DEPLOY_ENABLED }}
+          STAGING_AWS_ACCOUNT_ID: ${{ vars.STAGING_AWS_ACCOUNT_ID }}
+          STAGING_AWS_REGION: ${{ vars.STAGING_AWS_REGION }}
+          STAGING_EC2_INSTANCE_ID: ${{ vars.STAGING_EC2_INSTANCE_ID }}
+          STAGING_ECR_REPOSITORY_URI: ${{ vars.STAGING_ECR_REPOSITORY_URI }}
+          STAGING_DEPLOY_LOG_GROUP: ${{ vars.STAGING_DEPLOY_LOG_GROUP }}
+          STAGING_BASE_URL: ${{ vars.STAGING_BASE_URL }}
           AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
-          AWS_REGION: ${{ secrets.AWS_REGION }}
-          EC2_INSTANCE_ID: ${{ secrets.EC2_INSTANCE_ID }}
         run: |
           set -euo pipefail
-          for name in AWS_ROLE_ARN AWS_REGION EC2_INSTANCE_ID; do
-            if [[ -z "${!name}" ]]; then
-              echo "::error::Required Actions secret is missing: $name"
+          if [[ "${STAGING_DEPLOY_ENABLED:-}" != "true" ]]; then
+            if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+              echo "::error::Staging deployment is disabled. Apply and verify the staging bootstrap before enabling it."
+              exit 1
+            fi
+            echo "::notice::Staging deployment is gated off; no AWS credentials or deployment actions were used."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          for name in STAGING_AWS_ACCOUNT_ID STAGING_AWS_REGION STAGING_EC2_INSTANCE_ID \
+                      STAGING_ECR_REPOSITORY_URI STAGING_DEPLOY_LOG_GROUP STAGING_BASE_URL AWS_ROLE_ARN; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Required staging configuration is missing: $name."
               exit 1
             fi
           done
-          if [[ "$AWS_ROLE_ARN" != "arn:aws:iam::203376972075:role/emebel-github-actions" ||
-                "$AWS_REGION" != "ap-southeast-2" ||
-                "$EC2_INSTANCE_ID" != "i-032f85b01a837622e" ]]; then
-            echo "::error::Deployment target does not match the approved staging account, region, and instance."
+
+          if [[ "$STAGING_AWS_ACCOUNT_ID" != "203376972075" ||
+                "$STAGING_AWS_REGION" != "ap-southeast-2" ||
+                "$STAGING_EC2_INSTANCE_ID" != "i-032f85b01a837622e" ||
+                "$STAGING_ECR_REPOSITORY_URI" != "203376972075.dkr.ecr.ap-southeast-2.amazonaws.com/emebel-staging" ||
+                "$STAGING_DEPLOY_LOG_GROUP" != "/emebel/staging/deploy" ||
+                "$STAGING_BASE_URL" != "https://staging.emebelpro.uz" ||
+                "$AWS_ROLE_ARN" != "arn:aws:iam::203376972075:role/emebel-github-actions" ]]; then
+            echo "::error::The configured target is not the approved staging account, repository, host, log group, and URL."
             exit 1
           fi
+
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" &&
                 "$GITHUB_REF" != "refs/heads/main" ]]; then
             echo "::error::Manual staging deployment must be dispatched from main."
             exit 1
           fi
-          deploy_sha="$(git rev-parse HEAD)"
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+      - name: Capture the tested revision
+        id: target
+        if: steps.gate.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_run" ]]; then
+            deploy_sha="${{ github.event.workflow_run.head_sha }}"
+          else
+            deploy_sha="$(git rev-parse HEAD)"
+          fi
           if [[ ! "$deploy_sha" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::Invalid deployment commit."
+            echo "::error::The tested deployment revision is not a full SHA."
             exit 1
           fi
-          echo "DEPLOY_SHA=$deploy_sha" >> "$GITHUB_ENV"
+          echo "deploy_sha=$deploy_sha" >> "$GITHUB_OUTPUT"
+
+  deploy-staging:
+    needs: staging-gate
+    if: needs.staging-gate.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      DEPLOY_SHA: ${{ needs.staging-gate.outputs.deploy_sha }}
+      DEPLOY_RELEASE_ID: ${{ needs.staging-gate.outputs.deploy_sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+      APP_IMAGE_TAG: sha-${{ needs.staging-gate.outputs.deploy_sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+      MIGRATION_IMAGE_TAG: migrate-${{ needs.staging-gate.outputs.deploy_sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+      STAGING_AWS_ACCOUNT_ID: ${{ vars.STAGING_AWS_ACCOUNT_ID }}
+      STAGING_AWS_REGION: ${{ vars.STAGING_AWS_REGION }}
+      STAGING_EC2_INSTANCE_ID: ${{ vars.STAGING_EC2_INSTANCE_ID }}
+      STAGING_ECR_REPOSITORY_URI: ${{ vars.STAGING_ECR_REPOSITORY_URI }}
+      STAGING_DEPLOY_LOG_GROUP: ${{ vars.STAGING_DEPLOY_LOG_GROUP }}
+      STAGING_BASE_URL: ${{ vars.STAGING_BASE_URL }}
+    steps:
+      - name: Check out the tested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.staging-gate.outputs.deploy_sha }}
+          persist-credentials: false
+
+      - name: Validate deployment secrets
+        env:
+          AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
+          STAGING_SMOKE_USERNAME: ${{ secrets.STAGING_SMOKE_USERNAME }}
+          STAGING_SMOKE_PASSWORD: ${{ secrets.STAGING_SMOKE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in AWS_ROLE_ARN STAGING_SMOKE_USERNAME STAGING_SMOKE_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Required staging secret is missing: $name."
+              exit 1
+            fi
+          done
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
       - name: Configure AWS credentials with OIDC
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: ${{ secrets.AWS_REGION }}
+          aws-region: ${{ vars.STAGING_AWS_REGION }}
           role-session-name: emebel-staging-${{ github.run_id }}
 
       - name: Verify AWS identity
@@ -77,231 +155,78 @@ jobs:
           set -euo pipefail
           account="$(aws sts get-caller-identity --query Account --output text)"
           arn="$(aws sts get-caller-identity --query Arn --output text)"
-          if [[ "$account" != "203376972075" ||
+          if [[ "$account" != "$STAGING_AWS_ACCOUNT_ID" ||
                 "$arn" != arn:aws:sts::203376972075:assumed-role/emebel-github-actions/* ]]; then
             echo "::error::GitHub Actions assumed an unexpected AWS identity."
             exit 1
           fi
 
-      - name: Deploy tested commit via SSM
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to the staging ECR repository
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push immutable application image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          target: runtime
+          tags: ${{ vars.STAGING_ECR_REPOSITORY_URI }}:${{ env.APP_IMAGE_TAG }}
+          build-args: |
+            DEPLOY_SHA=${{ needs.staging-gate.outputs.deploy_sha }}
+
+      - name: Build and push immutable migration image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          target: migrate
+          tags: ${{ vars.STAGING_ECR_REPOSITORY_URI }}:${{ env.MIGRATION_IMAGE_TAG }}
+          build-args: |
+            DEPLOY_SHA=${{ needs.staging-gate.outputs.deploy_sha }}
+
+      - name: Deploy, verify, smoke test, and roll back on failure
+        run: node script/deployment/staging-deployment.mjs
         env:
-          AWS_REGION: ${{ secrets.AWS_REGION }}
-          EC2_INSTANCE_ID: ${{ secrets.EC2_INSTANCE_ID }}
-        run: |
-          set -euo pipefail
-          if [[ ! "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::Invalid deployment commit."
-            exit 1
-          fi
+          STAGING_SMOKE_USERNAME: ${{ secrets.STAGING_SMOKE_USERNAME }}
+          STAGING_SMOKE_PASSWORD: ${{ secrets.STAGING_SMOKE_PASSWORD }}
 
-          script="$RUNNER_TEMP/ssm-deploy-command.sh"
-          payload="$RUNNER_TEMP/ssm-send-command.json"
-          error_file="$RUNNER_TEMP/ssm-invocation-error.txt"
-          cat > "$script" <<'SSM_COMMAND'
-          bash -s <<'SSM_BASH'
-          set -euo pipefail
-          sudo -n -u ubuntu -H env DEPLOY_SHA=__DEPLOY_SHA__ bash -s <<'REMOTE'
-          set -euo pipefail
-          deploy_sha="$DEPLOY_SHA"
-          if [[ ! "$deploy_sha" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "Invalid deployment commit." >&2
-            exit 1
-          fi
+  alert-staging-failure:
+    needs: [staging-gate, deploy-staging]
+    if: >-
+      always() &&
+      (needs.deploy-staging.result == 'failure' ||
+       (needs.staging-gate.result == 'failure' && vars.STAGING_DEPLOY_ENABLED == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check out the deployment revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.staging-gate.outputs.deploy_sha || github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
 
-          staging_path="/home/ubuntu/emebel"
-          test -r "$staging_path/docker-compose.staging.yml"
-          sudo test -r /etc/emebel/staging-app.env
-          sudo test -r /etc/emebel/staging-migrate.env
+      - name: Create staging deployment alert payload
+        env:
+          DEPLOY_SHA: ${{ needs.staging-gate.outputs.deploy_sha || github.event.workflow_run.head_sha || github.sha }}
+        run: node script/deployment/staging-alert.mjs > "$RUNNER_TEMP/staging-alert.json"
 
-          artifact_dir="$(mktemp -d /tmp/emebel-staging.XXXXXX)"
-          release_root="${staging_path%/}-staging-releases"
-          mkdir -p "$release_root"
-          release_dir="$(mktemp -d "$release_root/${deploy_sha}.XXXXXX")"
-          cleanup() {
-            rm -rf -- "$artifact_dir" "$release_dir"
-          }
-          trap cleanup EXIT
-
-          curl --fail --location --silent --show-error --retry 3 \
-            "https://codeload.github.com/yav162653-wq/emebel/tar.gz/${deploy_sha}" \
-            --output "$artifact_dir/source.tar.gz"
-          tar -xzf "$artifact_dir/source.tar.gz" --strip-components=1 -C "$release_dir"
-          cp "$staging_path/docker-compose.staging.yml" "$release_dir/docker-compose.staging.yml"
-
-          compose=(sudo docker compose -p emebel-staging --env-file /etc/emebel/staging-app.env -f "$release_dir/docker-compose.staging.yml")
-          "${compose[@]}" --profile migrate config --quiet
-
-          valkey_container="$("${compose[@]}" ps -q valkey)"
-          test -n "$valkey_container"
-          test "$(sudo docker inspect -f '{{.State.Health.Status}}' "$valkey_container")" = healthy
-
-          deploy_log="$artifact_dir/deploy.log"
-          if ! "${compose[@]}" --profile migrate build --no-cache --pull --build-arg "DEPLOY_SHA=${deploy_sha}" app migrate >"$deploy_log" 2>&1; then
-            echo "Staging image build failed." >&2
-            exit 1
-          fi
-          if ! "${compose[@]}" --profile migrate run --rm migrate >>"$deploy_log" 2>&1; then
-            echo "Staging migrations failed." >&2
-            exit 1
-          fi
-
-          old_app_container="$(
-            sudo docker ps --quiet \
-              --filter "label=com.docker.compose.project=emebel-staging" \
-              --filter "label=com.docker.compose.service=app"
-          )"
-          if [[ -n "$old_app_container" ]]; then
-            sudo docker rm -f "$old_app_container"
-          fi
-          live_sha=""
-          for attempt in $(seq 1 3); do
-            "${compose[@]}" up -d --no-deps --force-recreate app
-
-            app_container="$("${compose[@]}" ps -q app)"
-            if [[ -z "$app_container" ]]; then
-              echo "Staging app container was not found after deployment." >&2
-              exit 1
-            fi
-            if revision_output="$(sudo bash "$release_dir/script/deployment/verify-live-revision.sh" "$deploy_sha" "$app_container" 2>&1)"; then
-              printf '%s\n' "$revision_output"
-              live_sha="$(sed -n 's/^LIVE_SHA=//p' <<< "$revision_output" | tail -n 1)"
-              break
-            fi
-
-            printf '%s\n' "$revision_output" >&2
-            if [[ "$attempt" -eq 3 ]]; then
-              echo "Staging app revision did not match after 3 deployment attempts." >&2
-              exit 1
-            fi
-            echo "REVISION_RETRY=$((attempt + 1))/3"
-            sleep 5
-          done
-          if [[ "$live_sha" != "$deploy_sha" ]]; then
-            echo "Staging app revision verification did not return the deployed SHA." >&2
-            exit 1
-          fi
-
-          ready=false
-          for attempt in $(seq 1 18); do
-            if curl -fsS -o /dev/null http://127.0.0.1:5000/api/health &&
-               curl -fsS -o /dev/null http://127.0.0.1:5000/api/ready; then
-              ready=true
-              break
-            fi
-            sleep 5
-          done
-          if [[ "$ready" != true ]]; then
-            echo "Staging did not become healthy; inspect the staging app logs." >&2
-            exit 1
-          fi
-
-          app_container="$("${compose[@]}" ps -q app)"
-          if [[ -z "$app_container" ]]; then
-            echo "Staging app container disappeared after readiness checks." >&2
-            exit 1
-          fi
-          final_revision_output="$(sudo bash "$release_dir/script/deployment/verify-live-revision.sh" "$deploy_sha" "$app_container")"
-          printf '%s\n' "$final_revision_output"
-          live_sha="$(sed -n 's/^LIVE_SHA=//p' <<< "$final_revision_output" | tail -n 1)"
-          if [[ "$live_sha" != "$deploy_sha" ]]; then
-            echo "Staging live revision changed after readiness checks." >&2
-            exit 1
-          fi
-          echo "DEPLOYED_LIVE_SHA=$live_sha"
-          REMOTE
-          SSM_BASH
-          SSM_COMMAND
-          sed -i "s/__DEPLOY_SHA__/${DEPLOY_SHA}/g" "$script"
-
-          jq -n \
-            --arg instance "$EC2_INSTANCE_ID" \
-            --arg sha "$DEPLOY_SHA" \
-            --rawfile command "$script" \
-            '{InstanceIds:[$instance],DocumentName:"AWS-RunShellScript",Parameters:{commands:[$command],executionTimeout:["2400"]},TimeoutSeconds:600,Comment:("eMebel staging deploy "+$sha)}' \
-            > "$payload"
-
-          for deploy_attempt in 1 2; do
-            command_id="$(aws ssm send-command \
-              --region "$AWS_REGION" \
-              --cli-input-json "file://$payload" \
-              --query 'Command.CommandId' \
-              --output text)"
-            if [[ ! "$command_id" =~ ^[0-9a-f-]{36}$ ]]; then
-              echo "::error::SSM did not return a valid command ID."
-              exit 1
-            fi
-            echo "SSM deployment attempt $deploy_attempt/2 started for commit $DEPLOY_SHA."
-            retry_deploy=false
-
-            for attempt in $(seq 1 220); do
-              if invocation="$(aws ssm get-command-invocation \
-                --region "$AWS_REGION" \
-                --command-id "$command_id" \
-                --instance-id "$EC2_INSTANCE_ID" \
-                --output json 2>"$error_file")"; then
-                status="$(jq -r '.Status' <<< "$invocation")"
-                details="$(jq -r '.StatusDetails // ""' <<< "$invocation")"
-                if [[ "$status" == "Success" ]]; then
-                  result="$(node script/deployment/ssm-deploy-result.mjs "$DEPLOY_SHA" <<< "$invocation")"
-                  disposition="$(jq -r '.disposition' <<< "$result")"
-                  if [[ "$disposition" == "verified" ]]; then
-                    live_sha="$(jq -r '.liveSha' <<< "$result")"
-                    command_output="$(jq -r '.StandardOutputContent // ""' <<< "$invocation")"
-                    grep '^REVISION_RETRY=' <<< "$command_output" || true
-                    echo "SSM deployment command succeeded; live SHA is $live_sha."
-                    exit 0
-                  fi
-                  if [[ "$disposition" == "retry" ]]; then
-                    reason="$(jq -r '.reason' <<< "$result")"
-                    observed_sha="$(jq -r '.liveSha // "missing"' <<< "$result")"
-                    echo "::warning::SSM returned success without verifying the expected live SHA (reason: $reason, found: $observed_sha)."
-                    retry_deploy=true
-                    break
-                  fi
-                fi
-                case "$status" in
-                  Failed|Cancelled|TimedOut|Cancelling|Undeliverable|Terminated|DeliveryTimedOut|ExecutionTimedOut|InvalidPlatform|AccessDenied|NoInstancesInTag)
-                    diagnostic="$(jq -r '[.StandardOutputContent // "", .StandardErrorContent // ""] | join("\n")' <<< "$invocation" | grep -E '^Live app revision mismatch: expected [0-9a-f]{40}, found .+\.$' | tail -n 1 || true)"
-                    if [[ -n "$diagnostic" ]]; then
-                      echo "::error::$diagnostic"
-                    fi
-                    echo "::error::SSM deployment ended with status $status ($details)."
-                    exit 1
-                    ;;
-                esac
-              elif ! grep -q 'InvocationDoesNotExist' "$error_file"; then
-                cat "$error_file"
-                exit 1
-              fi
-              sleep 10
-            done
-
-            if [[ "$retry_deploy" != true ]]; then
-              echo "::error::Timed out waiting for the SSM deployment result."
-              exit 1
-            fi
-            if [[ "$deploy_attempt" -eq 1 ]]; then
-              echo "Retrying the complete deployment; it will remove and recreate the staging app container."
-            else
-              echo "::error::SSM returned success without a verified live SHA after 2 complete deployment attempts."
-              exit 1
-            fi
-          done
-
-      - name: Verify public staging health
-        run: |
-          set -euo pipefail
-          for attempt in $(seq 1 18); do
-            if curl -fsS -o /dev/null https://staging.emebelpro.uz/api/health &&
-               curl -fsS -o /dev/null https://staging.emebelpro.uz/api/ready; then
-              echo "Staging health and readiness checks passed."
-              exit 0
-            fi
-            sleep 5
-          done
-          echo "::error::Staging health or readiness check failed."
-          exit 1
-
-      - name: Report deployment failure
-        if: failure()
-        run: echo "::error::Staging deployment failed; production was not targeted."
+      - name: Open a GitHub issue with the failed deployment run
+        uses: actions/github-script@v7
+        env:
+          ALERT_FILE: ${{ runner.temp }}/staging-alert.json
+        with:
+          script: |
+            const fs = require("node:fs");
+            const alert = JSON.parse(fs.readFileSync(process.env.ALERT_FILE, "utf8"));
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: alert.title,
+              body: alert.body,
+            });
