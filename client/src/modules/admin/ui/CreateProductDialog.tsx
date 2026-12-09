@@ -1,5 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { api } from "@shared/routes";
+import {
+  CURRENCY_CATALOG,
+  CURRENCY_CODES,
+  isCurrencyCode,
+  parseMajorAmountToMinorUnits,
+  type CurrencyCode,
+} from "@shared/currency";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAdminProductCreate } from "../hooks/use-admin";
+import { useAdminStoreSettings } from "@/modules/store-settings/application/use-store-settings";
 
 const categories = ["Seating", "Tables", "Lighting", "Storage", "Bedroom", "Outdoor", "Decor"];
 
@@ -24,7 +32,13 @@ export function CreateProductDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [selectedCurrency, setSelectedCurrency] = useState<CurrencyCode | undefined>();
   const createProduct = useAdminProductCreate();
+  const storeSettings = useAdminStoreSettings(open);
+  const baseCurrency = isCurrencyCode(storeSettings.data?.baseCurrency)
+    ? storeSettings.data.baseCurrency
+    : "UZS";
+  const currency = selectedCurrency ?? baseCurrency;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,10 +56,23 @@ export function CreateProductDialog({
       .split(",")
       .map((color) => color.trim())
       .filter(Boolean);
+    const formCurrency = String(values.get("currency") ?? currency);
+    let price: number;
+    try {
+      price = parseMajorAmountToMinorUnits(
+        String(values.get("price") ?? ""),
+        formCurrency,
+      );
+    } catch (error) {
+      setValidationError(error instanceof Error ? error.message : "Invalid price");
+      return;
+    }
+
     const parsed = api.admin.createProduct.input.safeParse({
       name: values.get("name"),
       description: values.get("description"),
-      priceCents: Number(values.get("priceCents")),
+      price,
+      currency: formCurrency,
       category: values.get("category"),
       image: values.get("image"),
       stock: Number(values.get("stock")),
@@ -65,6 +92,7 @@ export function CreateProductDialog({
     createProduct.mutate(parsed.data, {
       onSuccess: () => {
         form.reset();
+        setSelectedCurrency(undefined);
         onOpenChange(false);
       },
     });
@@ -82,7 +110,7 @@ export function CreateProductDialog({
         <DialogHeader>
           <DialogTitle>Add product</DialogTitle>
           <DialogDescription>
-            Add a product to the catalog. Price is entered in cents.
+            Add a product to the catalog. Enter the price in the selected currency.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -119,15 +147,33 @@ export function CreateProductDialog({
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="admin-product-price">Price (cents)</Label>
+              <Label htmlFor="admin-product-price">Price ({currency})</Label>
               <Input
                 id="admin-product-price"
-                name="priceCents"
+                name="price"
                 type="number"
                 min={1}
-                step={1}
+                step={1 / (10 ** CURRENCY_CATALOG[currency].minorUnits)}
                 required
               />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="admin-product-currency">Currency</Label>
+              <select
+                id="admin-product-currency"
+                name="currency"
+                value={currency}
+                onChange={(event) => {
+                  if (isCurrencyCode(event.target.value)) setSelectedCurrency(event.target.value);
+                }}
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              >
+                {CURRENCY_CODES.map((code) => (
+                  <option key={code} value={code}>
+                    {code} — {CURRENCY_CATALOG[code].name} ({CURRENCY_CATALOG[code].symbol})
+                  </option>
+                ))}
+              </select>
             </div>
             <div className="space-y-2">
               <Label htmlFor="admin-product-stock">Stock</Label>

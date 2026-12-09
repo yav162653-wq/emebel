@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { Heart, Trash2 } from "lucide-react";
 import type { Product } from "@shared/schema";
 import { PremiumButton } from "@/shared/components/PremiumButton";
+import { formatMoney } from "@shared/currency";
 
 interface WishlistTabProps {
   products: Product[];
@@ -46,7 +47,7 @@ export function WishlistTab({ products, onRemove }: WishlistTabProps) {
           <div className="p-4 space-y-2">
             <div className="flex justify-between items-start gap-2">
               <p className="font-medium text-sm leading-snug">{product.name}</p>
-              <span className="font-mono text-sm font-bold shrink-0">${(product.price / 100).toFixed(0)}</span>
+              <span className="font-mono text-sm font-bold shrink-0">{formatMoney(product.price, product.currency)}</span>
             </div>
             <p className="text-xs text-muted-foreground">{product.category}</p>
             <div className="flex gap-2 pt-1">

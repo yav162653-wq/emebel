@@ -7,6 +7,7 @@ import type { Product, ReviewSummary } from "@shared/schema";
 import { PremiumButton } from "@/shared/components/PremiumButton";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
+import { formatMoney } from "@shared/currency";
 
 interface ProductInformationProps {
   product: Product;
@@ -69,11 +70,7 @@ export function ProductInformation({
   onWishlist,
 }: ProductInformationProps) {
   const { t } = useTranslation();
-  const formattedPrice = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0,
-  }).format(product.price / 100);
+  const formattedPrice = formatMoney(product.price, product.currency);
   const avgStars = summary?.average ?? 0;
   const reviewCount = summary?.count ?? 0;
 

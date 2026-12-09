@@ -8,6 +8,7 @@ import { PremiumButton } from "@/shared/components/PremiumButton";
 import { api } from "@shared/routes";
 import { fetchFurnitureCollection } from "@/api/products";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
+import { formatMoney } from "@shared/currency";
 
 export function FeaturedProductsSection() {
   const { t } = useTranslation();
@@ -94,7 +95,7 @@ export function FeaturedProductsSection() {
                         <p className="text-xs text-muted-foreground mt-0.5">{item.category}</p>
                       </div>
                       <span className="font-mono text-sm font-bold shrink-0">
-                        ${(item.price / 100).toLocaleString()}
+                        {formatMoney(item.price, item.currency)}
                       </span>
                     </div>
                   </Link>

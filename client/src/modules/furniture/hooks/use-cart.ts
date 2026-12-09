@@ -50,7 +50,12 @@ export function useCart() {
     },
   });
 
-  const total = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+  const currencies = new Set(items.map((item) => item.product.currency));
+  const hasMixedCurrencies = currencies.size > 1;
+  const currency = hasMixedCurrencies ? undefined : items[0]?.product.currency;
+  const total = hasMixedCurrencies
+    ? 0
+    : items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
 
   return {
     items,
@@ -58,6 +63,8 @@ export function useCart() {
     isError,
     refetch,
     total,
+    currency,
+    hasMixedCurrencies,
     addToCart: addToCartMutation.mutate,
     isAdding: addToCartMutation.isPending,
     updateQuantity: updateQuantityMutation.mutate,

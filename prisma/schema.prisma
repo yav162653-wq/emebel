@@ -261,6 +261,7 @@ model Membership {
 
 model StoreSettings {
   id                   String    @id @default("default")
+  baseCurrency         String    @default("UZS") @db.Char(3)
   storeName            String?
   contactPhone         String?
   contactEmail         String?
@@ -323,6 +324,7 @@ model Product {
   name        String
   description String
   price       BigInt
+  currency    String     @default("UZS") @db.Char(3)
   category    String
   image       String
   stock       Int        @default(0)
@@ -358,6 +360,7 @@ model Order {
   id              Int         @id @default(autoincrement())
   userId          Int
   total           BigInt
+  currency        String      @default("UZS") @db.Char(3)
   status          String      @default("Processing")
   address         String      @default("")
   idempotencyKey  String?     @db.VarChar(128)
@@ -379,6 +382,7 @@ model OrderItem {
   productId Int
   name      String
   price     BigInt
+  currency  String @default("UZS") @db.Char(3)
   quantity  Int
   image     String
   order     Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)

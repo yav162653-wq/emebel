@@ -145,6 +145,7 @@ test("admin order response contract accepts nullable usernames", () => {
       id: 1,
       userId: 2,
       total: 2500,
+      currency: "USD",
       status: "Processing",
       address: "Test address",
       createdAt: "2026-01-01T00:00:00.000Z",
@@ -170,7 +171,8 @@ test("admin product creation contract validates supported product fields", () =>
   const input = {
     name: "Test Product",
     description: "Test description",
-    priceCents: 10000,
+    price: 10000,
+    currency: "USD",
     category: "Seating",
     image: "https://example.com/image.jpg",
     stock: 10,
@@ -178,15 +180,27 @@ test("admin product creation contract validates supported product fields", () =>
   assert.deepEqual(adminProductCreateSchema.parse(input), input);
   assert.equal(adminProductCreateSchema.safeParse({
     ...input,
-    priceCents: 0,
+    price: 0,
   }).success, false);
   assert.equal(adminProductCreateSchema.parse({
     ...input,
-    priceCents: 3_036_800_000,
-  }).priceCents, 3_036_800_000);
+    price: 3_036_800_000,
+  }).price, 3_036_800_000);
   assert.equal(adminProductCreateSchema.safeParse({
     ...input,
-    priceCents: Number.MAX_SAFE_INTEGER + 1,
+    price: Number.MAX_SAFE_INTEGER + 1,
+  }).success, false);
+  assert.equal(adminProductCreateSchema.safeParse({
+    ...input,
+    currency: "XYZ",
+  }).success, false);
+  assert.equal(adminProductCreateSchema.safeParse({
+    name: input.name,
+    description: input.description,
+    priceCents: 3_036_800_000,
+    category: input.category,
+    image: input.image,
+    stock: input.stock,
   }).success, false);
   assert.equal(adminProductCreateSchema.safeParse({
     ...input,
@@ -254,23 +268,31 @@ test("admin customer contracts validate list queries and customer order shapes",
       id: 11,
       status: "Processing",
       total: 2500,
+      currency: "USD",
       createdAt: "2026-01-01T00:00:00.000Z",
-      items: [{ productId: 8, quantity: 1, price: 2500 }],
+      items: [{ productId: 8, quantity: 1, price: 2500, currency: "USD" }],
     }]),
     [{
       id: 11,
       status: "Processing",
       total: 2500,
+      currency: "USD",
       createdAt: "2026-01-01T00:00:00.000Z",
-      items: [{ productId: 8, quantity: 1, price: 2500 }],
+      items: [{ productId: 8, quantity: 1, price: 2500, currency: "USD" }],
     }],
   );
 });
 
 test("admin inventory contracts validate the three inventory response shapes", () => {
-  const item = { id: 8, name: "Chair", stock: 2, priceCents: 12500 };
+  const item = {
+    id: 8,
+    name: "Chair",
+    stock: 2,
+    priceCents: 12500,
+    currency: "USD",
+  };
   const lowStockItem = { ...item, threshold: 5 };
-  const outOfStockItem = { id: 9, name: "Lamp", priceCents: 5000 };
+  const outOfStockItem = { id: 9, name: "Lamp", priceCents: 5000, currency: "USD" };
 
   assert.deepEqual(adminInventoryItemSchema.parse(item), item);
   assert.deepEqual(adminLowStockItemSchema.parse(lowStockItem), lowStockItem);
@@ -325,10 +347,18 @@ test("customer order list contract matches its selected item fields", () => {
     id: 1,
     userId: 2,
     total: 2500,
+    currency: "USD",
     status: "Processing",
     address: "Test address",
     createdAt: "2026-01-01T00:00:00.000Z",
-    items: [{ id: 3, name: "Chair", price: 2500, quantity: 1, image: "/chair.jpg" }],
+    items: [{
+      id: 3,
+      name: "Chair",
+      price: 2500,
+      currency: "USD",
+      quantity: 1,
+      image: "/chair.jpg",
+    }],
   }];
 
   assert.deepEqual(apiSpec.orders.list.responses[200].parse(payload), payload);

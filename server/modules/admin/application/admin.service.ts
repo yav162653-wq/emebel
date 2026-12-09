@@ -177,10 +177,10 @@ export function createAdminService({
       data: CreateAdminProduct,
       context: AdminMutationContext,
     ) {
-      const { priceCents, ...productData } = data;
+      const { price, ...productData } = data;
       const product = await repository.createProduct({
         ...productData,
-        price: priceCents,
+        price,
       });
       audit({
         event: "admin.product.created",

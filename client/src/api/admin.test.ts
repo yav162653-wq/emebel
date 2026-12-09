@@ -24,7 +24,8 @@ describe("createAdminProduct", () => {
       id: 8,
       name: "Test Product",
       description: "Test description",
-      price: 10000,
+      price: 100,
+      currency: "USD",
       category: "Seating",
       image: "https://example.com/image.jpg",
       stock: 10,
@@ -42,7 +43,8 @@ describe("createAdminProduct", () => {
     await expect(createAdminProduct({
       name: "Test Product",
       description: "Test description",
-      priceCents: 10000,
+      price: 100,
+      currency: "USD",
       category: "Seating",
       image: "https://example.com/image.jpg",
       stock: 10,
@@ -57,7 +59,8 @@ describe("createAdminProduct", () => {
     expect(JSON.parse(String(request?.body))).toEqual({
       name: "Test Product",
       description: "Test description",
-      priceCents: 10000,
+      price: 100,
+      currency: "USD",
       category: "Seating",
       image: "https://example.com/image.jpg",
       stock: 10,
@@ -70,9 +73,9 @@ describe("createAdminProduct", () => {
     });
 
     it("fetches and validates all inventory endpoint responses", async () => {
-      const inventory = [{ id: 8, name: "Chair", stock: 2, priceCents: 12500 }];
+      const inventory = [{ id: 8, name: "Chair", stock: 2, priceCents: 12500, currency: "USD" }];
       const lowStock = [{ ...inventory[0], threshold: 5 }];
-      const outOfStock = [{ id: 9, name: "Lamp", priceCents: 5000 }];
+      const outOfStock = [{ id: 9, name: "Lamp", priceCents: 5000, currency: "USD" }];
       const fetchMock = vi.fn<typeof fetch>()
         .mockResolvedValueOnce(response(inventory))
         .mockResolvedValueOnce(response(lowStock))

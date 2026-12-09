@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import type { AdminOrderListResponse } from "@shared/routes";
 import { fetchAdminOrders } from "@/api/admin";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
+import { formatMoney } from "@shared/currency";
 
 const STATUS_COLORS: Record<string, string> = {
   Delivered:  "bg-green-100  text-green-800  dark:bg-green-900/30  dark:text-green-400",
@@ -62,7 +63,7 @@ export function OverviewTab() {
         },
         {
           label: "Inventory Value",
-          value: `$${(stats.totalInventoryValue / 100).toLocaleString()}`,
+          value: "Varies by currency",
           icon: DollarSign,
           change: "Total stock value",
           up: true,
@@ -187,7 +188,7 @@ export function OverviewTab() {
                     <p className="text-xs text-muted-foreground">{order.user.name}</p>
                   </div>
                   <span className="font-mono text-sm font-semibold shrink-0">
-                    ${(order.total / 100).toFixed(0)}
+                    {formatMoney(order.total, order.currency)}
                   </span>
                 </div>
               ))
@@ -206,7 +207,7 @@ export function OverviewTab() {
             <h3 className="font-semibold">Inventory</h3>
             {stats && (
               <span className="text-xs text-muted-foreground font-mono">
-                ${(stats.totalInventoryValue / 100).toLocaleString()}
+                Prices by currency
               </span>
             )}
           </div>
@@ -246,7 +247,7 @@ export function OverviewTab() {
                         {product.stock === 0 ? "Out" : `${product.stock}`}
                       </p>
                       <p className="text-[10px] text-muted-foreground font-mono">
-                        ${(product.price / 100).toFixed(0)}
+                        {formatMoney(product.price, product.currency)}
                       </p>
                     </div>
                   </div>

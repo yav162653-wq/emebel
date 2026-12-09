@@ -9,12 +9,14 @@ import {
   fetchAdminOutOfStock,
 } from "@/api/admin";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
+import { formatMoney } from "@shared/currency";
 
 type InventoryTableItem = {
   id: number;
   name: string;
   stock: number;
   priceCents: number;
+  currency: string;
   threshold?: number;
 };
 
@@ -78,7 +80,7 @@ function InventoryTable({
                     )}
                   </td>
                   <td className="px-5 py-3 text-right font-mono">
-                    ${(item.priceCents / 100).toFixed(2)}
+                    {formatMoney(item.priceCents, item.currency)}
                   </td>
                 </tr>
               ))}

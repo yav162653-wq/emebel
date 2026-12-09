@@ -15,6 +15,7 @@ import { OrdersTab } from "./sections/OrdersTab";
 import { WishlistTab } from "./sections/WishlistTab";
 import { AccountSettingsTab } from "./sections/AccountSettingsTab";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
+import { formatMoney } from "@shared/currency";
 import { fetchMyOrders } from "@/api/commerce";
 import { changePassword, requestAccountLink, updateProfile } from "@/api/account";
 
@@ -98,7 +99,16 @@ export default function AccountPage() {
   });
 
   const wishlistProducts = products?.filter((p) => wishlistIds.includes(p.id)) ?? [];
-  const totalSpent = orders.reduce((sum, order) => sum + order.total, 0);
+  const totalByCurrency = new Map<string, number>();
+  for (const order of orders) {
+    totalByCurrency.set(
+      order.currency,
+      (totalByCurrency.get(order.currency) ?? 0) + order.total,
+    );
+  }
+  const totalSpent = Array.from(totalByCurrency, ([currency, amount]) =>
+    formatMoney(amount, currency),
+  ).join(" · ");
   const wishlistDataError = wishlistError || productsError;
   const retryWishlistData = async () => {
     const retries = [];

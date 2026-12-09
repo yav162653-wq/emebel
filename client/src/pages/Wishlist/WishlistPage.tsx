@@ -12,6 +12,7 @@ import { PremiumButton } from "@/shared/components/PremiumButton";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Product } from "@shared/schema";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
+import { formatMoney } from "@shared/currency";
 
 function WishlistCard({ product, index }: { product: Product; index: number }) {
   const { t } = useTranslation();
@@ -20,11 +21,7 @@ function WishlistCard({ product, index }: { product: Product; index: number }) {
   const { setCartDrawerOpen } = useFurnitureStore();
   const { toast } = useToast();
 
-  const formattedPrice = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0,
-  }).format(product.price / 100);
+  const formattedPrice = formatMoney(product.price, product.currency);
 
   const isOutOfStock = product.stock === 0;
 

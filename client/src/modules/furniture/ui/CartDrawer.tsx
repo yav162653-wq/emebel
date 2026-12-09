@@ -12,6 +12,7 @@ import { ArrowRight, Minus, Package, Plus, ShoppingBag, Truck, X } from "lucide-
 import { useEffect } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
+import { formatMoney, SHOPIFY_CHECKOUT_CURRENCY } from "@shared/currency";
 
 const FREE_SHIPPING_THRESHOLD = 50000;
 
@@ -21,6 +22,8 @@ export function CartDrawer() {
   const {
     items,
     total,
+    currency,
+    hasMixedCurrencies,
     removeFromCart,
     updateQuantity,
     isUpdating,
@@ -30,11 +33,13 @@ export function CartDrawer() {
   } = useCart();
 
   const cartCount = items.reduce((sum, item) => sum + item.quantity, 0);
-  const shipping = total >= FREE_SHIPPING_THRESHOLD ? 0 : 2900;
+  const canCheckout = !hasMixedCurrencies && currency === SHOPIFY_CHECKOUT_CURRENCY;
+  const displayCurrency = currency ?? SHOPIFY_CHECKOUT_CURRENCY;
+  const shipping = canCheckout && total < FREE_SHIPPING_THRESHOLD ? 2900 : 0;
   const grandTotal = total + shipping;
   const remaining = Math.max(FREE_SHIPPING_THRESHOLD - total, 0);
-  const shippingProgress = Math.min((total / FREE_SHIPPING_THRESHOLD) * 100, 100);
-  const freeShipping = total >= FREE_SHIPPING_THRESHOLD;
+  const shippingProgress = canCheckout ? Math.min((total / FREE_SHIPPING_THRESHOLD) * 100, 100) : 0;
+  const freeShipping = canCheckout && total >= FREE_SHIPPING_THRESHOLD;
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -65,7 +70,7 @@ export function CartDrawer() {
         </SheetHeader>
 
         {/* Free Shipping Progress */}
-        {items.length > 0 && (
+        {items.length > 0 && canCheckout && (
           <div className="px-6 py-3 border-b bg-secondary/20 shrink-0">
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-1.5 text-xs">
@@ -80,7 +85,7 @@ export function CartDrawer() {
                   </motion.span>
                 ) : (
                   <span className="text-muted-foreground">
-                    {t("cart.freeShippingProgress", { amount: `$${(remaining / 100).toFixed(0)}` }).replace("<b>", "").replace("</b>", "")}
+                    {t("cart.freeShippingProgress", { amount: formatMoney(remaining, displayCurrency) }).replace("<b>", "").replace("</b>", "")}
                   </span>
                 )}
               </div>
@@ -184,7 +189,7 @@ export function CartDrawer() {
                         </div>
 
                         <span className="font-mono text-sm font-semibold">
-                          ${((item.product.price * item.quantity) / 100).toFixed(0)}
+                          {formatMoney(item.product.price * item.quantity, item.product.currency)}
                         </span>
                       </div>
                     </div>
@@ -206,30 +211,48 @@ export function CartDrawer() {
         {/* Footer */}
         {items.length > 0 && (
           <div className="shrink-0 border-t p-6 space-y-4">
+            {hasMixedCurrencies && (
+              <p role="alert" className="text-sm text-destructive">
+                Products in different currencies cannot be checked out together.
+              </p>
+            )}
+            {!hasMixedCurrencies && !canCheckout && (
+              <p role="alert" className="text-sm text-destructive">
+                Checkout is currently available for USD products only.
+              </p>
+            )}
             <div className="space-y-2">
               <div className="flex justify-between text-sm text-muted-foreground">
                 <span>{t("cart.subtotal")} ({cartCount} {t("cart.items", { count: cartCount })})</span>
-                <span className="font-mono">${(total / 100).toFixed(2)}</span>
+                <span className="font-mono">{hasMixedCurrencies ? "—" : formatMoney(total, displayCurrency)}</span>
               </div>
-              <div className="flex justify-between text-sm text-muted-foreground">
-                <span>{t("cart.shipping")}</span>
-                <span className="font-mono">
-                  {shipping === 0 ? (
-                    <span className="text-green-600 dark:text-green-400 font-semibold">{t("cart.free")}</span>
-                  ) : `$${(shipping / 100).toFixed(2)}`}
-                </span>
-              </div>
-              <Separator />
-              <div className="flex justify-between font-semibold text-foreground">
-                <span>{t("cart.total")}</span>
-                <span className="font-mono text-lg">${(grandTotal / 100).toFixed(2)}</span>
-              </div>
+              {canCheckout && (
+                <>
+                  <div className="flex justify-between text-sm text-muted-foreground">
+                    <span>{t("cart.shipping")}</span>
+                    <span className="font-mono">
+                      {shipping === 0 ? (
+                        <span className="text-green-600 dark:text-green-400 font-semibold">{t("cart.free")}</span>
+                      ) : formatMoney(shipping, displayCurrency)}
+                    </span>
+                  </div>
+                  <Separator />
+                  <div className="flex justify-between font-semibold text-foreground">
+                    <span>{t("cart.total")}</span>
+                    <span className="font-mono text-lg">{formatMoney(grandTotal, displayCurrency)}</span>
+                  </div>
+                </>
+              )}
             </div>
-            <Link href="/checkout" onClick={() => setCartDrawerOpen(false)}>
+            {canCheckout ? <Link href="/checkout" onClick={() => setCartDrawerOpen(false)}>
               <PremiumButton className="w-full" size="lg" data-testid="button-checkout">
                 {t("cart.checkout")} <ArrowRight className="ml-2 h-4 w-4" />
               </PremiumButton>
-            </Link>
+            </Link> : (
+              <PremiumButton className="w-full" size="lg" disabled data-testid="button-checkout">
+                {t("cart.checkout")} <ArrowRight className="ml-2 h-4 w-4" />
+              </PremiumButton>
+            )}
             <button
               onClick={() => setCartDrawerOpen(false)}
               className="w-full text-center text-sm text-muted-foreground hover:text-foreground transition-colors"

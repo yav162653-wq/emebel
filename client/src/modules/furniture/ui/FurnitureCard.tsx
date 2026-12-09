@@ -40,7 +40,7 @@ export function FurnitureCardView({
   const [imgFailed, setImgFailed] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
-  const formattedPrice = formatProductPrice(product.price);
+  const formattedPrice = formatProductPrice(product.price, product.currency);
 
   const isLowStock = product.stock > 0 && product.stock <= 5;
   const isOutOfStock = product.stock === 0;

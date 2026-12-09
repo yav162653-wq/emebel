@@ -8,6 +8,7 @@ import type {
 import type { StoreSettingsRepository } from "../domain/store-settings.repository";
 
 const EMPTY_SETTINGS: StoreSettings = {
+  baseCurrency: "UZS",
   storeName: null,
   contactPhone: null,
   contactEmail: null,
@@ -19,6 +20,7 @@ const EMPTY_SETTINGS: StoreSettings = {
 
 function publicFields(settings: StoreSettings): PublicStoreSettings {
   return {
+    baseCurrency: settings.baseCurrency,
     storeName: settings.storeName,
     contactPhone: settings.contactPhone,
     contactEmail: settings.contactEmail,

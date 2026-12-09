@@ -28,6 +28,7 @@ const product: Product = {
   name: "Test Chair",
   description: "A resilient chair",
   price: 189000,
+  currency: "USD",
   category: "Seating",
   image: "https://example.com/chair.jpg",
   stock: 3,

@@ -7,10 +7,12 @@ import type {
   ShopifyProduct,
 } from "../domain/shopify.entity";
 import type { ShopifyCheckoutDto } from "./shopify.dto";
+import { SHOPIFY_CHECKOUT_CURRENCY } from "../../../../shared/currency";
 
 export interface ShopifyServiceDependencies {
   productCatalog: ProductCatalogRepository;
   storefront: ShopifyStorefrontGateway;
+  productCurrencyEnabled?: boolean;
 }
 
 function normalizeName(value: string) {
@@ -78,12 +80,30 @@ function buildCartLines(items: CheckoutItem[], shopifyProducts: ShopifyProduct[]
 export function createShopifyService({
   productCatalog,
   storefront,
+  productCurrencyEnabled = false,
 }: ShopifyServiceDependencies) {
   return {
     async createCheckoutUrl(dto: ShopifyCheckoutDto): Promise<string> {
       const productIds = Array.from(new Set(dto.items.map((item) => item.productId)));
       const products = await productCatalog.findProductsByIds(productIds);
       const checkoutItems = buildCheckoutItems(dto, products);
+      const unsupportedCurrency = checkoutItems.find(
+        ({ product }) => product.currency !== SHOPIFY_CHECKOUT_CURRENCY,
+      );
+      if (unsupportedCurrency) {
+        if (!productCurrencyEnabled) {
+          throw new AppError(
+            "Checkout for non-USD products is disabled",
+            409,
+            "PRODUCT_CURRENCY_DISABLED",
+          );
+        }
+        throw new AppError(
+          `Shopify checkout does not support ${unsupportedCurrency.product.currency} products yet`,
+          409,
+          "SHOPIFY_CURRENCY_UNSUPPORTED",
+        );
+      }
       const shopifyProducts = await storefront.getProducts();
       const lines = buildCartLines(checkoutItems, shopifyProducts);
 

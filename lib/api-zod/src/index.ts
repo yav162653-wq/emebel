@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { isCurrencyCode } from "../../../shared/currency";
+
+export const currencySchema = z.string().refine(isCurrencyCode, "Unsupported ISO 4217 currency");
 
 export const adminRoleSchema = z.enum([
   "admin",
@@ -183,6 +186,7 @@ export const identityRecoveryVerifyResponseSchema = z.object({
 
 export const storeSettingsUpdateSchema = z.object({
   storeName: z.string().trim().min(1).max(120),
+  baseCurrency: currencySchema,
   contactPhone: z.string().trim().max(40),
   contactEmail: z.string().trim().max(254).email().or(z.literal("")),
   businessAddress: z.string().trim().max(300),
@@ -200,6 +204,7 @@ export const storeSettingsUpdateSchema = z.object({
 
 export const publicStoreSettingsResponseSchema = z.object({
   storeName: z.string().nullable(),
+  baseCurrency: currencySchema,
   contactPhone: z.string().nullable(),
   contactEmail: z.string().nullable(),
   businessAddress: z.string().nullable(),
@@ -271,6 +276,7 @@ export const productResponseSchema = z.object({
   name: z.string(),
   description: z.string(),
   price: z.number().int().max(Number.MAX_SAFE_INTEGER),
+  currency: currencySchema,
   category: z.string(),
   image: z.string(),
   stock: z.number().int(),
@@ -317,6 +323,7 @@ export const orderItemResponseSchema = z.object({
   productId: z.number().int().positive(),
   name: z.string(),
   price: z.number().int().max(Number.MAX_SAFE_INTEGER),
+  currency: currencySchema,
   quantity: z.number().int().positive(),
   image: z.string(),
 });
@@ -325,6 +332,7 @@ export const orderResponseSchema = z.object({
   id: z.number().int().positive(),
   userId: z.number().int().positive(),
   total: z.number().int().max(Number.MAX_SAFE_INTEGER),
+  currency: currencySchema,
   status: z.string(),
   address: z.string(),
   createdAt: z.string().datetime(),
@@ -347,6 +355,7 @@ export const orderListEntryResponseSchema = orderResponseSchema.extend({
       id: z.number().int().positive(),
       name: z.string(),
       price: z.number().int().max(Number.MAX_SAFE_INTEGER),
+      currency: currencySchema,
       quantity: z.number().int().positive(),
       image: z.string(),
     }),
@@ -378,6 +387,7 @@ export const adminInventoryItemSchema = z.object({
   name: z.string(),
   stock: z.number().int().nonnegative(),
   priceCents: z.number().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  currency: currencySchema,
 });
 
 export const adminLowStockItemSchema = adminInventoryItemSchema.extend({
@@ -388,6 +398,7 @@ export const adminOutOfStockItemSchema = z.object({
   id: z.number().int().positive(),
   name: z.string(),
   priceCents: z.number().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  currency: currencySchema,
 });
 
 export const adminUserResponseSchema = z.object({
@@ -433,11 +444,13 @@ export const adminCustomerOrderSchema = z.object({
   id: z.number().int().positive(),
   status: z.string(),
   total: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  currency: currencySchema,
   createdAt: z.string().datetime(),
   items: z.array(z.object({
     productId: z.number().int().positive(),
     quantity: z.number().int().positive(),
     price: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+    currency: currencySchema,
   })),
 });
 
@@ -446,12 +459,14 @@ export const adminCustomerOrdersResponseSchema = z.array(adminCustomerOrderSchem
 export const adminProductUpdateSchema = z.object({
   stock: z.number().int().min(0).optional(),
   price: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+  currency: currencySchema.optional(),
 });
 
 export const adminProductCreateSchema = z.object({
   name: z.string().trim().min(1).max(200),
   description: z.string().trim().min(1).max(2000),
-  priceCents: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  price: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  currency: currencySchema,
   category: z.enum(["Seating", "Tables", "Lighting", "Storage", "Bedroom", "Outdoor", "Decor"]),
   image: z.string().url(),
   stock: z.number().int().min(0),

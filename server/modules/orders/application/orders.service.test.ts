@@ -14,6 +14,7 @@ const product: OrderProductSnapshot = {
   id: 7,
   name: "Oak Chair",
   price: 120,
+  currency: "USD",
   image: "chair.jpg",
   stock: 5,
 };
@@ -34,7 +35,12 @@ function createHarness({
   existingOrder?: Order | null;
   transactionExistingOrder?: Order | null;
 } = {}) {
-  const createInputs: Array<{ userId: number; total: number; items: CreateOrderInput["items"] }> = [];
+  const createInputs: Array<{
+    userId: number;
+    total: number;
+    currency: string;
+    items: CreateOrderInput["items"];
+  }> = [];
   let catalogCalls = 0;
   let transactionCalls = 0;
 
@@ -43,11 +49,17 @@ function createHarness({
     reserveStock: async (productId, quantity) =>
       products.some((item) => item.id === productId && item.stock >= quantity),
     async createOrder(userId, input, key, hash) {
-      createInputs.push({ userId, total: input.total, items: input.items });
+      createInputs.push({
+        userId,
+        total: input.total,
+        currency: input.currency,
+        items: input.items,
+      });
       return {
         id: 11,
         userId,
         total: input.total,
+        currency: input.currency,
         status: "Processing",
         address: input.address,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
@@ -85,7 +97,7 @@ function createHarness({
   const productCatalog: ProductCatalogRepository = {
     async findOrderProducts(productIds) {
       catalogCalls += 1;
-      assert.deepEqual(productIds, [7]);
+      assert.equal(new Set(productIds).size, productIds.length);
       return products;
     },
   };
@@ -104,6 +116,7 @@ test("application creates orders from catalog prices and snapshots", async () =>
   const order = await harness.service.createOrder(42, dto, idempotencyKey);
 
   assert.equal(order.total, 240);
+  assert.equal(order.currency, "USD");
   assert.deepEqual(order.items.map(({ productId, name, price, quantity, image }) => ({
     productId,
     name,
@@ -120,14 +133,42 @@ test("application creates orders from catalog prices and snapshots", async () =>
   assert.deepEqual(harness.createInputs, [{
     userId: 42,
     total: 240,
+    currency: "USD",
     items: [{
       productId: 7,
       name: "Oak Chair",
       price: 120,
+      currency: "USD",
       quantity: 2,
       image: "chair.jpg",
     }],
   }]);
+});
+
+test("application rejects mixed-currency orders before stock reservation", async () => {
+  const harness = createHarness({
+    products: [product, {
+      ...product,
+      id: 8,
+      currency: "UZS",
+    }],
+  });
+  const mixedOrder: CreateOrderDto = {
+    address: "12 Oak Street",
+    items: [
+      { productId: 7, quantity: 1 },
+      { productId: 8, quantity: 1 },
+    ],
+  };
+
+  await assert.rejects(
+    harness.service.createOrder(42, mixedOrder, idempotencyKey),
+    (error: unknown) =>
+      error instanceof ValidationError
+      && error.message === "Products with different currencies cannot be checked out together",
+  );
+  assert.equal(harness.transactionCalls(), 0);
+  assert.deepEqual(harness.createInputs, []);
 });
 
 test("idempotent replay happens before catalog lookup", async () => {
@@ -135,6 +176,7 @@ test("idempotent replay happens before catalog lookup", async () => {
     id: 11,
     userId: 42,
     total: 240,
+    currency: "USD",
     status: "Processing",
     address: dto.address,
     createdAt: new Date("2026-01-01T00:00:00.000Z"),
@@ -156,6 +198,7 @@ test("idempotent retry found in the transaction succeeds after catalog stock is 
     id: 11,
     userId: 42,
     total: 240,
+    currency: "USD",
     status: "Processing",
     address: dto.address,
     createdAt: new Date("2026-01-01T00:00:00.000Z"),

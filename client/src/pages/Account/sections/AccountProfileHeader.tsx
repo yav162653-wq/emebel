@@ -14,7 +14,7 @@ interface AccountProfileHeaderProps {
   wishlistCount: number;
   wishlistLoading: boolean;
   wishlistError: boolean;
-  totalSpent: number;
+  totalSpent: string;
   onLogout: () => void;
 }
 
@@ -71,7 +71,7 @@ export function AccountProfileHeader({
           </div>
           <div className="text-center">
             <p className="font-bold text-foreground">
-              {ordersLoading || ordersError ? "—" : `$${(totalSpent / 100).toFixed(0)}`}
+              {ordersLoading || ordersError ? "—" : totalSpent || "—"}
             </p>
             <p className="text-xs text-muted-foreground">{t("account.totalSpent")}</p>
           </div>
