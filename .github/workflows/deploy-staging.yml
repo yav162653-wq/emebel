@@ -135,8 +135,15 @@ jobs:
           test -n "$valkey_container"
           test "$(sudo docker inspect -f '{{.State.Health.Status}}' "$valkey_container")" = healthy
 
-          "${compose[@]}" --profile migrate build --no-cache --pull --build-arg "DEPLOY_SHA=${deploy_sha}" app migrate
-          "${compose[@]}" --profile migrate run --rm migrate
+          deploy_log="$artifact_dir/deploy.log"
+          if ! "${compose[@]}" --profile migrate build --no-cache --pull --build-arg "DEPLOY_SHA=${deploy_sha}" app migrate >"$deploy_log" 2>&1; then
+            echo "Staging image build failed." >&2
+            exit 1
+          fi
+          if ! "${compose[@]}" --profile migrate run --rm migrate >>"$deploy_log" 2>&1; then
+            echo "Staging migrations failed." >&2
+            exit 1
+          fi
 
           old_app_container="$(
             sudo docker ps --quiet \
@@ -146,16 +153,31 @@ jobs:
           if [[ -n "$old_app_container" ]]; then
             sudo docker rm -f "$old_app_container"
           fi
-          "${compose[@]}" up -d --no-deps --force-recreate app
+          live_sha=""
+          for attempt in $(seq 1 3); do
+            "${compose[@]}" up -d --no-deps --force-recreate app
 
-          app_container="$("${compose[@]}" ps -q app)"
-          if [[ -z "$app_container" ]]; then
-            echo "Staging app container was not found after deployment." >&2
-            exit 1
-          fi
-          running_sha="$(sudo docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$app_container")"
-          if [[ "$running_sha" != "$deploy_sha" ]]; then
-            echo "Staging is serving a stale app image (expected ${deploy_sha}, found ${running_sha:-none})." >&2
+            app_container="$("${compose[@]}" ps -q app)"
+            if [[ -z "$app_container" ]]; then
+              echo "Staging app container was not found after deployment." >&2
+              exit 1
+            fi
+            if revision_output="$(sudo bash "$release_dir/script/deployment/verify-live-revision.sh" "$deploy_sha" "$app_container" 2>&1)"; then
+              printf '%s\n' "$revision_output"
+              live_sha="$(sed -n 's/^LIVE_SHA=//p' <<< "$revision_output" | tail -n 1)"
+              break
+            fi
+
+            printf '%s\n' "$revision_output" >&2
+            if [[ "$attempt" -eq 3 ]]; then
+              echo "Staging app revision did not match after 3 deployment attempts." >&2
+              exit 1
+            fi
+            echo "REVISION_RETRY=$((attempt + 1))/3"
+            sleep 5
+          done
+          if [[ "$live_sha" != "$deploy_sha" ]]; then
+            echo "Staging app revision verification did not return the deployed SHA." >&2
             exit 1
           fi
 
@@ -172,6 +194,20 @@ jobs:
             echo "Staging did not become healthy; inspect the staging app logs." >&2
             exit 1
           fi
+
+          app_container="$("${compose[@]}" ps -q app)"
+          if [[ -z "$app_container" ]]; then
+            echo "Staging app container disappeared after readiness checks." >&2
+            exit 1
+          fi
+          final_revision_output="$(sudo bash "$release_dir/script/deployment/verify-live-revision.sh" "$deploy_sha" "$app_container")"
+          printf '%s\n' "$final_revision_output"
+          live_sha="$(sed -n 's/^LIVE_SHA=//p' <<< "$final_revision_output" | tail -n 1)"
+          if [[ "$live_sha" != "$deploy_sha" ]]; then
+            echo "Staging live revision changed after readiness checks." >&2
+            exit 1
+          fi
+          echo "DEPLOYED_LIVE_SHA=$live_sha"
           REMOTE
           SSM_BASH
           SSM_COMMAND
@@ -204,11 +240,22 @@ jobs:
               status="$(jq -r '.Status' <<< "$invocation")"
               details="$(jq -r '.StatusDetails // ""' <<< "$invocation")"
               if [[ "$status" == "Success" ]]; then
-                echo "SSM deployment command succeeded."
+                command_output="$(jq -r '.StandardOutputContent // ""' <<< "$invocation")"
+                live_sha="$(sed -n 's/^DEPLOYED_LIVE_SHA=//p' <<< "$command_output" | tail -n 1)"
+                if [[ "$live_sha" != "$DEPLOY_SHA" ]]; then
+                  echo "::error::SSM reported success but live SHA was '${live_sha:-missing}' (expected $DEPLOY_SHA)."
+                  exit 1
+                fi
+                grep '^REVISION_RETRY=' <<< "$command_output" || true
+                echo "SSM deployment command succeeded; live SHA is $live_sha."
                 exit 0
               fi
               case "$status" in
                 Failed|Cancelled|TimedOut|Cancelling|Undeliverable|Terminated|DeliveryTimedOut|ExecutionTimedOut|InvalidPlatform|AccessDenied|NoInstancesInTag)
+                  diagnostic="$(jq -r '[.StandardOutputContent // "", .StandardErrorContent // ""] | join("\n")' <<< "$invocation" | grep -E '^Live app revision mismatch: expected [0-9a-f]{40}, found .+\.$' | tail -n 1 || true)"
+                  if [[ -n "$diagnostic" ]]; then
+                    echo "::error::$diagnostic"
+                  fi
                   echo "::error::SSM deployment ended with status $status ($details)."
                   exit 1
                   ;;

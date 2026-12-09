@@ -1,0 +1,2 @@
+/script/deployment/verify-live-revision.sh text eol=lf
+/script/test-live-revision.sh text eol=lf
