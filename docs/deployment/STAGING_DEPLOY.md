@@ -54,8 +54,11 @@ explicitly. Do not enable it until the following are complete:
    any Critical or High findings. This basic ECR scan covers supported OS
    package vulnerabilities; it does not replace application dependency or
    source-code scanning.
-5. In a separate approved account-audit stack, enable a multi-Region CloudTrail
-   management-event trail with log-file validation and 365-day S3 retention.
+5. Deploy the separately reviewed `infrastructure/aws/staging-cloudtrail-audit.yml`
+   stack from the staging account's `ap-southeast-2` CloudTrail home Region.
+   Confirm the multi-Region trail, log-file validation, SSE-KMS delivery, and
+   365-day S3 lifecycle retention before proceeding. See
+   `docs/deployment/STAGING_CLOUDTRAIL.md`.
 6. Confirm the GitHub OIDC role can still send and inspect SSM commands and now
    has the scoped ECR push policy. Confirm the staging runtime role has no
    production backup bucket access.

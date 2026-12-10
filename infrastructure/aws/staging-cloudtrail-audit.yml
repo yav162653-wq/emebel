@@ -1,0 +1,220 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Durable multi-Region staging management-event audit trail with a retained, KMS-encrypted log bucket.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    arch: CloudTrail multi-Region mgmt events -> dedicated versioned S3 bucket; SSE-KMS; 365-day lifecycle
+    must:
+      - Keep STAGING_DEPLOY_ENABLED=false until this trail is deployed and verified
+      - Retain the trail, bucket, bucket policy, and KMS key when the stack is deleted or replaced
+      - Keep CloudTrail delivery scoped to this trail ARN and account
+    ref:
+      - at: docs/deployment/STAGING_CLOUDTRAIL.md
+        has: staging audit trail purpose, deployment order, retention, and operational constraints
+        scope: this stack
+
+Parameters:
+  CloudTrailTrailName:
+    Type: String
+    Default: emebel-staging-audit
+    MinLength: 3
+    MaxLength: 128
+    AllowedPattern: "^[A-Za-z0-9._-]+$"
+    Description: Name of the multi-Region staging CloudTrail trail.
+
+Resources:
+  CloudTrailLogBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Dedicated, versioned audit-log destination; SSE-KMS, public access block, TLS-only policy, and lifecycle expiry limit exposure and unbounded storage.
+        must:
+          - Keep public access blocked and HTTPS-only
+          - Keep versioning enabled and expire current logs after 365 days
+          - Retain the bucket when the stack is deleted or replaced
+        mutable: change-with-constraints
+        mutability:
+          BucketEncryption: review-required
+          LifecycleConfiguration: review-required
+          VersioningConfiguration: review-required
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !GetAtt CloudTrailKmsKey.Arn
+            BucketKeyEnabled: true
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireCurrentCloudTrailLogsAfter365Days
+            Status: Enabled
+            Prefix: AWSLogs/
+            ExpirationInDays: 365
+            NoncurrentVersionExpirationInDays: 1
+          - Id: RemoveExpiredCloudTrailDeleteMarkers
+            Status: Enabled
+            Prefix: AWSLogs/
+            ExpiredObjectDeleteMarker: true
+
+  CloudTrailLogBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Allows only this account's CloudTrail service to validate the bucket and deliver logs; the explicit TLS deny protects all bucket access.
+        must:
+          - Keep delivery restricted to the configured trail ARN and account
+          - Keep the aws:SecureTransport deny on the bucket and its objects
+          - Retain the policy with the bucket so a retained trail can continue delivery
+    Properties:
+      Bucket: !Ref CloudTrailLogBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowCloudTrailBucketAclCheck
+            Effect: Allow
+            Principal:
+              Service: cloudtrail.amazonaws.com
+            Action: s3:GetBucketAcl
+            Resource: !GetAtt CloudTrailLogBucket.Arn
+            Condition:
+              StringEquals:
+                aws:SourceArn: !Sub "arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/${CloudTrailTrailName}"
+          - Sid: AllowCloudTrailLogDelivery
+            Effect: Allow
+            Principal:
+              Service: cloudtrail.amazonaws.com
+            Action: s3:PutObject
+            Resource: !Sub "${CloudTrailLogBucket.Arn}/AWSLogs/${AWS::AccountId}/*"
+            Condition:
+              StringEquals:
+                s3:x-amz-acl: bucket-owner-full-control
+                aws:SourceArn: !Sub "arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/${CloudTrailTrailName}"
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource:
+              - !GetAtt CloudTrailLogBucket.Arn
+              - !Sub "${CloudTrailLogBucket.Arn}/*"
+            Condition:
+              Bool:
+                aws:SecureTransport: false
+
+  CloudTrailKmsKey:
+    Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Customer-managed key encrypts delivered CloudTrail logs; key policy limits service use to this account and trail encryption context.
+        must:
+          - Preserve the key while retained audit objects depend on it
+          - Keep CloudTrail encryption-context and caller-account restrictions
+          - Keep automatic key rotation enabled
+        mutable: change-with-constraints
+        mutability:
+          KeyPolicy: review-required
+    Properties:
+      Description: !Sub "KMS key for ${CloudTrailTrailName} audit logs"
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: EnableAccountIamPermissions
+            Effect: Allow
+            Principal:
+              AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:root"
+            Action: kms:*
+            Resource: "*"
+          - Sid: AllowCloudTrailToEncryptLogs
+            Effect: Allow
+            Principal:
+              Service: cloudtrail.amazonaws.com
+            Action: kms:GenerateDataKey*
+            Resource: "*"
+            Condition:
+              StringEquals:
+                aws:SourceArn: !Sub "arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/${CloudTrailTrailName}"
+              StringLike:
+                kms:EncryptionContext:aws:cloudtrail:arn: !Sub "arn:${AWS::Partition}:cloudtrail:*:${AWS::AccountId}:trail/${CloudTrailTrailName}"
+          - Sid: AllowCloudTrailToDecryptLogs
+            Effect: Allow
+            Principal:
+              Service: cloudtrail.amazonaws.com
+            Action: kms:Decrypt
+            Resource: "*"
+          - Sid: AllowCloudTrailToDescribeKey
+            Effect: Allow
+            Principal:
+              Service: cloudtrail.amazonaws.com
+            Action: kms:DescribeKey
+            Resource: "*"
+            Condition:
+              StringEquals:
+                aws:SourceArn: !Sub "arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/${CloudTrailTrailName}"
+
+  CloudTrailKmsAlias:
+    Type: AWS::KMS::Alias
+    Properties:
+      AliasName: !Sub "alias/${AWS::StackName}-cloudtrail"
+      TargetKeyId: !Ref CloudTrailKmsKey
+
+  StagingMultiRegionCloudTrail:
+    Type: AWS::CloudTrail::Trail
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    DependsOn:
+      - CloudTrailLogBucketPolicy
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Durable account-wide audit history complements the limited Event History; one multi-Region management trail captures read/write control-plane activity and validates delivered log files.
+        must:
+          - Keep multi-Region and global-service-event capture enabled
+          - Keep management read/write events and log-file validation enabled
+          - Keep SSE-KMS encryption and the dedicated retained S3 destination
+          - Retain the trail when the stack is deleted or replaced
+        mutable: change-with-constraints
+        mutability:
+          IsMultiRegionTrail: must-never-change
+          IncludeGlobalServiceEvents: must-never-change
+          EnableLogFileValidation: must-never-change
+          KmsKeyId: review-required
+          S3BucketName: review-required
+    Properties:
+      TrailName: !Ref CloudTrailTrailName
+      IsLogging: true
+      IsMultiRegionTrail: true
+      IncludeGlobalServiceEvents: true
+      EnableLogFileValidation: true
+      KMSKeyId: !GetAtt CloudTrailKmsKey.Arn
+      S3BucketName: !Ref CloudTrailLogBucket
+      EventSelectors:
+        - IncludeManagementEvents: true
+          ReadWriteType: All
+
+Outputs:
+  CloudTrailTrailArn:
+    Description: ARN of the retained multi-Region staging audit trail.
+    Value: !GetAtt StagingMultiRegionCloudTrail.Arn
+  CloudTrailLogBucketName:
+    Description: Name of the dedicated retained CloudTrail log bucket.
+    Value: !Ref CloudTrailLogBucket
+  CloudTrailKmsKeyArn:
+    Description: ARN of the retained customer-managed key encrypting trail logs.
+    Value: !GetAtt CloudTrailKmsKey.Arn
