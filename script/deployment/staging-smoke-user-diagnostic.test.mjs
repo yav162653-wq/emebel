@@ -12,6 +12,7 @@ import test from "node:test";
 import {
   buildEncryptedQueryCommand,
   encryptCredentials,
+  formatStatusSummary,
   parseDatabaseStatus,
   validateConfiguration,
 } from "./staging-smoke-user-diagnostic.mjs";
@@ -21,14 +22,12 @@ test("requires the explicitly disabled deploy gate and pinned staging target", (
     STAGING_AWS_ACCOUNT_ID: "203376972075",
     STAGING_AWS_REGION: "ap-southeast-2",
     STAGING_EC2_INSTANCE_ID: "i-032f85b01a837622e",
-    STAGING_DEPLOY_LOG_GROUP: "/emebel/staging/deploy",
     STAGING_DEPLOY_ENABLED: "false",
   };
   assert.deepEqual(validateConfiguration(configuration), {
     account: "203376972075",
     region: "ap-southeast-2",
     instanceId: "i-032f85b01a837622e",
-    logGroup: "/emebel/staging/deploy",
   });
   assert.throws(
     () => validateConfiguration({ ...configuration, STAGING_DEPLOY_ENABLED: "true" }),
@@ -57,6 +56,20 @@ test("parses only non-sensitive staging account and password status fields", () 
     () => parseDatabaseStatus("username=private\n"),
     /invalid status report/,
   );
+});
+
+test("formats diagnostic booleans for the restricted workflow summary", () => {
+  const report = formatStatusSummary({
+    found: true,
+    active: false,
+    localCredential: true,
+    passwordMatch: false,
+  });
+  assert.match(report, /User found: true/);
+  assert.match(report, /Account active: false/);
+  assert.match(report, /Local credential present: true/);
+  assert.match(report, /Configured password matches: false/);
+  assert.doesNotMatch(report, /private-user|password-hash/i);
 });
 
 test("encrypts username and password for the ephemeral staging public key", () => {

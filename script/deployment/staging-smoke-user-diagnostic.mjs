@@ -1,6 +1,7 @@
 import { constants, createCipheriv, publicEncrypt, randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import {
+  appendFileSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -32,6 +33,18 @@ export function parseDatabaseStatus(output) {
         ? false
         : null,
   };
+}
+
+export function formatStatusSummary(status) {
+  return [
+    "## Staging smoke-user diagnostic",
+    "",
+    `- User found: ${status.found}`,
+    `- Account active: ${status.active ?? "not_applicable"}`,
+    `- Local credential present: ${status.localCredential ?? "not_applicable"}`,
+    `- Configured password matches: ${status.passwordMatch ?? "not_applicable"}`,
+    "",
+  ].join("\n");
 }
 
 export function encryptCredentials(username, password, publicKeyPath) {
@@ -88,16 +101,12 @@ function runProcess(command, args, options = {}) {
   return result.stdout;
 }
 
-function sendSsmCommand({ region, instanceId, logGroup, comment, command, temporaryDirectory }) {
+function sendSsmCommand({ region, instanceId, comment, command, temporaryDirectory }) {
   const requestPath = join(temporaryDirectory, "ssm-request.json");
   const input = {
     InstanceIds: [instanceId],
     DocumentName: "AWS-RunShellScript",
     Parameters: { commands: [command], executionTimeout: ["180"] },
-    CloudWatchOutputConfig: {
-      CloudWatchOutputEnabled: true,
-      CloudWatchLogGroupName: logGroup,
-    },
     TimeoutSeconds: 240,
     Comment: comment,
   };
@@ -173,23 +182,23 @@ export function validateConfiguration(environment) {
   const account = requiredEnvironment(environment, "STAGING_AWS_ACCOUNT_ID");
   const region = requiredEnvironment(environment, "STAGING_AWS_REGION");
   const instanceId = requiredEnvironment(environment, "STAGING_EC2_INSTANCE_ID");
-  const logGroup = requiredEnvironment(environment, "STAGING_DEPLOY_LOG_GROUP");
   if (
     account !== "203376972075" ||
     region !== "ap-southeast-2" ||
-    instanceId !== "i-032f85b01a837622e" ||
-    logGroup !== "/emebel/staging/deploy"
+    instanceId !== "i-032f85b01a837622e"
   ) {
     throw new Error("The diagnostic target is not the approved staging environment.");
   }
   if (environment.STAGING_DEPLOY_ENABLED !== "false") {
     throw new Error("Set the staging deploy gate to false before running the diagnostic.");
   }
-  return { account, region, instanceId, logGroup };
+  return { account, region, instanceId };
 }
 
 export async function runStagingSmokeUserDiagnostic(environment = process.env) {
   const target = validateConfiguration(environment);
+  const summaryPath = requiredEnvironment(environment, "GITHUB_STEP_SUMMARY");
+  const artifactDirectory = requiredEnvironment(environment, "RUNNER_TEMP");
   const username = requiredEnvironment(environment, "STAGING_SMOKE_USERNAME");
   const password = requiredEnvironment(environment, "STAGING_SMOKE_PASSWORD");
   if (!usernamePattern.test(username.trim().toLowerCase())) {
@@ -241,14 +250,11 @@ export async function runStagingSmokeUserDiagnostic(environment = process.env) {
     });
     const queryOutput = await waitForSsmCommand({ ...target, commandId: queryId });
     const databaseStatus = parseDatabaseStatus(queryOutput);
-    console.log(`USER_FOUND=${databaseStatus.found}`);
-    console.log(`IS_ACTIVE=${databaseStatus.active === null ? "not_applicable" : databaseStatus.active}`);
-    console.log(
-      `LOCAL_CREDENTIAL=${databaseStatus.localCredential === null ? "not_applicable" : databaseStatus.localCredential}`,
-    );
-    console.log(
-      `PASSWORD_MATCH=${databaseStatus.passwordMatch === null ? "not_applicable" : databaseStatus.passwordMatch}`,
-    );
+    const report = formatStatusSummary(databaseStatus);
+    appendFileSync(summaryPath, report, { mode: 0o600 });
+    writeFileSync(join(artifactDirectory, "staging-smoke-user-diagnostic.md"), report, {
+      mode: 0o600,
+    });
   } finally {
     try {
       if (keyDirectory) {
@@ -268,7 +274,7 @@ export async function runStagingSmokeUserDiagnostic(environment = process.env) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   runStagingSmokeUserDiagnostic().catch(() => {
-    console.error("Staging smoke-user diagnostic failed; inspect its restricted workflow and CloudWatch logs.");
+    console.error("Staging smoke-user diagnostic failed; inspect the restricted workflow run details.");
     process.exitCode = 1;
   });
 }

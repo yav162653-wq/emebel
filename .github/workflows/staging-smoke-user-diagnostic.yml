@@ -22,7 +22,6 @@ jobs:
       STAGING_AWS_ACCOUNT_ID: ${{ vars.STAGING_AWS_ACCOUNT_ID }}
       STAGING_AWS_REGION: ${{ vars.STAGING_AWS_REGION }}
       STAGING_EC2_INSTANCE_ID: ${{ vars.STAGING_EC2_INSTANCE_ID }}
-      STAGING_DEPLOY_LOG_GROUP: ${{ vars.STAGING_DEPLOY_LOG_GROUP }}
       STAGING_DEPLOY_ENABLED: ${{ vars.STAGING_DEPLOY_ENABLED }}
     steps:
       - name: Check out main
@@ -46,8 +45,7 @@ jobs:
             exit 1
           fi
           for name in STAGING_AWS_ACCOUNT_ID STAGING_AWS_REGION STAGING_EC2_INSTANCE_ID \
-                      STAGING_DEPLOY_LOG_GROUP AWS_ROLE_ARN \
-                      STAGING_SMOKE_USERNAME STAGING_SMOKE_PASSWORD; do
+                      AWS_ROLE_ARN STAGING_SMOKE_USERNAME STAGING_SMOKE_PASSWORD; do
             if [[ -z "${!name:-}" ]]; then
               echo "::error::Required staging diagnostic configuration is missing: $name."
               exit 1
@@ -56,7 +54,6 @@ jobs:
           if [[ "$STAGING_AWS_ACCOUNT_ID" != "203376972075" ||
                 "$STAGING_AWS_REGION" != "ap-southeast-2" ||
                 "$STAGING_EC2_INSTANCE_ID" != "i-032f85b01a837622e" ||
-                "$STAGING_DEPLOY_LOG_GROUP" != "/emebel/staging/deploy" ||
                 "$AWS_ROLE_ARN" != "arn:aws:iam::203376972075:role/emebel-github-actions" ]]; then
             echo "::error::The configured target is not the approved staging environment."
             exit 1
@@ -85,3 +82,12 @@ jobs:
           STAGING_SMOKE_USERNAME: ${{ secrets.STAGING_SMOKE_USERNAME }}
           STAGING_SMOKE_PASSWORD: ${{ secrets.STAGING_SMOKE_PASSWORD }}
         run: node script/deployment/staging-smoke-user-diagnostic.mjs
+
+      - name: Upload short-lived diagnostic status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-smoke-user-diagnostic-${{ github.run_id }}
+          path: ${{ runner.temp }}/staging-smoke-user-diagnostic.md
+          if-no-files-found: ignore
+          retention-days: 1
