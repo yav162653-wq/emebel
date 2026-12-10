@@ -38,11 +38,17 @@ explicitly. Do not enable it until the following are complete:
    stack creates the immutable `emebel-staging` ECR repository, retained
    `/emebel/staging/deploy` log group, runtime role, and instance profile.
 3. The live staging EC2 host must remain on its current instance profile until
-   the runtime role and profile are created. A separate approved step replaces
-   the profile association and verifies SSM connectivity, ECR pull, and log
-   writes, with a rollback to the previous profile if verification fails. Keep
-   `STAGING_DEPLOY_ENABLED=false` until that step and the remaining security
-   checks are complete.
+   the runtime role and profile are created. The operator-only
+   `script/deployment/switch-staging-instance-profile.sh` requires explicit
+   staging confirmation, checks the current profile and target role, then
+   replaces the association. It waits for SSM `Online`, verifies the runtime
+   role identity and confirms the production backup bucket returns AccessDenied.
+   A failed check automatically restores the captured previous profile and
+   requires SSM `Online` again. Keep `STAGING_DEPLOY_ENABLED=false` until the
+   role switch and remaining security checks are complete.
+   Set `STAGING_RUNTIME_INSTANCE_PROFILE_NAME` to the
+   `StagingRuntimeInstanceProfileName` output from the bootstrap stack; do not
+   infer the profile name from the role name.
 4. In a separate approved change, enable ECR scan-on-push and make the staging
    workflow wait for scan completion. Critical or High findings must block
    deployment.
