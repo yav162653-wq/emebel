@@ -6,6 +6,12 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      scan_only:
+        description: Build, push, and scan staging images without deploying
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -25,6 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       enabled: ${{ steps.gate.outputs.enabled }}
+      scan_only: ${{ steps.gate.outputs.scan_only }}
       deploy_sha: ${{ steps.target.outputs.deploy_sha }}
     steps:
       - name: Check out the tested commit
@@ -44,16 +51,30 @@ jobs:
           STAGING_DEPLOY_LOG_GROUP: ${{ vars.STAGING_DEPLOY_LOG_GROUP }}
           STAGING_BASE_URL: ${{ vars.STAGING_BASE_URL }}
           AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
+          SCAN_ONLY: ${{ inputs.scan_only }}
         run: |
           set -euo pipefail
+          scan_only="${SCAN_ONLY:-false}"
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" &&
+                "$scan_only" == "true" &&
+                "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::Staging image scan-only runs are allowed only from main."
+            exit 1
+          fi
+
           if [[ "${STAGING_DEPLOY_ENABLED:-}" != "true" ]]; then
-            if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" &&
+                  "$scan_only" != "true" ]]; then
               echo "::error::Staging deployment is disabled. Apply and verify the staging bootstrap before enabling it."
               exit 1
             fi
-            echo "::notice::Staging deployment is gated off; no AWS credentials or deployment actions were used."
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            exit 0
+            if [[ "$GITHUB_EVENT_NAME" == "workflow_run" ]]; then
+              echo "::notice::Staging deployment is gated off; no AWS credentials or deployment actions were used."
+              echo "enabled=false" >> "$GITHUB_OUTPUT"
+              echo "scan_only=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::notice::Staging deployment remains gated off; this run will only build, push, and scan images."
           fi
 
           for name in STAGING_AWS_ACCOUNT_ID STAGING_AWS_REGION STAGING_EC2_INSTANCE_ID \
@@ -80,11 +101,17 @@ jobs:
             echo "::error::Manual staging deployment must be dispatched from main."
             exit 1
           fi
-          echo "enabled=true" >> "$GITHUB_OUTPUT"
+          if [[ "$scan_only" == "true" ]]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "scan_only=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "scan_only=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Capture the tested revision
         id: target
-        if: steps.gate.outputs.enabled == 'true'
+        if: steps.gate.outputs.enabled == 'true' || steps.gate.outputs.scan_only == 'true'
         run: |
           set -euo pipefail
           if [[ "$GITHUB_EVENT_NAME" == "workflow_run" ]]; then
@@ -100,7 +127,7 @@ jobs:
 
   deploy-staging:
     needs: staging-gate
-    if: needs.staging-gate.outputs.enabled == 'true'
+    if: needs.staging-gate.outputs.enabled == 'true' || needs.staging-gate.outputs.scan_only == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -125,6 +152,7 @@ jobs:
           persist-credentials: false
 
       - name: Validate deployment secrets
+        if: needs.staging-gate.outputs.scan_only != 'true'
         env:
           AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
           STAGING_SMOKE_USERNAME: ${{ secrets.STAGING_SMOKE_USERNAME }}
@@ -197,6 +225,7 @@ jobs:
         run: node script/deployment/ecr-image-scan.mjs
 
       - name: Deploy, verify, smoke test, and roll back on failure
+        if: needs.staging-gate.outputs.scan_only != 'true'
         run: node script/deployment/staging-deployment.mjs
         env:
           STAGING_SMOKE_USERNAME: ${{ secrets.STAGING_SMOKE_USERNAME }}
@@ -206,6 +235,7 @@ jobs:
     needs: [staging-gate, deploy-staging]
     if: >-
       always() &&
+      needs.staging-gate.outputs.scan_only != 'true' &&
       (needs.deploy-staging.result == 'failure' ||
        (needs.staging-gate.result == 'failure' && vars.STAGING_DEPLOY_ENABLED == 'true'))
     runs-on: ubuntu-latest
