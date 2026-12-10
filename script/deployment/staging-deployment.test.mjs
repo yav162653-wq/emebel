@@ -12,8 +12,10 @@ function createHarness(overrides = {}) {
       calls.push("preflight");
       return previous;
     },
-    async deploy() {
+    async deploy(sha, priorState) {
       calls.push("deploy");
+      assert.equal(sha, targetSha);
+      assert.deepEqual(priorState, previous);
     },
     async verify() {
       calls.push("verify");

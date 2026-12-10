@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-for name in DEPLOY_SHA DEPLOY_RELEASE_ID APP_IMAGE_TAG MIGRATION_IMAGE_TAG STAGING_AWS_ACCOUNT_ID AWS_REGION STAGING_ECR_REPOSITORY_URI; do
+for name in DEPLOY_SHA DEPLOY_RELEASE_ID APP_IMAGE_TAG MIGRATION_IMAGE_TAG PREVIOUS_SHA PREVIOUS_IMAGE_ID STAGING_AWS_ACCOUNT_ID AWS_REGION STAGING_ECR_REPOSITORY_URI; do
   if [[ -z "${!name:-}" ]]; then
     echo "Required deployment setting is missing: $name." >&2
     exit 2
@@ -12,6 +12,8 @@ if [[ ! "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ||
       ! "$DEPLOY_RELEASE_ID" =~ ^${DEPLOY_SHA}-[0-9]+-[0-9]+$ ||
       ! "$APP_IMAGE_TAG" =~ ^sha-${DEPLOY_SHA}-[0-9]+-[0-9]+$ ||
       ! "$MIGRATION_IMAGE_TAG" =~ ^migrate-${DEPLOY_SHA}-[0-9]+-[0-9]+$ ||
+      ! "$PREVIOUS_SHA" =~ ^[0-9a-f]{40}$ ||
+      ! "$PREVIOUS_IMAGE_ID" =~ ^sha256:[0-9a-f]{64}$ ||
       ! "$STAGING_AWS_ACCOUNT_ID" =~ ^[0-9]{12}$ ||
       ! "$AWS_REGION" =~ ^[a-z0-9-]+$ ||
       ! "$STAGING_ECR_REPOSITORY_URI" =~ ^[0-9]{12}\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com/[a-z0-9._/-]+$ ]]; then
@@ -84,8 +86,9 @@ curl --fail --location --silent --show-error --retry 3 \
 tar -xzf "$temporary_directory/source.tar.gz" --strip-components=1 -C "$release_dir"
 
 if [[ ! -r "$release_dir/docker-compose.staging.yml" ||
-      ! -r "$release_dir/script/deployment/verify-live-revision.sh" ]]; then
-  echo "The deployment revision is missing its staging compose file or revision verifier." >&2
+      ! -r "$release_dir/script/deployment/verify-live-revision.sh" ||
+      ! -r "$release_dir/script/deployment/preserve-staging-image.sh" ]]; then
+  echo "The deployment revision is missing a required staging deployment file." >&2
   exit 1
 fi
 
@@ -109,6 +112,15 @@ if [[ -z "$valkey_container" ||
   echo "The existing staging Valkey service is not healthy." >&2
   exit 1
 fi
+
+current_step="preserving the previous application image for rollback"
+app_container="$("${compose[@]}" ps --quiet app)"
+if [[ -z "$app_container" ]]; then
+  echo "The running staging app container was not found before deployment." >&2
+  exit 1
+fi
+sudo bash "$release_dir/script/deployment/preserve-staging-image.sh" \
+  "$app_container" "$PREVIOUS_SHA" "$PREVIOUS_IMAGE_ID"
 
 current_step="authenticating to the immutable ECR repository"
 registry="${STAGING_ECR_REPOSITORY_URI%%/*}"
