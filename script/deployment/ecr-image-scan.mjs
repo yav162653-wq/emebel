@@ -15,7 +15,7 @@ function requiredEnvironment(name, environment) {
 }
 
 function getFindingCounts(scan, imageTag) {
-  const counts = scan.findingSeverityCounts ?? {};
+  const counts = scan.imageScanFindings?.findingSeverityCounts;
   if (typeof counts !== "object" || counts === null || Array.isArray(counts)) {
     throw new Error(`ECR returned invalid finding severity counts for image ${imageTag}.`);
   }

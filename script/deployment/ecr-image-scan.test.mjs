@@ -25,7 +25,7 @@ test("waits for scan completion and accepts images without Critical or High find
     { imageScanStatus: { status: "IN_PROGRESS" } },
     {
       imageScanStatus: { status: "COMPLETE" },
-      findingSeverityCounts: { MEDIUM: 2, LOW: 1 },
+      imageScanFindings: { findingSeverityCounts: { MEDIUM: 2, LOW: 1 } },
     },
   ];
   const waits = [];
@@ -50,7 +50,7 @@ test("retries missing scan results, then waits for an in-progress scan to comple
     () => ({ imageScanStatus: { status: "IN_PROGRESS" } }),
     () => ({
       imageScanStatus: { status: "COMPLETE" },
-      findingSeverityCounts: { MEDIUM: 1 },
+      imageScanFindings: { findingSeverityCounts: { MEDIUM: 1 } },
     }),
   ];
   const waits = [];
@@ -75,12 +75,25 @@ test("blocks deployment when a completed scan has Critical or High findings", as
         imageTag,
         getImageScan: async () => ({
           imageScanStatus: { status: "COMPLETE" },
-          findingSeverityCounts,
+          imageScanFindings: { findingSeverityCounts },
         }),
       }),
       /ECR scan blocked image/,
     );
   }
+});
+
+test("fails closed when completed scan findings omit severity counts", async () => {
+  await assert.rejects(
+    waitForCleanImageScan({
+      imageTag,
+      getImageScan: async () => ({
+        imageScanStatus: { status: "COMPLETE" },
+        imageScanFindings: {},
+      }),
+    }),
+    /invalid finding severity counts/,
+  );
 });
 
 test("fails closed when the ECR scan reports a terminal error status", async () => {
@@ -158,7 +171,7 @@ test("rejects malformed ECR finding counts", async () => {
       imageTag,
       getImageScan: async () => ({
         imageScanStatus: { status: "COMPLETE" },
-        findingSeverityCounts: { HIGH: -1 },
+        imageScanFindings: { findingSeverityCounts: { HIGH: -1 } },
       }),
     }),
     /invalid HIGH finding count/,
