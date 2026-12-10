@@ -6,11 +6,20 @@ function assertStatus(response, expectedStatus, label) {
   }
 }
 
-function sessionCookie(response) {
+function sessionCookie(response, fallback) {
   const setCookie = response.headers.get("set-cookie");
   const match = setCookie?.match(/(?:^|,\s*)connect\.sid=([^;,]*)/);
-  if (!match) throw new Error("Login smoke check did not establish the application session cookie.");
-  return `connect.sid=${match[1]}`;
+  if (match?.[1]) return `connect.sid=${match[1]}`;
+  if (fallback) return fallback;
+  throw new Error("Smoke check did not establish the application session cookie.");
+}
+
+async function csrfToken(response, label) {
+  const body = await response.json();
+  if (!body || typeof body !== "object" || typeof body.token !== "string" || !body.token) {
+    throw new Error(`${label} smoke check returned an invalid CSRF token.`);
+  }
+  return body.token;
 }
 
 export async function runStagingSmoke({
@@ -43,20 +52,37 @@ export async function runStagingSmoke({
     throw new Error("Product catalog smoke check returned an invalid response body.");
   }
 
+  const loginCsrf = await request("/api/csrf-token");
+  assertStatus(loginCsrf, 200, "Login CSRF token");
+  const loginCookie = sessionCookie(loginCsrf);
+  const loginCsrfToken = await csrfToken(loginCsrf, "Login CSRF token");
   const login = await request("/api/auth/login", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      cookie: loginCookie,
+      origin: origin.origin,
+      "x-csrf-token": loginCsrfToken,
+    },
     body: JSON.stringify({ username, password }),
   });
   assertStatus(login, 200, "Login");
-  const cookie = sessionCookie(login);
+  const cookie = sessionCookie(login, loginCookie);
 
   const session = await request("/api/auth/me", { headers: { cookie } });
   assertStatus(session, 200, "Authenticated session");
 
+  const logoutCsrf = await request("/api/csrf-token", { headers: { cookie } });
+  assertStatus(logoutCsrf, 200, "Logout CSRF token");
+  const logoutCookie = sessionCookie(logoutCsrf, cookie);
+  const logoutCsrfToken = await csrfToken(logoutCsrf, "Logout CSRF token");
   const logout = await request("/api/auth/logout", {
     method: "POST",
-    headers: { cookie },
+    headers: {
+      cookie: logoutCookie,
+      origin: origin.origin,
+      "x-csrf-token": logoutCsrfToken,
+    },
   });
   assertStatus(logout, 200, "Logout");
 

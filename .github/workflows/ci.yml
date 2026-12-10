@@ -57,8 +57,11 @@ jobs:
           bash -n script/deployment/run-ssm-command.sh
           bash -n script/deployment/deploy-staging-remote.sh
           bash -n script/deployment/rollback-staging-remote.sh
+          bash -n script/deployment/preserve-staging-image.sh
+          bash -n script/deployment/test-preserve-staging-image.sh
           bash -n script/deployment/test-run-ssm-command.sh
           bash -n script/deployment/switch-staging-instance-profile.sh
+          bash script/deployment/test-preserve-staging-image.sh
           bash -n script/deployment/test-switch-staging-instance-profile.sh
           bash script/deployment/test-run-ssm-command.sh
           bash script/deployment/test-switch-staging-instance-profile.sh

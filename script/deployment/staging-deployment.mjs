@@ -22,7 +22,7 @@ export async function deployWithRollback({
 
   let step = "deployment";
   try {
-    await deploy(targetSha);
+    await deploy(targetSha, previous);
 
     step = "live revision verification";
     let liveSha = await verify();
@@ -166,7 +166,7 @@ export async function runStagingDeployment(environment = process.env) {
       expectedSha: "-",
       comment: "preflight",
     })),
-    deploy: async (sha) => {
+    deploy: async (sha, previous) => {
       ssm({
         script: "deploy-staging-remote.sh",
         marker: "DEPLOYED_LIVE_SHA",
@@ -177,6 +177,8 @@ export async function runStagingDeployment(environment = process.env) {
           `DEPLOY_RELEASE_ID=${releaseId}`,
           `APP_IMAGE_TAG=${appImageTag}`,
           `MIGRATION_IMAGE_TAG=${migrationImageTag}`,
+          `PREVIOUS_SHA=${previous.sha}`,
+          `PREVIOUS_IMAGE_ID=${previous.imageId}`,
           `STAGING_AWS_ACCOUNT_ID=${accountId}`,
           `AWS_REGION=${region}`,
           `STAGING_ECR_REPOSITORY_URI=${repositoryUri}`,

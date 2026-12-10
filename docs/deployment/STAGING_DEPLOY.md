@@ -114,6 +114,10 @@ workflow to a production target.
   It does not enable `STAGING_DEPLOY_ENABLED`; use it to validate candidate
   images while deployment remains gated off.
 - SSM preflight records the currently running SHA and Docker image ID.
+- Before pulling images or applying migrations, the host rechecks that the live
+  SHA/image ID still match preflight and pins that image as the local
+  `emebel-staging-rollback:previous` tag. The tag is rotated to the current
+  live image on the next deployment.
 - The deploy and rollback scripts check the application and migration env files
   through non-interactive `sudo`, matching the root-owned Compose process. Keep
   those secret files root-restricted; do not broaden their permissions for the
@@ -123,7 +127,8 @@ workflow to a production target.
   SHA plus local health/readiness endpoints.
 - GitHub Actions independently verifies the live SHA, then checks public
   health/readiness, product catalog, local login, authenticated session,
-  logout, and session revocation.
+  logout, and session revocation. Login and logout obtain a session-bound CSRF
+  token and send the same-origin `Origin` header required by the API.
 - Any SSM, revision, or smoke failure triggers rollback to the captured local
   image ID. The rollback itself must return output, match the previous SHA, and
   pass health/readiness checks. If rollback cannot be verified, the workflow
@@ -135,9 +140,8 @@ workflow to a production target.
 
 Database migrations are **not** rolled back automatically. Continue to use
 backward-compatible expand/contract migrations so the previously running app
-can operate against the migrated schema after an app rollback. The original
-Docker image is kept locally for rollback and must not be pruned while a
-deployment is in progress.
+can operate against the migrated schema after an app rollback. The local
+rollback tag must not be pruned while a deployment is in progress.
 
 ECS remains a separate future migration. This PR hardens the existing EC2 + SSM
 staging path and does not create or modify production infrastructure.

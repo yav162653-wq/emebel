@@ -76,12 +76,17 @@ chmod 600 "$deploy_env"
 compose=(sudo docker compose --project-name emebel-staging --env-file "$app_env" --env-file "$deploy_env" -f "$release_dir/docker-compose.staging.yml")
 "${compose[@]}" --profile migrate config --quiet
 
-previous_image_revision="$(sudo docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$PREVIOUS_IMAGE_ID")"
+rollback_image_reference="$PREVIOUS_IMAGE_ID"
+if ! sudo docker image inspect "$rollback_image_reference" >/dev/null 2>&1; then
+  echo "The previous image ID is unavailable; trying the preserved local rollback tag." >&2
+  rollback_image_reference="emebel-staging-rollback:previous"
+fi
+previous_image_revision="$(sudo docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$rollback_image_reference")"
 if [[ "$previous_image_revision" != "$PREVIOUS_SHA" ]]; then
   echo "The preserved rollback image does not match the previously live revision." >&2
   exit 1
 fi
-sudo docker image tag "$PREVIOUS_IMAGE_ID" "${STAGING_ECR_REPOSITORY_URI}:sha-$PREVIOUS_SHA"
+sudo docker image tag "$rollback_image_reference" "${STAGING_ECR_REPOSITORY_URI}:sha-$PREVIOUS_SHA"
 "${compose[@]}" up --detach --no-deps --force-recreate --pull never app
 
 app_container="$("${compose[@]}" ps --quiet app)"
