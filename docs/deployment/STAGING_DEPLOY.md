@@ -114,6 +114,10 @@ workflow to a production target.
   It does not enable `STAGING_DEPLOY_ENABLED`; use it to validate candidate
   images while deployment remains gated off.
 - SSM preflight records the currently running SHA and Docker image ID.
+- The deploy and rollback scripts check the application and migration env files
+  through non-interactive `sudo`, matching the root-owned Compose process. Keep
+  those secret files root-restricted; do not broaden their permissions for the
+  `ubuntu` deployment user.
 - The host verifies its instance-profile account, pulls and validates both
   target images, applies migrations, recreates the app, and verifies the live
   SHA plus local health/readiness endpoints.

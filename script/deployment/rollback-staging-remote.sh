@@ -25,8 +25,8 @@ release_root="${staging_path%/}-staging-releases"
 release_dir="$release_root/$DEPLOY_RELEASE_ID"
 command -v docker >/dev/null
 command -v curl >/dev/null
-test -r "$app_env"
-test -r "$migration_env"
+sudo -n test -r "$app_env"
+sudo -n test -r "$migration_env"
 
 containers="$(sudo docker ps --quiet \
   --filter "label=com.docker.compose.project=emebel-staging" \
