@@ -187,6 +187,9 @@ jobs:
           build-args: |
             DEPLOY_SHA=${{ needs.staging-gate.outputs.deploy_sha }}
 
+      - name: Require clean ECR scans for both deployment images
+        run: node script/deployment/ecr-image-scan.mjs
+
       - name: Deploy, verify, smoke test, and roll back on failure
         run: node script/deployment/staging-deployment.mjs
         env:
