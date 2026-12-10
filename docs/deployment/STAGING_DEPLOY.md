@@ -105,6 +105,12 @@ workflow to a production target.
   v2 manifests without provenance or SBOM attestations. Both images carry the
   commit revision label. Unique run tags allow safe retries without attempting
   to overwrite immutable ECR tags.
+- The Docker build uses a digest-pinned Node 22 Debian Trixie slim base and
+  upgrades installed OS packages. CI also runs `npm audit --audit-level=high`.
+- A manual `scan_only` dispatch from `main` builds, pushes, and ECR-scans both
+  staging images without running SSM, migrations, smoke tests, or deployment.
+  It does not enable `STAGING_DEPLOY_ENABLED`; use it to validate candidate
+  images while deployment remains gated off.
 - SSM preflight records the currently running SHA and Docker image ID.
 - The host verifies its instance-profile account, pulls and validates both
   target images, applies migrations, recreates the app, and verifies the live
