@@ -1,8 +1,24 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createEcrScanReadError, waitForCleanImageScan } from "./ecr-image-scan.mjs";
+import {
+  createEcrScanReadError,
+  requireDockerV2Manifest,
+  waitForCleanImageScan,
+} from "./ecr-image-scan.mjs";
 
 const imageTag = "sha-abcdef123456";
+const dockerV2ManifestMediaType = "application/vnd.docker.distribution.manifest.v2+json";
+
+test("accepts the Docker v2 single-image manifest required by ECR Basic scanning", () => {
+  assert.doesNotThrow(() => requireDockerV2Manifest(imageTag, dockerV2ManifestMediaType));
+});
+
+test("rejects OCI image indexes before waiting for scan findings", () => {
+  assert.throws(
+    () => requireDockerV2Manifest(imageTag, "application/vnd.oci.image.index.v1+json"),
+    /must use application\/vnd\.docker\.distribution\.manifest\.v2\+json/,
+  );
+});
 
 test("waits for scan completion and accepts images without Critical or High findings", async () => {
   const statuses = [

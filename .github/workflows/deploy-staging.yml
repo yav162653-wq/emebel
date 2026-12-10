@@ -171,9 +171,12 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: true
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          outputs: |
+            type=registry,name=${{ vars.STAGING_ECR_REPOSITORY_URI }}:${{ env.APP_IMAGE_TAG }},oci-mediatypes=false
           target: runtime
-          tags: ${{ vars.STAGING_ECR_REPOSITORY_URI }}:${{ env.APP_IMAGE_TAG }}
           build-args: |
             DEPLOY_SHA=${{ needs.staging-gate.outputs.deploy_sha }}
 
@@ -181,9 +184,12 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: true
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          outputs: |
+            type=registry,name=${{ vars.STAGING_ECR_REPOSITORY_URI }}:${{ env.MIGRATION_IMAGE_TAG }},oci-mediatypes=false
           target: migrate
-          tags: ${{ vars.STAGING_ECR_REPOSITORY_URI }}:${{ env.MIGRATION_IMAGE_TAG }}
           build-args: |
             DEPLOY_SHA=${{ needs.staging-gate.outputs.deploy_sha }}
 
