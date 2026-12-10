@@ -49,11 +49,15 @@ explicitly. Do not enable it until the following are complete:
    Set `STAGING_RUNTIME_INSTANCE_PROFILE_NAME` to the
    `StagingRuntimeInstanceProfileName` output from the bootstrap stack; do not
    infer the profile name from the role name.
-4. The staging template enables ECR scan-on-push. Before deployment, the
-   workflow waits for both immutable images' scans to complete and blocks on
-   any Critical or High findings. This basic ECR scan covers supported OS
-   package vulnerabilities; it does not replace application dependency or
-   source-code scanning.
+4. The staging template manages a registry-level `BASIC` scan-on-push rule
+   filtered to `StagingEcrRepositoryName`; repositories outside this staging
+   filter retain manual scanning. The workflow polls both immutable images'
+   scan results when ECR temporarily returns `ScanNotFoundException` or reports
+   `IN_PROGRESS`, and fails closed if results do not arrive before the timeout,
+   any other scan error occurs, or Critical/High findings are present. The scan
+   gate is required before the deploy step and must not be bypassed. Basic ECR
+   scanning covers supported OS package vulnerabilities; it does not replace
+   application dependency or source-code scanning.
 5. Deploy the separately reviewed `infrastructure/aws/staging-cloudtrail-audit.yml`
    stack from the staging account's `ap-southeast-2` CloudTrail home Region.
    Confirm the multi-Region trail, log-file validation, SSE-KMS delivery, and

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 const scriptDirectory = fileURLToPath(new URL(".", import.meta.url));
 const progressStatuses = new Set(["IN_PROGRESS"]);
 const severityNames = ["CRITICAL", "HIGH"];
+const scanNotFoundCode = "ScanNotFoundException";
 
 function requiredEnvironment(name, environment) {
   const value = environment[name];
@@ -27,6 +28,22 @@ function getFindingCounts(scan, imageTag) {
   }));
 }
 
+function isScanNotFoundException(error) {
+  return typeof error === "object" && error !== null && error.code === scanNotFoundCode;
+}
+
+export function createEcrScanReadError(stderr) {
+  const detail = stderr.trim() || "AWS CLI failed";
+  const scanNotFound = detail.includes(`(${scanNotFoundCode})`);
+  const error = new Error(
+    scanNotFound
+      ? `ECR scan results are not available yet: ${detail}`
+      : `Could not read the ECR image scan: ${detail}.`,
+  );
+  if (scanNotFound) error.code = scanNotFoundCode;
+  return error;
+}
+
 export async function waitForCleanImageScan({
   imageTag,
   getImageScan,
@@ -47,16 +64,36 @@ export async function waitForCleanImageScan({
   }
 
   const deadline = now() + timeoutMs;
+  const waitForNextCheck = async () => {
+    const remainingMs = deadline - now();
+    if (remainingMs <= 0) {
+      throw new Error(`Timed out waiting for ECR scan completion for image ${imageTag}.`);
+    }
+    await sleep(Math.min(pollIntervalMs, remainingMs));
+  };
+
   while (true) {
-    const scan = await getImageScan();
+    if (now() >= deadline) {
+      throw new Error(`Timed out waiting for ECR scan completion for image ${imageTag}.`);
+    }
+
+    let scan;
+    try {
+      scan = await getImageScan();
+    } catch (error) {
+      if (!isScanNotFoundException(error)) throw error;
+      await waitForNextCheck();
+      continue;
+    }
+
+    if (now() >= deadline) {
+      throw new Error(`Timed out waiting for ECR scan completion for image ${imageTag}.`);
+    }
+
     const status = scan.imageScanStatus?.status;
 
     if (progressStatuses.has(status)) {
-      const remainingMs = deadline - now();
-      if (remainingMs <= 0) {
-        throw new Error(`Timed out waiting for ECR scan completion for image ${imageTag}.`);
-      }
-      await sleep(Math.min(pollIntervalMs, remainingMs));
+      await waitForNextCheck();
       continue;
     }
 
@@ -97,7 +134,7 @@ function readImageScan({ region, repositoryName, imageTag }) {
     throw new Error(`Could not read the ECR image scan: ${result.error.message}`);
   }
   if (result.status !== 0) {
-    throw new Error(`Could not read the ECR image scan: ${result.stderr.trim() || "AWS CLI failed"}.`);
+    throw createEcrScanReadError(result.stderr);
   }
 
   try {
