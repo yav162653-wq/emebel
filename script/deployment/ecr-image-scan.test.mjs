@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { waitForCleanImageScan } from "./ecr-image-scan.mjs";
+import { createEcrScanReadError, waitForCleanImageScan } from "./ecr-image-scan.mjs";
 
 const imageTag = "sha-abcdef123456";
 
@@ -22,6 +22,31 @@ test("waits for scan completion and accepts images without Critical or High find
 
   assert.deepEqual(counts, { CRITICAL: 0, HIGH: 0 });
   assert.deepEqual(waits, [100]);
+});
+
+test("retries missing scan results, then waits for an in-progress scan to complete", async () => {
+  const responses = [
+    () => {
+      throw createEcrScanReadError(
+        "An error occurred (ScanNotFoundException) when calling the DescribeImageScanFindings operation: scan not ready",
+      );
+    },
+    () => ({ imageScanStatus: { status: "IN_PROGRESS" } }),
+    () => ({
+      imageScanStatus: { status: "COMPLETE" },
+      findingSeverityCounts: { MEDIUM: 1 },
+    }),
+  ];
+  const waits = [];
+  const counts = await waitForCleanImageScan({
+    imageTag,
+    getImageScan: async () => responses.shift()(),
+    sleep: async (milliseconds) => waits.push(milliseconds),
+    pollIntervalMs: 100,
+  });
+
+  assert.deepEqual(counts, { CRITICAL: 0, HIGH: 0 });
+  assert.deepEqual(waits, [100, 100]);
 });
 
 test("blocks deployment when a completed scan has Critical or High findings", async () => {
@@ -52,7 +77,25 @@ test("fails closed when the ECR scan reports a terminal error status", async () 
   );
 });
 
-test("fails when scan completion exceeds its deadline", async () => {
+test("fails immediately on non-retriable ECR scan errors", async () => {
+  const scanError = new Error("ECR scan request was denied.");
+  scanError.code = "AccessDeniedException";
+  let attempts = 0;
+
+  await assert.rejects(
+    waitForCleanImageScan({
+      imageTag,
+      getImageScan: async () => {
+        attempts += 1;
+        throw scanError;
+      },
+    }),
+    (error) => error === scanError,
+  );
+  assert.equal(attempts, 1);
+});
+
+test("fails when an in-progress scan exceeds its deadline", async () => {
   let currentTime = 0;
   await assert.rejects(
     waitForCleanImageScan({
@@ -67,6 +110,30 @@ test("fails when scan completion exceeds its deadline", async () => {
     }),
     /Timed out waiting for ECR scan completion/,
   );
+});
+
+test("fails closed when scan results remain missing until the deadline", async () => {
+  let currentTime = 0;
+  let attempts = 0;
+  await assert.rejects(
+    waitForCleanImageScan({
+      imageTag,
+      getImageScan: async () => {
+        attempts += 1;
+        throw createEcrScanReadError(
+          "An error occurred (ScanNotFoundException) when calling the DescribeImageScanFindings operation: scan not ready",
+        );
+      },
+      timeoutMs: 100,
+      pollIntervalMs: 60,
+      now: () => currentTime,
+      sleep: async (milliseconds) => {
+        currentTime += milliseconds;
+      },
+    }),
+    /Timed out waiting for ECR scan completion/,
+  );
+  assert.equal(attempts, 2);
 });
 
 test("rejects malformed ECR finding counts", async () => {

@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: "2010-09-09"
-Description: Staging deployment images and logs with a runtime role isolated from production backup access.
+Description: Staging deployment images and logs with staging-only scans and a runtime role isolated from production backup access.
 
 Metadata:
   AWSToolsMetrics:
@@ -7,7 +7,7 @@ Metadata:
   com.aws.cloudformation.Context:
     ref:
       - at: docs/deployment/STAGING_DEPLOY.md
-        has: staging runtime role isolation, IAM scope, and deployment sequencing
+        has: staging runtime role isolation, IAM scope, staging-only ECR scan configuration, and deployment sequencing
         scope: this stack
 
 Parameters:
@@ -52,8 +52,6 @@ Resources:
     Properties:
       RepositoryName: !Ref StagingEcrRepositoryName
       ImageTagMutability: IMMUTABLE
-      ImageScanningConfiguration:
-        ScanOnPush: true
       EncryptionConfiguration:
         EncryptionType: AES256
       LifecyclePolicy:
@@ -95,6 +93,16 @@ Resources:
               }
             ]
           }
+
+  StagingRegistryScanningConfiguration:
+    Type: AWS::ECR::RegistryScanningConfiguration
+    Properties:
+      ScanType: BASIC
+      Rules:
+        - ScanFrequency: SCAN_ON_PUSH
+          RepositoryFilters:
+            - Filter: !Ref StagingEcrRepositoryName
+              FilterType: WILDCARD
 
   StagingDeployLogGroup:
     Type: AWS::Logs::LogGroup
