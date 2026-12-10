@@ -1,8 +1,8 @@
-FROM node:22-trixie-slim@sha256:8aab0e10f343ab58893adc2250a47ec2bd1d3bf0d255e2d971a3045abbaea4e1 AS base
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates openssl \
-    && apt-get upgrade -y --no-install-recommends \
-    && rm -rf /var/lib/apt/lists/*
+FROM node:22-alpine3.23@sha256:6868d4695b947ee120bffaa463fecd68cde370d7bfec92955e7c8ac576b4f475 AS base
+RUN apk update \
+    && apk upgrade \
+    && apk add --no-cache ca-certificates openssl \
+    && rm -rf /var/cache/apk/*
 WORKDIR /app
 
 FROM base AS dependencies
@@ -18,10 +18,10 @@ FROM build AS migrate
 ARG DEPLOY_SHA=unknown
 LABEL org.opencontainers.image.revision=$DEPLOY_SHA
 USER root
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends postgresql-client \
-    && apt-get upgrade -y --no-install-recommends \
-    && rm -rf /var/lib/apt/lists/*
+RUN apk update \
+    && apk upgrade \
+    && apk add --no-cache postgresql-client \
+    && rm -rf /var/cache/apk/*
 USER node
 CMD ["sh", "-ec", "npx prisma migrate deploy && npx prisma migrate status && psql \"${MIGRATION_DATABASE_URL%%\\?*}\" -v ON_ERROR_STOP=1 -f prisma/role-grants/runtime-grants.sql && npx tsx prisma/seed/rbac.seed.ts"]
 
