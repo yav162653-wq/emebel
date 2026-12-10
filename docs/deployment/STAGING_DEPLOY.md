@@ -28,24 +28,34 @@ Deployment is deliberately disabled unless the repository variable
 reported as gated off until then; a manual dispatch while disabled fails
 explicitly. Do not enable it until the following are complete:
 
-1. Review `infrastructure/aws/staging-deploy-bootstrap.yml`, especially the
-   existing EC2 instance role parameter. The live staging host currently uses
-   the role `emebel-backups-prod`; the template adds only scoped ECR pull and
-   SSM CloudWatch log-write permissions to that role, and scoped ECR push
-   permissions to `emebel-github-actions`.
+1. Review `infrastructure/aws/staging-deploy-bootstrap.yml`. The template
+   creates the dedicated `emebel-staging-runtime` EC2 role and an instance
+   profile for it. The role has `AmazonSSMManagedInstanceCore`, scoped ECR pull
+   access, and write access only to the staging deployment log group; it has no
+   S3 permissions. The existing `emebel-backups-prod` role is not modified.
 2. Apply the bootstrap stack manually in the staging account and
-   `ap-southeast-2`. This repository change does not apply the stack. The stack
-   creates the immutable `emebel-staging` ECR repository and retained
-   `/emebel/staging/deploy` log group. Review the change set and account before
-   applying it.
-3. Confirm the GitHub OIDC role can still send and inspect SSM commands and now
-   has the scoped ECR push policy. Confirm the EC2 role can pull that repository
-   and write only to the staging deployment log group.
-4. Configure these repository **variables**:
+   `ap-southeast-2`. Review the change set and account before applying it. The
+   stack creates the immutable `emebel-staging` ECR repository, retained
+   `/emebel/staging/deploy` log group, runtime role, and instance profile.
+3. The live staging EC2 host must remain on its current instance profile until
+   the runtime role and profile are created. A separate approved step replaces
+   the profile association and verifies SSM connectivity, ECR pull, and log
+   writes, with a rollback to the previous profile if verification fails. Keep
+   `STAGING_DEPLOY_ENABLED=false` until that step and the remaining security
+   checks are complete.
+4. In a separate approved change, enable ECR scan-on-push and make the staging
+   workflow wait for scan completion. Critical or High findings must block
+   deployment.
+5. In a separate approved account-audit stack, enable a multi-Region CloudTrail
+   management-event trail with log-file validation and 365-day S3 retention.
+6. Confirm the GitHub OIDC role can still send and inspect SSM commands and now
+   has the scoped ECR push policy. Confirm the staging runtime role has no
+   production backup bucket access.
+7. Configure these repository **variables**:
 
    | Variable | Required value |
    | --- | --- |
-   | `STAGING_DEPLOY_ENABLED` | `false` until bootstrap and smoke credentials are ready; then `true` |
+   | `STAGING_DEPLOY_ENABLED` | `false` until all security checks and smoke credentials are ready; then `true` |
    | `STAGING_AWS_ACCOUNT_ID` | `203376972075` |
    | `STAGING_AWS_REGION` | `ap-southeast-2` |
    | `STAGING_EC2_INSTANCE_ID` | `i-032f85b01a837622e` |
@@ -53,12 +63,12 @@ explicitly. Do not enable it until the following are complete:
    | `STAGING_DEPLOY_LOG_GROUP` | `/emebel/staging/deploy` |
    | `STAGING_BASE_URL` | `https://staging.emebelpro.uz` |
 
-5. Keep `AWS_ROLE_ARN` configured as a repository **secret** for the approved
+8. Keep `AWS_ROLE_ARN` configured as a repository **secret** for the approved
    staging OIDC role. Add `STAGING_SMOKE_USERNAME` and
    `STAGING_SMOKE_PASSWORD` as secrets for a dedicated local staging account.
    Do not use a production credential or put credentials in workflow variables,
    logs, source control, or chat.
-6. Only after the bootstrap and all checks above are complete, set
+9. Only after the bootstrap and all checks above are complete, set
    `STAGING_DEPLOY_ENABLED=true`.
 
 The workflow pins the staging account, role, region, instance, repository,

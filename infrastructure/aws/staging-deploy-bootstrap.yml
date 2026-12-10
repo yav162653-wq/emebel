@@ -1,5 +1,14 @@
 AWSTemplateFormatVersion: "2010-09-09"
-Description: Staging-only ECR images, SSM command logs, and scoped deployment permissions.
+Description: Staging deployment images and logs with a runtime role isolated from production backup access.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    ref:
+      - at: docs/deployment/STAGING_DEPLOY.md
+        has: staging runtime role isolation, IAM scope, and deployment sequencing
+        scope: this stack
 
 Parameters:
   StagingEcrRepositoryName:
@@ -10,9 +19,13 @@ Parameters:
   GitHubDeployRoleName:
     Type: String
     Description: Existing GitHub Actions OIDC role used only by the staging workflow.
-  StagingInstanceRoleName:
+  StagingRuntimeRoleName:
     Type: String
-    Description: Existing EC2 instance role attached to the staging host.
+    Default: emebel-staging-runtime
+    MinLength: 1
+    MaxLength: 64
+    AllowedPattern: "^[A-Za-z0-9+=,.@_-]+$"
+    Description: Dedicated EC2 role for the staging runtime host.
   StagingDeployLogGroupName:
     Type: String
     AllowedPattern: "^/[A-Za-z0-9_./#-]+$"
@@ -89,6 +102,27 @@ Resources:
       LogGroupName: !Ref StagingDeployLogGroupName
       RetentionInDays: !Ref LogRetentionDays
 
+  StagingRuntimeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Ref StagingRuntimeRoleName
+      Description: Dedicated runtime role for the staging deployment host.
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"
+
+  StagingRuntimeInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+        - !Ref StagingRuntimeRole
+
   GitHubStagingEcrPushPolicy:
     Type: AWS::IAM::Policy
     Properties:
@@ -118,9 +152,9 @@ Resources:
   StagingInstanceEcrAndLogPolicy:
     Type: AWS::IAM::Policy
     Properties:
-      PolicyName: !Sub "${AWS::StackName}-staging-ecr-pull-logs"
+      PolicyName: !Sub "${AWS::StackName}-staging-runtime-ecr-pull-logs"
       Roles:
-        - !Ref StagingInstanceRoleName
+        - !Ref StagingRuntimeRole
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -147,6 +181,15 @@ Resources:
             Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${StagingDeployLogGroupName}:*"
 
 Outputs:
+  StagingRuntimeRoleArn:
+    Description: ARN of the dedicated staging EC2 runtime role.
+    Value: !GetAtt StagingRuntimeRole.Arn
+  StagingRuntimeInstanceProfileName:
+    Description: Name of the instance profile for the staging EC2 runtime role.
+    Value: !Ref StagingRuntimeInstanceProfile
+  StagingRuntimeInstanceProfileArn:
+    Description: ARN to associate with the staging EC2 instance.
+    Value: !GetAtt StagingRuntimeInstanceProfile.Arn
   StagingEcrRepositoryUri:
     Value: !GetAtt StagingEcrRepository.RepositoryUri
   StagingDeployLogGroupName:
