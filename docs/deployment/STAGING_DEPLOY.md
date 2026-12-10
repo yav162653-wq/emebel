@@ -51,13 +51,18 @@ explicitly. Do not enable it until the following are complete:
    infer the profile name from the role name.
 4. The staging template manages a registry-level `BASIC` scan-on-push rule
    filtered to `StagingEcrRepositoryName`; repositories outside this staging
-   filter retain manual scanning. The workflow polls both immutable images'
-   scan results when ECR temporarily returns `ScanNotFoundException` or reports
-   `IN_PROGRESS`, and fails closed if results do not arrive before the timeout,
-   any other scan error occurs, or Critical/High findings are present. The scan
-   gate is required before the deploy step and must not be bypassed. Basic ECR
-   scanning covers supported OS package vulnerabilities; it does not replace
-   application dependency or source-code scanning.
+   filter retain manual scanning. Both release images are built for `linux/amd64`
+   with provenance and SBOM attestations disabled, then pushed using Docker v2
+   media types. The scan gate verifies that each ECR image is a
+   `application/vnd.docker.distribution.manifest.v2+json` single manifest before
+   polling findings; OCI image indexes are rejected because ECR Basic scanning
+   cannot scan them. The workflow polls scan results when ECR temporarily
+   returns `ScanNotFoundException` or reports `IN_PROGRESS`, and fails closed if
+   results do not arrive before the timeout, any other scan error occurs, or
+   Critical/High findings are present. The scan gate is required before the
+   deploy step and must not be bypassed. Basic ECR scanning covers supported OS
+   package vulnerabilities; it does not replace application dependency or
+   source-code scanning.
 5. Deploy the separately reviewed `infrastructure/aws/staging-cloudtrail-audit.yml`
    stack from the staging account's `ap-southeast-2` CloudTrail home Region.
    Confirm the multi-Region trail, log-file validation, SSE-KMS delivery, and
@@ -96,7 +101,8 @@ workflow to a production target.
   allowed only from `main`.
 - GitHub Actions builds runtime and migration targets and pushes
   `sha-<commit>-<run>-<attempt>` and
-  `migrate-<commit>-<run>-<attempt>` immutable tags. Both images carry the
+  `migrate-<commit>-<run>-<attempt>` immutable tags as single-platform Docker
+  v2 manifests without provenance or SBOM attestations. Both images carry the
   commit revision label. Unique run tags allow safe retries without attempting
   to overwrite immutable ECR tags.
 - SSM preflight records the currently running SHA and Docker image ID.

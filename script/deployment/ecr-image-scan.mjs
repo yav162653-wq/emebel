@@ -6,6 +6,7 @@ const scriptDirectory = fileURLToPath(new URL(".", import.meta.url));
 const progressStatuses = new Set(["IN_PROGRESS"]);
 const severityNames = ["CRITICAL", "HIGH"];
 const scanNotFoundCode = "ScanNotFoundException";
+const dockerV2ManifestMediaType = "application/vnd.docker.distribution.manifest.v2+json";
 
 function requiredEnvironment(name, environment) {
   const value = environment[name];
@@ -42,6 +43,14 @@ export function createEcrScanReadError(stderr) {
   );
   if (scanNotFound) error.code = scanNotFoundCode;
   return error;
+}
+
+export function requireDockerV2Manifest(imageTag, mediaType) {
+  if (mediaType !== dockerV2ManifestMediaType) {
+    throw new Error(
+      `ECR image ${imageTag} must use ${dockerV2ManifestMediaType}; received ${mediaType || "no manifest media type"}.`,
+    );
+  }
 }
 
 export async function waitForCleanImageScan({
@@ -144,6 +153,38 @@ function readImageScan({ region, repositoryName, imageTag }) {
   }
 }
 
+function readImageManifestMediaType({ region, repositoryName, imageTag }) {
+  const result = spawnSync("aws", [
+    "ecr",
+    "describe-images",
+    "--region",
+    region,
+    "--repository-name",
+    repositoryName,
+    "--image-ids",
+    `imageTag=${imageTag}`,
+    "--query",
+    "imageDetails[0].imageManifestMediaType",
+    "--output",
+    "text",
+  ], {
+    cwd: resolve(scriptDirectory, "../.."),
+    encoding: "utf8",
+    maxBuffer: 8 * 1024 * 1024,
+  });
+
+  if (result.error) {
+    throw new Error(`Could not read the ECR image manifest type: ${result.error.message}`);
+  }
+  if (result.status !== 0) {
+    const detail = result.stderr.trim() || "AWS CLI failed";
+    throw new Error(`Could not read the ECR image manifest type: ${detail}.`);
+  }
+
+  const mediaType = result.stdout.trim();
+  return mediaType === "None" ? "" : mediaType;
+}
+
 export async function runEcrImageScanGate(environment = process.env) {
   const region = requiredEnvironment("STAGING_AWS_REGION", environment);
   const accountId = requiredEnvironment("STAGING_AWS_ACCOUNT_ID", environment);
@@ -164,6 +205,9 @@ export async function runEcrImageScanGate(environment = process.env) {
   ];
 
   for (const imageTag of imageTags) {
+    const mediaType = readImageManifestMediaType({ region, repositoryName, imageTag });
+    requireDockerV2Manifest(imageTag, mediaType);
+
     const counts = await waitForCleanImageScan({
       imageTag,
       getImageScan: () => readImageScan({ region, repositoryName, imageTag }),
