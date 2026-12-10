@@ -49,9 +49,11 @@ explicitly. Do not enable it until the following are complete:
    Set `STAGING_RUNTIME_INSTANCE_PROFILE_NAME` to the
    `StagingRuntimeInstanceProfileName` output from the bootstrap stack; do not
    infer the profile name from the role name.
-4. In a separate approved change, enable ECR scan-on-push and make the staging
-   workflow wait for scan completion. Critical or High findings must block
-   deployment.
+4. The staging template enables ECR scan-on-push. Before deployment, the
+   workflow waits for both immutable images' scans to complete and blocks on
+   any Critical or High findings. This basic ECR scan covers supported OS
+   package vulnerabilities; it does not replace application dependency or
+   source-code scanning.
 5. In a separate approved account-audit stack, enable a multi-Region CloudTrail
    management-event trail with log-file validation and 365-day S3 retention.
 6. Confirm the GitHub OIDC role can still send and inspect SSM commands and now
