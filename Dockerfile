@@ -1,7 +1,7 @@
-FROM node:22-trixie-slim@sha256:8aab0e10f343ab58893adc2250a47ec2bd1d3bf0d255e2d971a3045abbaea4e1 AS base
+FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS base
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates openssl \
     && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends ca-certificates openssl \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
@@ -17,13 +17,8 @@ RUN MIGRATION_DATABASE_URL=postgresql://localhost/emebel npx prisma generate \
 FROM build AS migrate
 ARG DEPLOY_SHA=unknown
 LABEL org.opencontainers.image.revision=$DEPLOY_SHA
-USER root
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends postgresql-client \
-    && apt-get upgrade -y --no-install-recommends \
-    && rm -rf /var/lib/apt/lists/*
 USER node
-CMD ["sh", "-ec", "npx prisma migrate deploy && npx prisma migrate status && psql \"${MIGRATION_DATABASE_URL%%\\?*}\" -v ON_ERROR_STOP=1 -f prisma/role-grants/runtime-grants.sql && npx tsx prisma/seed/rbac.seed.ts"]
+CMD ["sh", "-ec", "npx prisma migrate deploy && npx prisma migrate status && node script/deployment/apply-runtime-role-grants.mjs && npx tsx prisma/seed/rbac.seed.ts"]
 
 FROM build AS production-dependencies
 RUN npm prune --omit=dev --include=optional
