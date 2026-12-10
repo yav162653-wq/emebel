@@ -15,13 +15,26 @@ const usernamePattern = /^[a-z0-9][a-z0-9_.-]{2,49}$/;
 const cipherPattern = /^[A-Za-z0-9+/]+={0,2}$/;
 const scriptDirectory = fileURLToPath(new URL(".", import.meta.url));
 
+class DiagnosticError extends Error {}
+
+export function formatInvocationFailure(invocation) {
+  const status = typeof invocation.Status === "string" &&
+      /^[A-Za-z]+$/.test(invocation.Status)
+    ? invocation.Status
+    : "unknown";
+  const responseCode = Number.isInteger(invocation.ResponseCode)
+    ? invocation.ResponseCode
+    : "unknown";
+  return `SSM invocation failed (status=${status}, response_code=${responseCode}).`;
+}
+
 export function parseDatabaseStatus(output) {
   const found = output.match(/^USER_FOUND=(true|false)$/m)?.[1];
   const active = output.match(/^IS_ACTIVE=(true|false|not_applicable)$/m)?.[1];
   const credential = output.match(/^LOCAL_CREDENTIAL=(true|false|not_applicable)$/m)?.[1];
   const passwordMatch = output.match(/^PASSWORD_MATCH=(true|false|not_applicable)$/m)?.[1];
   if (!found || !active || !credential || !passwordMatch) {
-    throw new Error("The staging database diagnostic returned an invalid status report.");
+    throw new DiagnosticError("The staging database diagnostic returned an invalid status report.");
   }
   return {
     found: found === "true",
@@ -76,10 +89,10 @@ export function encryptCredentials(username, password, publicKeyPath) {
 
 export function buildEncryptedQueryCommand(keyDirectory, encryptedKey, encryptedPayload) {
   if (!/^\/run\/emebel-smoke-diagnostic\.[A-Za-z0-9]+$/.test(keyDirectory)) {
-    throw new Error("The temporary staging diagnostic key path is invalid.");
+    throw new DiagnosticError("The temporary staging diagnostic key path is invalid.");
   }
   if (!cipherPattern.test(encryptedKey) || !cipherPattern.test(encryptedPayload)) {
-    throw new Error("The encrypted diagnostic input is invalid.");
+    throw new DiagnosticError("The encrypted diagnostic input is invalid.");
   }
   const remoteScript = readFileSync(
     join(scriptDirectory, "staging-smoke-user-diagnostic-remote.sh"),
@@ -96,7 +109,8 @@ function runProcess(command, args, options = {}) {
     ...options,
   });
   if (result.error || result.status !== 0) {
-    throw new Error(`${command} failed during the staging smoke-user diagnostic.`);
+    const code = result.error?.code ?? result.status ?? "unknown";
+    throw new DiagnosticError(`${command} failed (exit_code=${code}).`);
   }
   return result.stdout;
 }
@@ -121,9 +135,15 @@ function sendSsmCommand({ region, instanceId, comment, command, temporaryDirecto
     "--output",
     "json",
   ]);
-  const commandId = JSON.parse(output)?.Command?.CommandId;
+  let response;
+  try {
+    response = JSON.parse(output);
+  } catch {
+    throw new DiagnosticError("SSM SendCommand returned invalid response data.");
+  }
+  const commandId = response?.Command?.CommandId;
   if (typeof commandId !== "string" || !/^[0-9a-f-]{36}$/.test(commandId)) {
-    throw new Error("AWS Systems Manager did not return a valid diagnostic command ID.");
+    throw new DiagnosticError("AWS Systems Manager did not return a valid diagnostic command ID.");
   }
   return commandId;
 }
@@ -147,13 +167,17 @@ function readInvocation({ region, instanceId, commandId }) {
     maxBuffer: 1024 * 1024,
   });
   if (result.error) {
-    throw new Error("Could not read the staging diagnostic command result.");
+    throw new DiagnosticError("Could not start SSM GetCommandInvocation.");
   }
   if (result.status !== 0) {
     if (result.stderr.includes("InvocationDoesNotExist")) return null;
-    throw new Error("Could not read the staging diagnostic command result.");
+    throw new DiagnosticError(`SSM GetCommandInvocation failed (exit_code=${result.status}).`);
   }
-  return JSON.parse(result.stdout);
+  try {
+    return JSON.parse(result.stdout);
+  } catch {
+    throw new DiagnosticError("SSM GetCommandInvocation returned invalid response data.");
+  }
 }
 
 async function waitForSsmCommand(target) {
@@ -165,16 +189,16 @@ async function waitForSsmCommand(target) {
       continue;
     }
     if (invocation.Status !== "Success" || invocation.ResponseCode !== 0) {
-      throw new Error("The staging database diagnostic command failed; inspect its restricted log group.");
+      throw new DiagnosticError(formatInvocationFailure(invocation));
     }
     return invocation.StandardOutputContent ?? "";
   }
-  throw new Error("Timed out waiting for the staging database diagnostic command.");
+  throw new DiagnosticError("Timed out waiting for the staging database diagnostic command.");
 }
 
 function requiredEnvironment(environment, name) {
   const value = environment[name];
-  if (!value) throw new Error(`Required staging diagnostic setting is missing: ${name}.`);
+  if (!value) throw new DiagnosticError(`Required staging diagnostic setting is missing: ${name}.`);
   return value;
 }
 
@@ -187,10 +211,10 @@ export function validateConfiguration(environment) {
     region !== "ap-southeast-2" ||
     instanceId !== "i-032f85b01a837622e"
   ) {
-    throw new Error("The diagnostic target is not the approved staging environment.");
+    throw new DiagnosticError("The diagnostic target is not the approved staging environment.");
   }
   if (environment.STAGING_DEPLOY_ENABLED !== "false") {
-    throw new Error("Set the staging deploy gate to false before running the diagnostic.");
+    throw new DiagnosticError("Set the staging deploy gate to false before running the diagnostic.");
   }
   return { account, region, instanceId };
 }
@@ -202,11 +226,12 @@ export async function runStagingSmokeUserDiagnostic(environment = process.env) {
   const username = requiredEnvironment(environment, "STAGING_SMOKE_USERNAME");
   const password = requiredEnvironment(environment, "STAGING_SMOKE_PASSWORD");
   if (!usernamePattern.test(username.trim().toLowerCase())) {
-    throw new Error("The staging smoke username is invalid.");
+    throw new DiagnosticError("The staging smoke username is invalid.");
   }
 
   const temporaryDirectory = mkdtempSync(join(tmpdir(), "emebel-staging-user-diagnostic-"));
   let keyDirectory;
+  let phase = "preparing the temporary staging key";
   try {
     const preparation = sendSsmCommand({
       ...target,
@@ -222,14 +247,16 @@ export async function runStagingSmokeUserDiagnostic(environment = process.env) {
       ...target,
       commandId: preparation,
     });
+    phase = "validating the temporary staging key";
     keyDirectory = preparationOutput.match(/^KEY_DIR=(\/run\/emebel-smoke-diagnostic\.[A-Za-z0-9]+)$/m)?.[1];
     const publicKeyMatch = preparationOutput.match(
       /-----BEGIN PUBLIC KEY-----[\s\S]+?-----END PUBLIC KEY-----/,
     )?.[0];
     if (!keyDirectory || !publicKeyMatch) {
-      throw new Error("The staging instance did not return the temporary diagnostic public key.");
+      throw new DiagnosticError("The staging instance did not return the temporary diagnostic public key.");
     }
 
+    phase = "encrypting credentials for the staging instance";
     const publicKeyPath = join(temporaryDirectory, "diagnostic-public.pem");
     writeFileSync(publicKeyPath, `${publicKeyMatch}\n`, { mode: 0o600 });
     const { encryptedKey, encryptedPayload } = encryptCredentials(
@@ -242,19 +269,26 @@ export async function runStagingSmokeUserDiagnostic(environment = process.env) {
       encryptedKey,
       encryptedPayload,
     );
+    phase = "submitting the encrypted read-only query";
     const queryId = sendSsmCommand({
       ...target,
       comment: "eMebel staging smoke-user diagnostic: query",
       command: queryCommand,
       temporaryDirectory,
     });
+    phase = "waiting for the read-only staging database query";
     const queryOutput = await waitForSsmCommand({ ...target, commandId: queryId });
+    phase = "validating the query status";
     const databaseStatus = parseDatabaseStatus(queryOutput);
+    phase = "writing the restricted status report";
     const report = formatStatusSummary(databaseStatus);
     appendFileSync(summaryPath, report, { mode: 0o600 });
     writeFileSync(join(artifactDirectory, "staging-smoke-user-diagnostic.md"), report, {
       mode: 0o600,
     });
+  } catch (error) {
+    const detail = error instanceof DiagnosticError ? ` ${error.message}` : " Operation failed.";
+    throw new DiagnosticError(`Diagnostic failed while ${phase}.${detail}`);
   } finally {
     try {
       if (keyDirectory) {
@@ -265,6 +299,8 @@ export async function runStagingSmokeUserDiagnostic(environment = process.env) {
           temporaryDirectory,
         });
         await waitForSsmCommand({ ...target, commandId: cleanupCommand });
+      } else {
+        phase = "cleaning up the temporary staging key";
       }
     } finally {
       rmSync(temporaryDirectory, { recursive: true, force: true });
@@ -273,8 +309,9 @@ export async function runStagingSmokeUserDiagnostic(environment = process.env) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
-  runStagingSmokeUserDiagnostic().catch(() => {
-    console.error("Staging smoke-user diagnostic failed; inspect the restricted workflow run details.");
+  runStagingSmokeUserDiagnostic().catch((error) => {
+    const detail = error instanceof DiagnosticError ? error.message : "Unexpected local error.";
+    console.error(`Staging smoke-user diagnostic failed. ${detail}`);
     process.exitCode = 1;
   });
 }

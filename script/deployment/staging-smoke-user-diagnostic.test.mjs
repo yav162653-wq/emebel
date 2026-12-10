@@ -12,6 +12,7 @@ import test from "node:test";
 import {
   buildEncryptedQueryCommand,
   encryptCredentials,
+  formatInvocationFailure,
   formatStatusSummary,
   parseDatabaseStatus,
   validateConfiguration,
@@ -70,6 +71,24 @@ test("formats diagnostic booleans for the restricted workflow summary", () => {
   assert.match(report, /Local credential present: true/);
   assert.match(report, /Configured password matches: false/);
   assert.doesNotMatch(report, /private-user|password-hash/i);
+});
+
+test("reports only safe SSM status metadata on command failure", () => {
+  assert.equal(
+    formatInvocationFailure({
+      Status: "Failed",
+      ResponseCode: 1,
+      StandardErrorContent: "secret command output",
+    }),
+    "SSM invocation failed (status=Failed, response_code=1).",
+  );
+  assert.equal(
+    formatInvocationFailure({
+      Status: "Failed\npassword=private",
+      ResponseCode: "1",
+    }),
+    "SSM invocation failed (status=unknown, response_code=unknown).",
+  );
 });
 
 test("encrypts username and password for the ephemeral staging public key", () => {
