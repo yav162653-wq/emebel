@@ -69,8 +69,8 @@ export function FurnitureCardView({
   return (
     <>
       <motion.div
-        initial={{ opacity: 0, y: 24 }}
-        whileInView={{ opacity: 1, y: 0 }}
+        initial={{ y: 24 }}
+        whileInView={{ y: 0 }}
         viewport={{ once: true, amount: 0.08 }}
         transition={{ duration: 0.5, delay: Math.min(index * 0.07, 0.42), ease: [0.16, 1, 0.3, 1] }}
         data-testid={`card-product-${product.id}`}
