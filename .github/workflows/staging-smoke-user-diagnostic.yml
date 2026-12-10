@@ -1,0 +1,93 @@
+name: Diagnose Staging Smoke User
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  diagnose:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      STAGING_AWS_ACCOUNT_ID: ${{ vars.STAGING_AWS_ACCOUNT_ID }}
+      STAGING_AWS_REGION: ${{ vars.STAGING_AWS_REGION }}
+      STAGING_EC2_INSTANCE_ID: ${{ vars.STAGING_EC2_INSTANCE_ID }}
+      STAGING_DEPLOY_ENABLED: ${{ vars.STAGING_DEPLOY_ENABLED }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Require staging-only diagnostic prerequisites
+        env:
+          AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
+          STAGING_SMOKE_USERNAME: ${{ secrets.STAGING_SMOKE_USERNAME }}
+          STAGING_SMOKE_PASSWORD: ${{ secrets.STAGING_SMOKE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::This diagnostic may run only from main."
+            exit 1
+          fi
+          if [[ "${STAGING_DEPLOY_ENABLED:-}" != "false" ]]; then
+            echo "::error::Set the staging deploy gate to false before running the diagnostic."
+            exit 1
+          fi
+          for name in STAGING_AWS_ACCOUNT_ID STAGING_AWS_REGION STAGING_EC2_INSTANCE_ID \
+                      AWS_ROLE_ARN STAGING_SMOKE_USERNAME STAGING_SMOKE_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Required staging diagnostic configuration is missing: $name."
+              exit 1
+            fi
+          done
+          if [[ "$STAGING_AWS_ACCOUNT_ID" != "203376972075" ||
+                "$STAGING_AWS_REGION" != "ap-southeast-2" ||
+                "$STAGING_EC2_INSTANCE_ID" != "i-032f85b01a837622e" ||
+                "$AWS_ROLE_ARN" != "arn:aws:iam::203376972075:role/emebel-github-actions" ]]; then
+            echo "::error::The configured target is not the approved staging environment."
+            exit 1
+          fi
+
+      - name: Configure AWS credentials with OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.STAGING_AWS_REGION }}
+          role-session-name: emebel-staging-user-diagnostic-${{ github.run_id }}
+
+      - name: Verify staging AWS identity
+        run: |
+          set -euo pipefail
+          account="$(aws sts get-caller-identity --query Account --output text)"
+          arn="$(aws sts get-caller-identity --query Arn --output text)"
+          if [[ "$account" != "$STAGING_AWS_ACCOUNT_ID" ||
+                "$arn" != arn:aws:sts::203376972075:assumed-role/emebel-github-actions/* ]]; then
+            echo "::error::The diagnostic assumed an unexpected AWS identity."
+            exit 1
+          fi
+
+      - name: Check staging user and credential without exposing secrets
+        env:
+          STAGING_SMOKE_USERNAME: ${{ secrets.STAGING_SMOKE_USERNAME }}
+          STAGING_SMOKE_PASSWORD: ${{ secrets.STAGING_SMOKE_PASSWORD }}
+        run: node script/deployment/staging-smoke-user-diagnostic.mjs
+
+      - name: Upload short-lived diagnostic status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-smoke-user-diagnostic-${{ github.run_id }}
+          path: ${{ runner.temp }}/staging-smoke-user-diagnostic.md
+          if-no-files-found: ignore
+          retention-days: 1
