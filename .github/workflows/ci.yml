@@ -57,7 +57,10 @@ jobs:
           bash -n script/deployment/deploy-staging-remote.sh
           bash -n script/deployment/rollback-staging-remote.sh
           bash -n script/deployment/test-run-ssm-command.sh
+          bash -n script/deployment/switch-staging-instance-profile.sh
+          bash -n script/deployment/test-switch-staging-instance-profile.sh
           bash script/deployment/test-run-ssm-command.sh
+          bash script/deployment/test-switch-staging-instance-profile.sh
       - run: pwsh -NoProfile -File script/test-db-roles.ps1
       - run: pwsh -NoProfile -File script/test-postgres-integration.ps1
       - run: docker build --target shopify-sync .
