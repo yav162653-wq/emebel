@@ -58,6 +58,18 @@ try {
     throw "The migration image must remain behind the explicit migrate profile."
   }
 
+  $deploymentScriptsPath = Join-Path (Join-Path $projectRoot "script") "deployment"
+  foreach ($scriptName in @("deploy-staging-remote.sh", "rollback-staging-remote.sh")) {
+    $scriptPath = Join-Path $deploymentScriptsPath $scriptName
+    $scriptContent = Get-Content -LiteralPath $scriptPath -Raw
+    foreach ($environmentFile in @('$app_env', '$migration_env')) {
+      $readCheck = 'sudo -n test -r "' + $environmentFile + '"'
+      if ($scriptContent -notmatch [regex]::Escape($readCheck)) {
+        throw "$scriptName must validate root access to the restricted staging environment files."
+      }
+    }
+  }
+
   Write-Output "Staging deployment Compose checks passed."
 }
 finally {

@@ -47,8 +47,8 @@ command -v aws >/dev/null
 command -v curl >/dev/null
 command -v tar >/dev/null
 command -v docker >/dev/null
-test -r "$app_env"
-test -r "$migration_env"
+sudo -n test -r "$app_env"
+sudo -n test -r "$migration_env"
 test -r "$staging_path/docker-compose.staging.yml"
 
 caller_account="$(aws sts get-caller-identity --query Account --output text)"
