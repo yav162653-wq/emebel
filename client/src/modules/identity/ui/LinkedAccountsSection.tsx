@@ -39,7 +39,7 @@ function identityIdentifier(identity: PublicIdentity): string {
 }
 
 export function LinkedAccountsSection() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { toast } = useToast();
   const identitiesQuery = useIdentities();
   const { unlink } = useIdentityLinkActions();

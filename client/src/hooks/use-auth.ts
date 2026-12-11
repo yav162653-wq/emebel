@@ -78,7 +78,7 @@ export function useAuth() {
 
   const magicLinkMutation = useMutation({
     mutationFn: requestMagicLink,
-    onSuccess: (data) => {
+    onSuccess: () => {
       toast({ title: t("auth.checkYourEmail"), description: t("auth.magicLinkSent") });
     },
     onError: (error: Error) => {
