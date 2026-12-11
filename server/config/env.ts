@@ -78,6 +78,7 @@ export const envSchema = z.object({
   PRODUCT_MEDIA_BUCKET: optionalString,
   PRODUCT_MEDIA_BASE_URL: optionalUrl,
   PRODUCT_MEDIA_DELIVERY_MODE: z.enum(["cloudfront", "s3-presigned"]).default("cloudfront"),
+  PRODUCT_MEDIA_S3_IMG_ALLOWED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   LOG_LEVEL:      z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
   METRICS_TOKEN: optionalString,
   OTEL_SERVICE_NAME: z.string().min(1).default("emebel"),

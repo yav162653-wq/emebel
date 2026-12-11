@@ -34,6 +34,7 @@ services:
       FEATURE_TELEGRAM_OTP: ${FEATURE_TELEGRAM_OTP:-false}
       FEATURE_GOOGLE_LOGIN: ${FEATURE_GOOGLE_LOGIN:-false}
       FEATURE_TELEGRAM_LOGIN: ${FEATURE_TELEGRAM_LOGIN:-false}
+      PRODUCT_MEDIA_S3_IMG_ALLOWED: "true"
       RATE_LIMIT_STORE: valkey
       OTEL_SERVICE_NAME: emebel-staging
     depends_on:
