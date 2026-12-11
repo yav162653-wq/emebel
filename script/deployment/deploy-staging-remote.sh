@@ -24,9 +24,12 @@ fi
 staging_path="/home/ubuntu/emebel"
 app_env="/etc/emebel/staging-app.env"
 migration_env="/etc/emebel/staging-migrate.env"
+nginx_target="/etc/nginx/sites-available/emebel-staging"
+nginx_enabled="/etc/nginx/sites-enabled/emebel-staging"
 release_root="${staging_path%/}-staging-releases"
 release_dir="$release_root/$DEPLOY_RELEASE_ID"
 temporary_directory=""
+nginx_backup_path=""
 current_step="initialization"
 
 cleanup() {
@@ -87,7 +90,8 @@ tar -xzf "$temporary_directory/source.tar.gz" --strip-components=1 -C "$release_
 
 if [[ ! -r "$release_dir/docker-compose.staging.yml" ||
       ! -r "$release_dir/script/deployment/verify-live-revision.sh" ||
-      ! -r "$release_dir/script/deployment/preserve-staging-image.sh" ]]; then
+      ! -r "$release_dir/script/deployment/preserve-staging-image.sh" ||
+      ! -r "$release_dir/nginx/emebel-staging.conf" ]]; then
   echo "The deployment revision is missing a required staging deployment file." >&2
   exit 1
 fi
@@ -196,5 +200,54 @@ if [[ "$live_sha" != "$DEPLOY_SHA" ]]; then
   echo "The live application revision changed after readiness checks." >&2
   exit 1
 fi
+
+restore_staging_nginx_config() {
+  if ! sudo install -m 0644 "$nginx_backup_path" "$nginx_target"; then
+    echo "Could not restore the previous staging Nginx configuration." >&2
+    return 1
+  fi
+  if ! sudo nginx -t; then
+    echo "The restored staging Nginx configuration failed validation." >&2
+    return 1
+  fi
+  if ! sudo systemctl reload nginx; then
+    echo "Could not reload Nginx with its previous staging configuration." >&2
+    return 1
+  fi
+  rm -f -- "$nginx_backup_path"
+  nginx_backup_path=""
+}
+
+current_step="installing the source-controlled staging Nginx configuration"
+if [[ ! -L "$nginx_enabled" ||
+      "$(readlink -f "$nginx_enabled")" != "$nginx_target" ]]; then
+  echo "The active staging Nginx site does not match the approved configuration path." >&2
+  exit 1
+fi
+sudo -n test -r "$nginx_target"
+nginx_backup_path="$(mktemp /tmp/emebel-staging-nginx.XXXXXX)"
+if ! sudo cp -- "$nginx_target" "$nginx_backup_path"; then
+  rm -f -- "$nginx_backup_path"
+  nginx_backup_path=""
+  echo "Could not preserve the previous staging Nginx configuration." >&2
+  exit 1
+fi
+if ! sudo install -m 0644 "$release_dir/nginx/emebel-staging.conf" "$nginx_target"; then
+  echo "Could not install the source-controlled staging Nginx configuration; restoring the previous configuration." >&2
+  restore_staging_nginx_config || exit 1
+  exit 1
+fi
+if ! sudo nginx -t; then
+  echo "The source-controlled staging Nginx configuration failed validation; restoring the previous configuration." >&2
+  restore_staging_nginx_config || exit 1
+  exit 1
+fi
+if ! sudo systemctl reload nginx; then
+  echo "Could not reload Nginx with the source-controlled staging configuration; restoring the previous configuration." >&2
+  restore_staging_nginx_config || exit 1
+  exit 1
+fi
+rm -f -- "$nginx_backup_path"
+nginx_backup_path=""
 
 printf 'DEPLOYED_LIVE_SHA=%s\n' "$live_sha"

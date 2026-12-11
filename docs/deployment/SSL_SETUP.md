@@ -36,6 +36,14 @@ The sample forwards the original scheme and sanitizes `X-Forwarded-For` for
 the app's one-proxy-hop trust setting. If a load balancer/CDN is also in the
 path, review the entire forwarded-header chain before relying on client IPs.
 
+### Staging Nginx
+
+The staging host configuration is source-controlled in
+[nginx/emebel-staging.conf](../../nginx/emebel-staging.conf) and installed by
+the guarded staging deployment. It deliberately preserves the application's
+security headers; do not hide or replace the app-generated Content Security
+Policy, which includes the configured product-media upload origin.
+
 ## Option B: Caddy automatic HTTPS
 
 Use Caddy instead of Nginx when Caddy is the public ingress. Install Caddy
