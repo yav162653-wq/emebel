@@ -43,7 +43,7 @@ async function updateProducts() {
     if (data) {
       await db.product.update({
         where: { id: product.id },
-        data,
+        data: { ...data, materials: [data.material] },
       });
       updated++;
     }

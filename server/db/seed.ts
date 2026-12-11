@@ -222,9 +222,22 @@ async function seed() {
       },
     ].map(({ price, ...product }) => ({
       ...product,
+      materials: [product.material],
       price: toDatabaseMoney(price, "seed product price"),
     })),
   });
+
+    const seededProducts = await db.product.findMany({
+      select: { id: true, image: true, name: true },
+    });
+    await db.productImage.createMany({
+      data: seededProducts.map(({ id, image, name }) => ({
+        productId: id,
+        sourceUrl: image,
+        altText: name,
+        position: 0,
+      })),
+    });
 
     logger.info("✅ Seeded 24 products.");
     await db.$disconnect();

@@ -37,6 +37,9 @@ export type {
   AdminCustomerResponse,
   AdminOrderListQuery,
   AdminProductCreate,
+  AdminProductUpdate,
+  AdminProductImageUpload,
+  AdminProductImageUploadResponse,
   AdminUserListResponse,
   AdminUserResponse,
   AdminRole,
@@ -85,6 +88,10 @@ export type { CurrencyCode } from "./currency";
 
 export const api = apiSpec;
 export {
+  PRODUCT_CATEGORIES,
+  PRODUCT_IMAGE_CONTENT_TYPES,
+  PRODUCT_IMAGE_MAX_COUNT,
+  PRODUCT_IMAGE_MAX_SIZE_BYTES,
   apiErrorSchema,
   csrfTokenResponseSchema,
   adminRoleSchema,

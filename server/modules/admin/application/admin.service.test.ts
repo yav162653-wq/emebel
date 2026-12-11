@@ -15,6 +15,7 @@ import type {
 import type { AdminRepository } from "../domain/admin.repository";
 import type { StaffRepository } from "../domain/staff.repository";
 import type { PasswordHasher } from "../../../../packages/platform/src";
+import type { ProductMediaStorage } from "../../product-media/domain/product-media.entity";
 import {
   ConflictError,
   ForbiddenError,
@@ -33,10 +34,12 @@ const product: AdminProduct = {
   image: "chair.jpg",
   stock: 2,
   material: "wood",
+  materials: ["wood"],
   warranty: "lifetime",
   origin: "local",
   assembly: "included",
   colors: [],
+  images: [],
 };
 
 const order: AdminOrder = {
@@ -94,7 +97,16 @@ function createRepository(
       return { ...product, ...data };
     },
     async updateProduct() {
-      return product;
+      return {
+        product,
+        changes: { price: { before: 200, after: 250 } },
+      };
+    },
+    async createProductImageUpload() {
+      return null;
+    },
+    async findProductImageUploads() {
+      return [];
     },
     async archiveProduct() {
       return true;
@@ -277,6 +289,7 @@ test("admin mutations audit only successful updates with actor and safe metadata
       requestId: "req-7",
       productId: 7,
       changedFields: ["price"],
+      changes: { price: { before: 200, after: 250 } },
     },
     {
       event: "admin.product.archived",
@@ -362,6 +375,108 @@ test("admin product creation maps price cents and audits the created product", a
     requestId: "req-create",
     productId: created.id,
   }]);
+});
+
+test("admin product image upload creates a short-lived policy and promotes verified uploads", async () => {
+  const now = new Date();
+  const upload = {
+    id: 5,
+    productId: 7,
+    storageKey: "uploads/7/01234567-89ab-cdef-0123-456789abcdef.jpg",
+    contentType: "image/jpeg",
+    contentLength: 1024,
+    expiresAt: new Date(now.getTime() + 10 * 60 * 1000),
+    consumedAt: null,
+  };
+  const operations: string[] = [];
+  const events: AdminAuditEvent[] = [];
+  let createdUpload = upload;
+  const media: ProductMediaStorage = {
+    async createUploadPolicy(input) {
+      operations.push("sign");
+      return { url: "https://bucket.example.test", fields: { key: input.storageKey } };
+    },
+    async verifyUpload(_input) {
+      operations.push("verify");
+    },
+    async promoteUpload(_input) {
+      operations.push("promote");
+    },
+    async deleteObject(_storageKey) {
+      operations.push("delete");
+    },
+    publicUrl(storageKey) {
+      return `https://images.example.test/${storageKey}`;
+    },
+  };
+  const service = createAdminService({
+    repository: createRepository({
+      async createProductImageUpload(input) {
+        operations.push("createIntent");
+        createdUpload = { ...upload, ...input, id: upload.id };
+        return createdUpload;
+      },
+      async findProductImageUploads() {
+        return [createdUpload];
+      },
+      async updateProduct(_id, data) {
+        operations.push("update");
+        return {
+          product,
+          changes: { images: { before: [], after: ["https://images.example.test/products/7/image.jpg"] } },
+        };
+      },
+    }),
+    productMedia: media,
+    audit: (event) => events.push(event),
+  });
+
+  const policy = await service.createProductImageUpload(
+    7,
+    { contentType: "image/jpeg", contentLength: 1024 },
+    { actorId: 42, requestId: "upload-request" },
+  );
+  assert.deepEqual(policy, {
+    url: "https://bucket.example.test",
+    fields: { key: createdUpload.storageKey },
+    uploadId: 5,
+  });
+
+  await service.updateProduct(7, {
+    images: [{ id: 2, altText: "Front" }, { uploadId: 5, altText: "Side" }],
+  }, { actorId: 42, requestId: "update-request" });
+
+  assert.deepEqual(operations, [
+    "createIntent",
+    "sign",
+    "verify",
+    "promote",
+    "update",
+  ]);
+  assert.deepEqual(events, [
+    {
+      event: "admin.product.image.upload.started",
+      actorId: 42,
+      requestId: "upload-request",
+      productId: 7,
+      uploadId: 5,
+      contentType: "image/jpeg",
+      contentLength: 1024,
+    },
+    {
+      event: "admin.product.updated",
+      actorId: 42,
+      requestId: "update-request",
+      productId: 7,
+      changedFields: ["images"],
+      changes: {
+        images: {
+          before: [],
+          after: ["https://images.example.test/products/7/image.jpg"],
+        },
+      },
+    },
+  ]);
 });
 
 test("admin order status rejects unsupported values as a validation error", async () => {

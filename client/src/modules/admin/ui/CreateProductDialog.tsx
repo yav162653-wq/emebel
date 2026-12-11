@@ -21,8 +21,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAdminProductCreate } from "../hooks/use-admin";
 import { useAdminStoreSettings } from "@/modules/store-settings/application/use-store-settings";
-
-const categories = ["Seating", "Tables", "Lighting", "Storage", "Bedroom", "Outdoor", "Decor"];
+import { PRODUCT_CATEGORIES } from "@shared/routes";
 
 export function CreateProductDialog({
   open,
@@ -129,7 +128,7 @@ export function CreateProductDialog({
                 className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="" disabled>Select a category</option>
-                {categories.map((category) => (
+                {PRODUCT_CATEGORIES.map((category) => (
                   <option key={category} value={category}>{category}</option>
                 ))}
               </select>

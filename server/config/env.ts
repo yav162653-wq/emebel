@@ -74,6 +74,9 @@ export const envSchema = z.object({
   PRODUCT_CURRENCY_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   APP_ORIGIN:     z.string().optional(),
   IMAGE_CDN_ORIGINS: optionalImageCdnOrigins,
+  AWS_REGION: optionalString,
+  PRODUCT_MEDIA_BUCKET: optionalString,
+  PRODUCT_MEDIA_BASE_URL: optionalUrl,
   LOG_LEVEL:      z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
   METRICS_TOKEN: optionalString,
   OTEL_SERVICE_NAME: z.string().min(1).default("emebel"),
@@ -131,6 +134,35 @@ export const envSchema = z.object({
   RESEND_API_KEY: optionalString,
   SEED_DEMO_DATA: z.enum(["true", "false"]).default("false"),
 }).superRefine((data, ctx) => {
+  const mediaSettings = [
+    ["AWS_REGION", data.AWS_REGION],
+    ["PRODUCT_MEDIA_BUCKET", data.PRODUCT_MEDIA_BUCKET],
+    ["PRODUCT_MEDIA_BASE_URL", data.PRODUCT_MEDIA_BASE_URL],
+  ] as const;
+  const configuredMediaSettings = mediaSettings.filter(([, value]) => value !== undefined);
+  if (configuredMediaSettings.length > 0 && configuredMediaSettings.length !== mediaSettings.length) {
+    for (const [name, value] of mediaSettings) {
+      if (value === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [name],
+          message: "AWS_REGION, PRODUCT_MEDIA_BUCKET, and PRODUCT_MEDIA_BASE_URL must be configured together",
+        });
+      }
+    }
+  }
+
+  if (data.PRODUCT_MEDIA_BASE_URL) {
+    const url = new URL(data.PRODUCT_MEDIA_BASE_URL);
+    if (url.protocol !== "https:" || url.pathname !== "/" || url.search || url.hash) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["PRODUCT_MEDIA_BASE_URL"],
+        message: "PRODUCT_MEDIA_BASE_URL must be an HTTPS origin without a path, query, or fragment",
+      });
+    }
+  }
+
   if (data.SEED_DEMO_DATA === "true" && data.NODE_ENV === "production") {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,

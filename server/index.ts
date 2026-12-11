@@ -14,6 +14,7 @@ import {
 import { shutdownTelemetry } from "./config/telemetry";
 import { createGracefulShutdown } from "./graceful-shutdown";
 import { markShutdownStarted } from "./shutdown-state";
+import { productMediaCleanupWorker } from "./modules/product-media/product-media.composition";
 
 async function bootstrap() {
   await assertRuntimeDatabaseRole();
@@ -54,6 +55,22 @@ async function bootstrap() {
       resolve();
     });
   });
+
+  const cleanupWorker = productMediaCleanupWorker;
+  if (cleanupWorker) {
+    const cleanup = () => {
+      void cleanupWorker.runOnce().catch((error: unknown) => {
+        logger.error(
+          { errorCode: error instanceof Error ? error.name : "UNKNOWN_ERROR" },
+          "Product image cleanup batch failed",
+        );
+      });
+    };
+    const cleanupTimer = setInterval(cleanup, 60_000);
+    cleanupTimer.unref();
+    httpServer.once("close", () => clearInterval(cleanupTimer));
+    cleanup();
+  }
 
   // ── Graceful shutdown ─────────────────────────────────────────────────
   process.on("SIGTERM", () => { void shutdown("SIGTERM"); });

@@ -17,10 +17,12 @@ const product: Product = {
   image: "chair.jpg",
   stock: 4,
   material: "Oak",
+  materials: ["Oak"],
   warranty: "Lifetime",
   origin: "Studio",
   assembly: "White Glove",
   colors: ["Oak"],
+  images: [],
 };
 
 function createHarness() {

@@ -16,10 +16,12 @@ function createClientMock() {
     image: "https://example.test/chair.jpg",
     stock: 5,
     material: "Oak",
+    materials: [],
     warranty: "5 years",
     origin: "Local",
     assembly: "Required",
     colors: ["Natural"],
+    images: [],
   };
   const transactionClient = {
     cartItem: {
@@ -107,6 +109,8 @@ test("Prisma cart repository keeps user-scoped listing and clear", async () => {
 
   const items = await repository.findByUser(42);
   assert.equal(items[0]?.product.price, 3_036_800_000);
+  assert.equal(items[0]?.product.material, "Oak");
+  assert.deepEqual(items[0]?.product.materials, ["Oak"]);
   await repository.clearByUser(42);
 
   assert.deepEqual(mock.calls, [
@@ -114,7 +118,11 @@ test("Prisma cart repository keeps user-scoped listing and clear", async () => {
       operation: "findMany",
       input: {
         where: { userId: 42, product: { archivedAt: null } },
-        include: { product: true },
+        include: {
+          product: {
+            include: { images: { orderBy: { position: "asc" } } },
+          },
+        },
         orderBy: { id: "asc" },
       },
     },

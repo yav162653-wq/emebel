@@ -1,5 +1,15 @@
 import { db } from "../../../db/client";
 import { fromDatabaseMoney, toDatabaseMoney } from "../../../db/money";
+import { env } from "../../../config/env";
+import { getFinalProductImageKey } from "../../product-media/domain/product-media.entity";
+import type {
+  ProductImageUploadIntent,
+} from "../../product-media/domain/product-media.entity";
+import {
+  mapStoredProductImages,
+  resolveProductImageUrl,
+} from "../../product-media/infrastructure/product-image-url";
+import { ConflictError, ValidationError } from "../../../utils/errors";
 import { adminOrderSelect } from "../../orders/infrastructure/orders.select";
 import type {
   AdminCustomerListQuery,
@@ -16,9 +26,10 @@ import type {
   AdminCustomerOrder,
   ProductCreate,
   ProductUpdate,
+  ProductUpdateResult,
 } from "../domain/admin.entity";
 import type { AdminRepository } from "../domain/admin.repository";
-import type { Prisma, Product as PrismaProduct } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import { parseCurrencyCode } from "../../../../shared/currency";
 
 type AdminCustomerWhere = {
@@ -49,6 +60,13 @@ const adminCustomerOrderSelect = {
   items: { select: { productId: true, quantity: true, price: true, currency: true } },
 } as const;
 
+const adminProductInclude = {
+  images: { orderBy: { position: "asc" as const } },
+} as const;
+
+type PrismaAdminProduct = Prisma.ProductGetPayload<{ include: typeof adminProductInclude }>;
+type PrismaProductImageUpload = Prisma.ProductImageUploadGetPayload<Record<string, never>>;
+
 interface AdminCustomerRecord {
   id: number;
   username: string | null;
@@ -56,6 +74,52 @@ interface AdminCustomerRecord {
   name: string;
   createdAt: Date;
   _count: { orders: number };
+}
+
+function mapProductImageUpload(
+  upload: PrismaProductImageUpload,
+): ProductImageUploadIntent {
+  return {
+    id: upload.id,
+    productId: upload.productId,
+    storageKey: upload.storageKey,
+    contentType: upload.contentType,
+    contentLength: upload.contentLength,
+    expiresAt: upload.expiresAt,
+    consumedAt: upload.consumedAt,
+  };
+}
+
+function getProductChanges(
+  input: ProductUpdate,
+  before: AdminProduct,
+  after: AdminProduct,
+): ProductUpdateResult["changes"] {
+  const changes: ProductUpdateResult["changes"] = {};
+  const addChange = (field: string, previous: unknown, next: unknown) => {
+    if (JSON.stringify(previous) !== JSON.stringify(next)) {
+      changes[field] = { before: previous, after: next };
+    }
+  };
+  if (input.name !== undefined) addChange("name", before.name, after.name);
+  if (input.description !== undefined) addChange("description", before.description, after.description);
+  if (input.price !== undefined) addChange("price", before.price, after.price);
+  if (input.currency !== undefined) addChange("currency", before.currency, after.currency);
+  if (input.category !== undefined) addChange("category", before.category, after.category);
+  if (input.stock !== undefined) addChange("stock", before.stock, after.stock);
+  if (input.material !== undefined || input.materials !== undefined) {
+    addChange("materials", before.materials, after.materials);
+  }
+  if (input.warranty !== undefined) addChange("warranty", before.warranty, after.warranty);
+  if (input.origin !== undefined) addChange("origin", before.origin, after.origin);
+  if (input.assembly !== undefined) addChange("assembly", before.assembly, after.assembly);
+  if (input.colors !== undefined) addChange("colors", before.colors, after.colors);
+  if (input.images !== undefined) {
+    const imageValues = (images: AdminProduct["images"]) =>
+      images.map(({ url, altText, position }) => ({ url, altText, position }));
+    addChange("images", imageValues(before.images), imageValues(after.images));
+  }
+  return changes;
 }
 
 type AdminCustomerOrderRecord = AdminCustomerOrder;
@@ -66,11 +130,22 @@ function mapAdminProduct({
   price,
   currency,
   archivedAt,
+  images: storedImages,
   ...product
-}: PrismaProduct): AdminProduct {
+}: PrismaAdminProduct): AdminProduct {
   void archivedAt;
+  const images = mapStoredProductImages(storedImages, env.PRODUCT_MEDIA_BASE_URL);
+  const materials = product.materials.length > 0
+    ? product.materials
+    : product.material
+      ? [product.material]
+      : [];
   return {
     ...product,
+    image: images[0]?.url ?? product.image,
+    material: materials[0] ?? "",
+    materials,
+    images,
     price: fromDatabaseMoney(price, "product.price"),
     currency: parseCurrencyCode(currency),
   };
@@ -131,6 +206,51 @@ export interface AdminArchiveTransaction {
       where: { id: number; archivedAt: null };
       data: { archivedAt: Date };
     }): Promise<{ count: number }>;
+    findFirst(args: {
+      where: { id: number; archivedAt: null };
+      include: typeof adminProductInclude;
+    }): Promise<PrismaAdminProduct | null>;
+    update(args: {
+      where: { id: number };
+      data: Prisma.ProductUpdateInput;
+      include: typeof adminProductInclude;
+    }): Promise<PrismaAdminProduct>;
+  };
+  productImage: {
+    deleteMany(args: { where: { productId: number } }): Promise<unknown>;
+    createMany(args: { data: Prisma.ProductImageCreateManyInput[] }): Promise<unknown>;
+  };
+  productImageUpload: {
+    create(args: { data: Prisma.ProductImageUploadCreateManyInput }): Promise<PrismaProductImageUpload>;
+    findMany(args: {
+      where: {
+        id: { in: number[] };
+        productId: number;
+        consumedAt: null;
+        expiresAt: { gt: Date };
+      };
+    }): Promise<PrismaProductImageUpload[]>;
+    updateMany(args: {
+      where: { id: { in: number[] }; productId: number; consumedAt: null };
+      data: { consumedAt: Date };
+    }): Promise<{ count: number }>;
+  };
+  productImageCleanup: {
+    upsert(args: {
+      where: { storageKey: string };
+      create: {
+        productId: number;
+        uploadId?: number;
+        storageKey: string;
+        nextAttemptAt: Date;
+      };
+      update: { nextAttemptAt: Date; uploadId?: number | null };
+    }): Promise<unknown>;
+    deleteMany(args: { where: { storageKey: { in: string[] } } }): Promise<unknown>;
+    updateMany(args: {
+      where: { uploadId: number };
+      data: { nextAttemptAt: Date };
+    }): Promise<{ count: number }>;
   };
   cartItem: {
     deleteMany(args: { where: { productId: number } }): Promise<unknown>;
@@ -182,7 +302,16 @@ export interface AdminPrismaClient {
       orderBy?: { stock: "asc" };
     }): Promise<AdminInventoryProductRecord[]>;
     findFirst(args: { where: { id: number; archivedAt: null } }): Promise<AdminProduct | null>;
-    update(args: { where: { id: number }; data: ProductUpdate }): Promise<AdminProduct>;
+  };
+  productImageUpload: {
+    findMany(args: {
+      where: {
+        id: { in: number[] };
+        productId: number;
+        consumedAt: null;
+        expiresAt: { gt: Date };
+      };
+    }): Promise<PrismaProductImageUpload[]>;
   };
   order: {
     findManyCustomerOrders(args: {
@@ -216,6 +345,22 @@ const defaultClient: AdminPrismaClient = {
   $transaction: (operation) => db.$transaction((tx) => operation({
     product: {
       updateMany: (args) => tx.product.updateMany(args),
+      findFirst: (args) => tx.product.findFirst(args),
+      update: (args) => tx.product.update(args),
+    },
+    productImage: {
+      deleteMany: (args) => tx.productImage.deleteMany(args),
+      createMany: (args) => tx.productImage.createMany(args),
+    },
+    productImageUpload: {
+      create: (args) => tx.productImageUpload.create(args),
+      findMany: (args) => tx.productImageUpload.findMany(args),
+      updateMany: (args) => tx.productImageUpload.updateMany(args),
+    },
+    productImageCleanup: {
+      upsert: (args) => tx.productImageCleanup.upsert(args),
+      deleteMany: (args) => tx.productImageCleanup.deleteMany(args),
+      updateMany: (args) => tx.productImageCleanup.updateMany(args),
     },
     cartItem: {
       deleteMany: (args) => tx.cartItem.deleteMany(args),
@@ -232,7 +377,19 @@ const defaultClient: AdminPrismaClient = {
   },
   product: {
     create: async ({ data }) => mapAdminProduct(await db.product.create({
-      data: { ...data, price: toDatabaseMoney(data.price, "product.price") },
+      data: {
+        ...data,
+        materials: [data.material ?? "Premium Grade"],
+        price: toDatabaseMoney(data.price, "product.price"),
+        images: {
+          create: {
+            sourceUrl: data.image,
+            altText: data.name,
+            position: 0,
+          },
+        },
+      },
+      include: adminProductInclude,
     })),
     findMany: async (args) => {
       const products = await db.product.findMany(args);
@@ -242,21 +399,15 @@ const defaultClient: AdminPrismaClient = {
       }));
     },
     findFirst: async (args) => {
-      const product = await db.product.findFirst(args);
+      const product = await db.product.findFirst({
+        ...args,
+        include: adminProductInclude,
+      });
       return product ? mapAdminProduct(product) : null;
     },
-    update: async ({ where, data }) => {
-      const product = await db.product.update({
-        where,
-        data: {
-          ...data,
-          ...(data.price !== undefined
-            ? { price: toDatabaseMoney(data.price, "product.price") }
-            : {}),
-        },
-      });
-      return mapAdminProduct(product);
-    },
+  },
+  productImageUpload: {
+    findMany: (args) => db.productImageUpload.findMany(args),
   },
   order: {
     findManyCustomerOrders: async (args) => {
@@ -453,12 +604,193 @@ export class PrismaAdminRepository implements AdminRepository {
     return this.client.product.create({ data });
   }
 
-  async updateProduct(id: number, data: ProductUpdate) {
-    const product = await this.client.product.findFirst({
-      where: { id, archivedAt: null },
+  async createProductImageUpload(input: {
+    productId: number;
+    storageKey: string;
+    contentType: string;
+    contentLength: number;
+    expiresAt: Date;
+  }) {
+    return this.client.$transaction(async (tx) => {
+      const product = await tx.product.findFirst({
+        where: { id: input.productId, archivedAt: null },
+        include: adminProductInclude,
+      });
+      if (!product) return null;
+      const upload = await tx.productImageUpload.create({ data: input });
+      await Promise.all([
+        tx.productImageCleanup.upsert({
+          where: { storageKey: upload.storageKey },
+          create: {
+            productId: upload.productId,
+            uploadId: upload.id,
+            storageKey: upload.storageKey,
+            nextAttemptAt: upload.expiresAt,
+          },
+          update: { uploadId: upload.id, nextAttemptAt: upload.expiresAt },
+        }),
+        tx.productImageCleanup.upsert({
+          where: { storageKey: getFinalProductImageKey(upload.storageKey) },
+          create: {
+            productId: upload.productId,
+            storageKey: getFinalProductImageKey(upload.storageKey),
+            nextAttemptAt: new Date(upload.expiresAt.getTime() + 60 * 60 * 1000),
+          },
+          update: {
+            uploadId: null,
+            nextAttemptAt: new Date(upload.expiresAt.getTime() + 60 * 60 * 1000),
+          },
+        }),
+      ]);
+      return mapProductImageUpload(upload);
     });
-    if (!product) return null;
-    return this.client.product.update({ where: { id }, data });
+  }
+
+  async findProductImageUploads(id: number, uploadIds: number[]) {
+    if (uploadIds.length === 0) return [];
+    const uploads = await this.client.productImageUpload.findMany({
+      where: {
+        id: { in: uploadIds },
+        productId: id,
+        consumedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+    });
+    return uploads.map(mapProductImageUpload);
+  }
+
+  async updateProduct(id: number, data: ProductUpdate): Promise<ProductUpdateResult | null> {
+    return this.client.$transaction(async (tx) => {
+      const current = await tx.product.findFirst({
+        where: { id, archivedAt: null },
+        include: adminProductInclude,
+      });
+      if (!current) return null;
+      const before = mapAdminProduct(current);
+      const updateData: Prisma.ProductUpdateInput = {
+        ...(data.name !== undefined ? { name: data.name } : {}),
+        ...(data.description !== undefined ? { description: data.description } : {}),
+        ...(data.price !== undefined
+          ? { price: toDatabaseMoney(data.price, "product.price") }
+          : {}),
+        ...(data.currency !== undefined ? { currency: data.currency } : {}),
+        ...(data.category !== undefined ? { category: data.category } : {}),
+        ...(data.stock !== undefined ? { stock: data.stock } : {}),
+        ...(data.material !== undefined
+          ? { material: data.material, materials: [data.material] }
+          : {}),
+        ...(data.materials !== undefined
+          ? { material: data.materials[0] ?? "", materials: data.materials }
+          : {}),
+        ...(data.warranty !== undefined ? { warranty: data.warranty } : {}),
+        ...(data.origin !== undefined ? { origin: data.origin } : {}),
+        ...(data.assembly !== undefined ? { assembly: data.assembly } : {}),
+        ...(data.colors !== undefined ? { colors: data.colors } : {}),
+      };
+
+      if (data.images !== undefined) {
+        const uploadIds = data.images.flatMap((image) =>
+          "uploadId" in image ? [image.uploadId] : [],
+        );
+        const uploads = uploadIds.length === 0
+          ? []
+          : await tx.productImageUpload.findMany({
+              where: {
+                id: { in: uploadIds },
+                productId: id,
+                consumedAt: null,
+                expiresAt: { gt: new Date() },
+              },
+            });
+        if (uploads.length !== uploadIds.length) {
+          throw new ConflictError("One or more product image uploads changed; retry the update");
+        }
+        const currentImagesById = new Map(current.images.map((image) => [image.id, image]));
+        const uploadsById = new Map(uploads.map((upload) => [upload.id, upload]));
+        const normalizedImages = data.images.map((reference, position) => {
+          if ("id" in reference) {
+            const existing = currentImagesById.get(reference.id);
+            if (!existing) throw new ValidationError("Product image does not belong to this product");
+            return {
+              id: existing.id,
+              storageKey: existing.storageKey,
+              sourceUrl: existing.sourceUrl,
+              altText: reference.altText ?? existing.altText,
+              position,
+              url: resolveProductImageUrl(existing, env.PRODUCT_MEDIA_BASE_URL),
+            };
+          }
+          const upload = uploadsById.get(reference.uploadId);
+          if (!upload) throw new ConflictError("Product image upload is no longer available");
+          const storageKey = getFinalProductImageKey(upload.storageKey);
+          return {
+            uploadId: upload.id,
+            storageKey,
+            sourceUrl: null,
+            altText: reference.altText ?? current.name,
+            position,
+            url: resolveProductImageUrl({ storageKey, sourceUrl: null }, env.PRODUCT_MEDIA_BASE_URL),
+          };
+        });
+        const retainedStorageKeys = new Set(
+          normalizedImages.flatMap((image) => image.storageKey ? [image.storageKey] : []),
+        );
+        const removedStorageKeys = current.images.flatMap((image) =>
+          image.storageKey && !retainedStorageKeys.has(image.storageKey) ? [image.storageKey] : [],
+        );
+        const newFinalKeys = normalizedImages.flatMap((image) =>
+          "uploadId" in image && image.storageKey ? [image.storageKey] : [],
+        );
+        const now = new Date();
+
+        for (const storageKey of removedStorageKeys) {
+          await tx.productImageCleanup.upsert({
+            where: { storageKey },
+            create: { productId: id, storageKey, nextAttemptAt: now },
+            update: { uploadId: null, nextAttemptAt: now },
+          });
+        }
+        await tx.productImage.deleteMany({ where: { productId: id } });
+        await tx.productImage.createMany({
+          data: normalizedImages.map(({ storageKey, sourceUrl, altText, position }) => ({
+            productId: id,
+            storageKey,
+            sourceUrl,
+            altText,
+            position,
+          })),
+        });
+        if (uploadIds.length > 0) {
+          const consumed = await tx.productImageUpload.updateMany({
+            where: { id: { in: uploadIds }, productId: id, consumedAt: null },
+            data: { consumedAt: now },
+          });
+          if (consumed.count !== uploadIds.length) {
+            throw new ConflictError("One or more product image uploads changed; retry the update");
+          }
+          for (const uploadId of uploadIds) {
+            await tx.productImageCleanup.updateMany({
+              where: { uploadId },
+              data: { nextAttemptAt: now },
+            });
+          }
+        }
+        if (newFinalKeys.length > 0) {
+          await tx.productImageCleanup.deleteMany({
+            where: { storageKey: { in: newFinalKeys } },
+          });
+        }
+        updateData.image = normalizedImages[0]!.url;
+      }
+
+      const updated = await tx.product.update({
+        where: { id },
+        data: updateData,
+        include: adminProductInclude,
+      });
+      const product = mapAdminProduct(updated);
+      return { product, changes: getProductChanges(data, before, product) };
+    });
   }
 
   archiveProduct(id: number): Promise<boolean> {

@@ -7,6 +7,7 @@ import { requirePermission } from "../../../middleware/rbac";
 import { getValidatedRequest, validateRequest } from "../../../middleware/validate-request";
 import {
   adminProductCreateSchema,
+  adminProductImageUploadSchema,
   adminProductUpdateSchema,
   adminOrderStatusUpdateSchema,
   adminListQuerySchema,
@@ -118,6 +119,20 @@ export function createAdminRouter(
       });
       res.status(201).json(product);
     })
+  );
+
+  router.post(
+    "/products/:id/images/uploads",
+    authorizePermission("product.write"),
+    asyncHandler(async (req, res) => {
+      const id = idParamSchema.parse(req.params.id);
+      const data = adminProductImageUploadSchema.parse(req.body);
+      const upload = await service.createProductImageUpload(id, data, {
+        actorId: getAuthenticatedUserId(req),
+        ...(typeof req.id === "string" ? { requestId: req.id } : {}),
+      });
+      res.status(201).json(upload);
+    }),
   );
 
   router.patch(

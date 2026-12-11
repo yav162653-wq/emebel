@@ -54,6 +54,7 @@ export type AdminAuditEvent = Extract<
     event:
       | "admin.product.created"
       | "admin.product.updated"
+      | "admin.product.image.upload.started"
       | "admin.product.archived"
       | "admin.order.status.updated";
   }

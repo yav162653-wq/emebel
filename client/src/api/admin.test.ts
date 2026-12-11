@@ -30,10 +30,17 @@ describe("createAdminProduct", () => {
       image: "https://example.com/image.jpg",
       stock: 10,
       material: "Premium Grade",
+      materials: ["Premium Grade"],
       warranty: "Lifetime",
       origin: "Studio Crafted",
       assembly: "White Glove",
       colors: [],
+      images: [{
+        id: 1,
+        url: "https://example.com/image.jpg",
+        altText: "Test Product",
+        position: 0,
+      }],
     };
     const fetchMock = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(response({ token: "session-csrf-token" }))

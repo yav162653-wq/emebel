@@ -13,6 +13,16 @@ export type AuditEvent =
       requestId?: string;
       productId: number;
       changedFields: string[];
+      changes: Record<string, { before: unknown; after: unknown }>;
+    }
+  | {
+      event: "admin.product.image.upload.started";
+      actorId: number;
+      requestId?: string;
+      productId: number;
+      uploadId: number;
+      contentType: string;
+      contentLength: number;
     }
   | {
       event: "admin.product.archived";

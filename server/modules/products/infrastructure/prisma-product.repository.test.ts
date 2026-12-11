@@ -51,6 +51,7 @@ test("Prisma product repository translates category, search, cursor, and sort", 
       },
       orderBy: { id: "asc" },
       take: 25,
+      include: { images: { orderBy: { position: "asc" } } },
     },
   }]);
 });
@@ -84,7 +85,10 @@ test("Prisma product repository performs detail lookup by identifier", async () 
   assert.equal(await repository.findById(7), null);
   assert.deepEqual(mock.calls, [{
     operation: "findFirst",
-    input: { where: { id: 7, archivedAt: null } },
+    input: {
+      where: { id: 7, archivedAt: null },
+      include: { images: { orderBy: { position: "asc" } } },
+    },
   }]);
 });
 
@@ -98,10 +102,12 @@ test("Prisma product repository converts BigInt prices to safe API numbers", asy
     image: "https://example.test/chair.jpg",
     stock: 5,
     material: "Oak",
+    materials: [],
     warranty: "5 years",
     origin: "Local",
     assembly: "Required",
     colors: ["Natural"],
+    images: [],
   };
   const client = {
     product: {
@@ -112,7 +118,9 @@ test("Prisma product repository converts BigInt prices to safe API numbers", asy
   } as unknown as typeof db;
   const repository = new PrismaProductRepository(client);
 
-  assert.equal((await repository.findById(7))?.price, 3_036_800_000);
+  const mappedProduct = await repository.findById(7);
+  assert.equal(mappedProduct?.price, 3_036_800_000);
+  assert.deepEqual(mappedProduct?.materials, ["Oak"]);
 });
 
 test("database money conversions preserve large values and reject unsafe integers", () => {
