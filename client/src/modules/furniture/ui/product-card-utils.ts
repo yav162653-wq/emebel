@@ -6,7 +6,7 @@ export type ProductCardVariant = "grid" | "featured" | "compact";
 export function formatProductPrice(
   priceInMinorUnits: number,
   currency: string,
-  locale = "en-US",
+  locale?: string,
 ): string {
   return formatMoney(priceInMinorUnits, currency, locale);
 }

@@ -43,6 +43,8 @@ export default {
     unexpectedErrorTitle: "We couldn't display this page",
     unexpectedErrorDesc: "An unexpected error occurred. Retry this view or reload the page.",
     reloadPage: "Reload page",
+    switchToLightTheme: "Switch to light theme",
+    switchToDarkTheme: "Switch to dark theme",
   },
   lang: {
     en: "English",

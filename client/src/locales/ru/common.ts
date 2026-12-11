@@ -43,6 +43,8 @@ export default {
     unexpectedErrorTitle: "Не удалось открыть эту страницу",
     unexpectedErrorDesc: "Произошла непредвиденная ошибка. Повторите попытку или перезагрузите страницу.",
     reloadPage: "Перезагрузить страницу",
+    switchToLightTheme: "Переключить на светлую тему",
+    switchToDarkTheme: "Переключить на тёмную тему",
   },
   lang: {
     en: "English",

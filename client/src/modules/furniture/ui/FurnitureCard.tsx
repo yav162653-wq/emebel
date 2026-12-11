@@ -91,6 +91,8 @@ export function FurnitureCardView({
                 {!imgFailed ? (
                   <img
                     src={product.image}
+                    srcSet={`${product.image} 1x, ${product.image} 2x`}
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                     alt={product.name}
                     loading="lazy"
                     data-cursor="VIEW"

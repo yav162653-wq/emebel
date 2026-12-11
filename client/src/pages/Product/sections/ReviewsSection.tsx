@@ -13,7 +13,9 @@ import { ListPagination } from "@/shared/components/ListPagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { formatNumber } from "@/lib/intl";
 import { useTranslation } from "react-i18next";
+import { formatDate } from "@/lib/intl";
 import {
   fetchMyReview,
   fetchReviews,
@@ -66,9 +68,7 @@ function ReviewCard({ review }: { review: Review }) {
           <div>
             <p className="text-sm font-semibold">{review.user.name}</p>
             <p className="text-[11px] text-muted-foreground">
-              {new Date(review.createdAt).toLocaleDateString("en-US", {
-                year: "numeric", month: "short", day: "numeric",
-              })}
+              {formatDate(review.createdAt)}
             </p>
           </div>
         </div>
@@ -171,7 +171,7 @@ export function ReviewsSection({ productId }: { productId: number }) {
                   )}
                 />
               ))}
-              <span className="ml-1.5 font-bold text-lg">{avgStars.toFixed(1)}</span>
+              <span className="ml-1.5 font-bold text-lg">{formatNumber(avgStars, undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>
             </div>
             <p className="text-sm text-muted-foreground">{t("product.reviewCount", { count: summary.count })}</p>
           </div>

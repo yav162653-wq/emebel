@@ -1,0 +1,17 @@
+{
+  "verification": {
+    "subject": "Email manzilni tasdiqlang",
+    "intro": "Kirishni yakunlash uchun email manzilingizni tasdiqlang.",
+    "action": "Emailni tasdiqlash"
+  },
+  "passwordReset": {
+    "subject": "Parolni tiklash",
+    "intro": "Parolingizni tiklash uchun quyidagi xavfsiz havoladan foydalaning.",
+    "action": "Parolni tiklash"
+  },
+  "accountLink": {
+    "subject": "Akkauntni ulashni tasdiqlang",
+    "intro": "Bu kirish usulini ulashni xohlayotganingizni tasdiqlang.",
+    "action": "Ulashni tasdiqlash"
+  }
+}

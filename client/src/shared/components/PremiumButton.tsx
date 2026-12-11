@@ -19,10 +19,10 @@ export const PremiumButton = React.forwardRef<HTMLButtonElement, PremiumButtonPr
     };
 
     const sizes = {
-      sm: "h-9 px-4 text-xs tracking-wider uppercase",
+      sm: "min-h-11 h-11 px-4 text-xs tracking-wider uppercase",
       md: "h-11 px-8 text-sm tracking-wide uppercase font-medium",
       lg: "h-14 px-10 text-base tracking-wide uppercase font-semibold",
-      icon: "h-10 w-10 p-0",
+      icon: "h-11 w-11 p-0",
     };
 
     return (

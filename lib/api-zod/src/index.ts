@@ -684,11 +684,11 @@ export const externalProvidersResponseSchema = z.object({
 });
 
 export const apiErrorSchema = z.object({
-  error: z.string(),
+  error: z.string().optional(),
   code: z.string(),
   requestId: z.string(),
   errors: z.array(
-    z.object({ field: z.string(), message: z.string() }),
+    z.object({ field: z.string(), issue: z.string().optional(), message: z.string().optional() }),
   ).optional(),
 });
 

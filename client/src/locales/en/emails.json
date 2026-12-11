@@ -1,0 +1,17 @@
+{
+  "verification": {
+    "subject": "Verify your email",
+    "intro": "Confirm your email address to finish signing in.",
+    "action": "Verify email"
+  },
+  "passwordReset": {
+    "subject": "Reset your password",
+    "intro": "Use the secure link below to reset your password.",
+    "action": "Reset password"
+  },
+  "accountLink": {
+    "subject": "Confirm account linking",
+    "intro": "Confirm that you want to link this sign-in method.",
+    "action": "Confirm link"
+  }
+}

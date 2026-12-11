@@ -5,14 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminCustomers } from "../hooks/use-admin";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
 import { ListPagination } from "@/shared/components/ListPagination";
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
+import { formatDate } from "@/lib/intl";
 
 export function CustomersTab() {
   const [page, setPage] = useState(1);

@@ -19,6 +19,8 @@ export function ProductGallery({ product, isLowStock }: ProductGalleryProps) {
       <div className="aspect-[4/5] overflow-hidden rounded-sm bg-secondary/20 relative group">
         <img
           src={product.image}
+          srcSet={`${product.image} 1x, ${product.image} 2x`}
+          sizes="(max-width: 1024px) 100vw, 50vw"
           alt={product.name}
           className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700"
         />

@@ -12,9 +12,11 @@ import {
 } from "@/api/auth";
 import { syncWishlist } from "@/api/wishlist";
 import { useWishlistStore } from "@/modules/furniture/store/furniture-store";
+import { useTranslation } from "react-i18next";
 
 export function useAuth() {
   const { toast } = useToast();
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
 
@@ -43,11 +45,11 @@ export function useAuth() {
     onSuccess: async (data) => {
       queryClient.setQueryData([api.auth.me.path], data);
       await syncLocalWishlist();
-      toast({ title: "Welcome back", description: `Logged in as ${data.name}` });
+      toast({ title: t("auth.welcomeBackToast"), description: t("auth.loggedInAs", { name: data.name }) });
       setLocation("/shop");
     },
     onError: (error: Error) => {
-      toast({ variant: "destructive", title: "Login Failed", description: error.message });
+      toast({ variant: "destructive", title: t("auth.loginFailed"), description: error.message });
     },
   });
 
@@ -56,11 +58,11 @@ export function useAuth() {
     onSuccess: async (data) => {
       queryClient.setQueryData([api.auth.me.path], data);
       await syncLocalWishlist();
-      toast({ title: "Account Created", description: "Welcome to Space Furniture." });
+      toast({ title: t("auth.accountCreated"), description: t("auth.welcomeToStore") });
       setLocation("/shop");
     },
     onError: (error: Error) => {
-      toast({ variant: "destructive", title: "Registration Failed", description: error.message });
+      toast({ variant: "destructive", title: t("auth.registrationFailed"), description: error.message });
     },
   });
 
@@ -70,17 +72,17 @@ export function useAuth() {
       queryClient.setQueryData([api.auth.me.path], null);
       queryClient.clear();
       setLocation("/");
-      toast({ description: "Successfully logged out" });
+      toast({ description: t("auth.loggedOut") });
     },
   });
 
   const magicLinkMutation = useMutation({
     mutationFn: requestMagicLink,
-    onSuccess: (data) => {
-      toast({ title: "Check your email", description: data.message });
+    onSuccess: () => {
+      toast({ title: t("auth.checkYourEmail"), description: t("auth.magicLinkSent") });
     },
     onError: (error: Error) => {
-      toast({ variant: "destructive", title: "Magic link failed", description: error.message });
+      toast({ variant: "destructive", title: t("auth.magicLinkFailed"), description: error.message });
     },
   });
 
