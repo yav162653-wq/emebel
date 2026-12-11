@@ -4,15 +4,22 @@ import express from "express";
 import helmet from "helmet";
 import { once } from "node:events";
 
-import { createCspDirectives } from "./contentSecurityPolicy";
+import {
+  createCspDirectives,
+  createS3BucketOrigin,
+} from "./contentSecurityPolicy";
 
-async function getPolicyHeader(isProduction: boolean, imageCdnOrigins: readonly string[]) {
+async function getPolicyHeader(
+  isProduction: boolean,
+  imageCdnOrigins: readonly string[],
+  connectOrigins: readonly string[] = [],
+) {
   const app = express();
   app.use(
     helmet({
       crossOriginEmbedderPolicy: false,
       contentSecurityPolicy: {
-        directives: createCspDirectives(isProduction, imageCdnOrigins),
+        directives: createCspDirectives(isProduction, imageCdnOrigins, connectOrigins),
       },
     }),
   );
@@ -77,4 +84,22 @@ test("CSP headers preserve default image sources and add configured origins in b
       isProduction ? ["'self'"] : ["'self'", "ws:", "wss:"],
     );
   }
+});
+
+test("CSP allows the configured S3 bucket origin without widening connect-src", async () => {
+  const uploadOrigin = createS3BucketOrigin("product-media-test", "ap-southeast-2");
+  assert.equal(uploadOrigin, "https://product-media-test.s3.ap-southeast-2.amazonaws.com");
+
+  const productionHeader = await getPolicyHeader(true, [], [uploadOrigin]);
+  assert.ok(productionHeader);
+  assert.deepEqual(getDirectiveValues(productionHeader, "connect-src"), ["'self'", uploadOrigin]);
+
+  const developmentHeader = await getPolicyHeader(false, [], [uploadOrigin]);
+  assert.ok(developmentHeader);
+  assert.deepEqual(getDirectiveValues(developmentHeader, "connect-src"), [
+    "'self'",
+    "ws:",
+    "wss:",
+    uploadOrigin,
+  ]);
 });

@@ -4,7 +4,10 @@ import cors from "cors";
 import session from "express-session";
 
 import { env } from "./config/env";
-import { createCspDirectives } from "./config/contentSecurityPolicy";
+import {
+  createCspDirectives,
+  createS3BucketOrigin,
+} from "./config/contentSecurityPolicy";
 import { createHttpRequestLogger } from "./config/logger";
 import { applicationMetrics } from "./config/metrics";
 import { sessionStore } from "./config/session";
@@ -53,6 +56,10 @@ import shopifyRouter    from "./modules/shopify/shopify.composition";
 import rbacRouter from "./modules/rbac/presentation/rbac.composition";
 
 const isProd = env.NODE_ENV === "production";
+const productMediaUploadOrigins =
+  env.PRODUCT_MEDIA_BUCKET && env.AWS_REGION
+    ? [createS3BucketOrigin(env.PRODUCT_MEDIA_BUCKET, env.AWS_REGION)]
+    : [];
 
 export function createApp() {
   const app = express();
@@ -70,10 +77,14 @@ export function createApp() {
     helmet({
       crossOriginEmbedderPolicy: false,
       contentSecurityPolicy: {
-        directives: createCspDirectives(isProd, [
-          ...env.IMAGE_CDN_ORIGINS,
-          ...(env.PRODUCT_MEDIA_BASE_URL ? [new URL(env.PRODUCT_MEDIA_BASE_URL).origin] : []),
-        ]),
+        directives: createCspDirectives(
+          isProd,
+          [
+            ...env.IMAGE_CDN_ORIGINS,
+            ...(env.PRODUCT_MEDIA_BASE_URL ? [new URL(env.PRODUCT_MEDIA_BASE_URL).origin] : []),
+          ],
+          productMediaUploadOrigins,
+        ),
       },
     })
   );
