@@ -46,21 +46,33 @@ test("public routes have no overflow and keep 44px touch targets across breakpoi
         const targets = Array.from(document.querySelectorAll<HTMLElement>(
           "button,a,input,select,textarea,[role='button']",
         ));
-        const undersized = targets.filter((element) => {
+          const undersized = targets.flatMap((element) => {
           const rect = element.getBoundingClientRect();
-          return rect.width > 0
+            if (rect.width > 0
             && rect.height > 0
-            && (rect.width < 44 || rect.height < 44);
-        }).length;
+              && (rect.width < 44 || rect.height < 44)) {
+              return [{
+                tag: element.tagName.toLowerCase(),
+                testId: element.getAttribute("data-testid"),
+                text: element.textContent?.trim().slice(0, 80) ?? "",
+                width: Math.round(rect.width),
+                height: Math.round(rect.height),
+              }];
+            }
+            return [];
+          });
 
         return {
           overflow: root.scrollWidth > root.clientWidth,
-          undersized,
+            undersized,
         };
       });
 
       expect(layout.overflow, `${route} overflows at ${width}px`).toBe(false);
-      expect(layout.undersized, `${route} has undersized targets at ${width}px`).toBe(0);
+      expect(
+        layout.undersized.length,
+        `${route} has undersized targets at ${width}px: ${JSON.stringify(layout.undersized)}`,
+      ).toBe(0);
     }
   }
 });
