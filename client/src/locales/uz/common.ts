@@ -43,6 +43,8 @@ export default {
     unexpectedErrorTitle: "Bu sahifani ko‘rsatib bo‘lmadi",
     unexpectedErrorDesc: "Kutilmagan xatolik yuz berdi. Qayta urinib ko‘ring yoki sahifani yangilang.",
     reloadPage: "Sahifani yangilash",
+    switchToLightTheme: "Yorug‘ mavzuga o‘tish",
+    switchToDarkTheme: "Qorong‘i mavzuga o‘tish",
   },
   lang: {
     en: "English",

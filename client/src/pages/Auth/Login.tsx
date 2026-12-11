@@ -86,18 +86,18 @@ export default function Login() {
       {/* Right — Form Panel */}
       <div className="flex flex-col min-h-screen bg-background">
         {/* Top Bar */}
-        <div className="flex items-center justify-between p-6">
+        <div className="flex items-center justify-between gap-2 p-3 sm:p-6 flex-wrap">
           <Link href="/" className="lg:hidden">
             <span className="font-display text-xl font-bold tracking-tighter">SPACE.</span>
           </Link>
-          <div className="lg:ml-auto flex items-center gap-2">
+          <div className="lg:ml-auto flex items-center gap-2 ml-auto">
             <LanguageSwitcher />
             <button
               onClick={toggleTheme}
               data-testid="button-theme-toggle"
-              aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+              aria-label={theme === "dark" ? t("common.switchToLightTheme") : t("common.switchToDarkTheme")}
               type="button"
-              className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
+              className="min-h-11 min-w-11 p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
             >
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>

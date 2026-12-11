@@ -8,6 +8,7 @@ import { PremiumButton } from "@/shared/components/PremiumButton";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 import { formatMoney } from "@shared/currency";
+import { formatNumber } from "@/lib/intl";
 
 interface ProductInformationProps {
   product: Product;
@@ -97,7 +98,7 @@ export function ProductInformation({
         ))}
         <span className="text-sm text-muted-foreground ml-1" data-testid="text-review-count">
           {reviewCount > 0
-            ? `${avgStars.toFixed(1)} (${t("product.reviewCount", { count: reviewCount })})`
+            ? `${formatNumber(avgStars, undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (${t("product.reviewCount", { count: reviewCount })})`
             : t("product.noReviewsShort")}
         </span>
       </div>

@@ -118,7 +118,6 @@ test("rate-limit store failures fail closed with a sanitized 503", async (t) => 
 
   assert.equal(response.status, 503);
   assert.deepEqual(await response.json(), {
-    error: "Rate limiting service is temporarily unavailable",
     code: "RATE_LIMIT_STORE_UNAVAILABLE",
     requestId: "unknown",
   });

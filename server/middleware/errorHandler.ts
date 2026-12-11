@@ -31,7 +31,6 @@ export function errorHandler(
       stack: err.stack,
     }, "Rate limit store unavailable; request rejected");
     res.status(503).json({
-      error: "Rate limiting service is temporarily unavailable",
       code: "RATE_LIMIT_STORE_UNAVAILABLE",
       requestId,
     });
@@ -41,12 +40,11 @@ export function errorHandler(
   // Zod validation errors
   if (err instanceof ZodError) {
     res.status(400).json({
-      error: "Validation failed",
       code: "VALIDATION_ERROR",
       requestId,
       errors: err.issues.map((e) => ({
         field: e.path.join("."),
-        message: e.message,
+        issue: e.code,
       })),
     });
     return;
@@ -65,7 +63,6 @@ export function errorHandler(
       });
     }
     res.status(err.statusCode).json({
-      error: err.message,
       code: err.code,
       requestId,
     });
@@ -82,7 +79,6 @@ export function errorHandler(
   });
 
   res.status(500).json({
-    error: "Internal Server Error",
     code: "INTERNAL_ERROR",
     requestId,
   });
@@ -91,7 +87,6 @@ export function errorHandler(
 export function notFoundHandler(req: Request, res: Response): void {
   const requestId: string = res.locals["requestId"] ?? "unknown";
   res.status(404).json({
-    error: `Route ${req.method} ${req.path} not found`,
     code: "NOT_FOUND",
     requestId,
   });

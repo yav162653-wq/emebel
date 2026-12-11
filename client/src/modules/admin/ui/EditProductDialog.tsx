@@ -27,14 +27,18 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createAdminProductImageUpload } from "@/api/admin";
 import { useAdminProductUpdate } from "../hooks/use-admin";
+import { formatNumber } from "@/lib/intl";
 
 type ProductImageDraft =
   | { id: number; url: string; altText: string }
   | { uploadId: number; url: string; altText: string; fileName: string };
 
 function initialPrice(product: Product, currency: CurrencyCode): string {
-  return (product.price / (10 ** CURRENCY_CATALOG[currency].minorUnits))
-    .toFixed(CURRENCY_CATALOG[currency].minorUnits);
+  const minorUnits = CURRENCY_CATALOG[currency].minorUnits;
+  return formatNumber(product.price / (10 ** minorUnits), undefined, {
+    minimumFractionDigits: minorUnits,
+    maximumFractionDigits: minorUnits,
+  });
 }
 
 export function EditProductDialog({

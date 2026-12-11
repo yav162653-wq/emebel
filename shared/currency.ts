@@ -50,12 +50,18 @@ export function parseMajorAmountToMinorUnits(amount: string, currency: string): 
 export function formatMoney(
   amountInMinorUnits: number,
   currency: string,
-  locale = "en-US",
+  locale?: string,
 ): string {
   if (!Number.isSafeInteger(amountInMinorUnits)) return "";
   const { minorUnits, symbol, symbolPosition } = getCurrency(currency);
   const amount = amountInMinorUnits / (10 ** minorUnits);
-  const formattedAmount = new Intl.NumberFormat(locale, {
+  const resolvedLocale = locale
+    ?? (typeof document !== "undefined"
+      ? (document.documentElement.lang.startsWith("uz") ? "uz-UZ"
+        : document.documentElement.lang.startsWith("ru") ? "ru-RU"
+        : "en-US")
+      : "en-US");
+  const formattedAmount = new Intl.NumberFormat(resolvedLocale, {
     minimumFractionDigits: 0,
     maximumFractionDigits: minorUnits,
   }).format(amount);

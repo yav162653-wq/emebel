@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { formatDateTime } from "@/lib/intl";
 import type { PublicIdentity } from "@shared/routes";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -102,7 +103,7 @@ export function LinkedAccountsSection() {
                   <p className="text-xs text-muted-foreground">
                     {identity.verifiedAt
                       ? t("account.identityVerifiedAt", {
-                          date: new Date(identity.verifiedAt).toLocaleString(i18n.language),
+                          date: formatDateTime(identity.verifiedAt),
                         })
                       : t("account.identityVerificationUnavailable")}
                   </p>

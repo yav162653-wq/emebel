@@ -17,6 +17,7 @@ import { fetchAdminOrders, updateAdminOrderStatus } from "@/api/admin";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
 import { formatMoney } from "@shared/currency";
 import { ListPagination } from "@/shared/components/ListPagination";
+import { formatDate } from "@/lib/intl";
 
 const STATUSES = ["All", "Processing", "Shipped", "Delivered"] as const;
 type StatusFilter = typeof STATUSES[number];
@@ -26,12 +27,6 @@ const STATUS_STYLE: Record<string, string> = {
   Shipped:    "bg-blue-100   text-blue-800   dark:bg-blue-900/30   dark:text-blue-400",
   Delivered:  "bg-green-100  text-green-800  dark:bg-green-900/30  dark:text-green-400",
 };
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-US", {
-    year: "numeric", month: "short", day: "numeric",
-  });
-}
 
 export function OrdersTab() {
   const { toast } = useToast();
