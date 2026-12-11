@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const locales = [
   { code: "en", login: "Welcome back", register: "Create account", emptyCart: "Your bag is empty", accessDenied: "Access Denied" },
-  { code: "uz", login: "Xush kelibsiz", register: "Hisob yaratish", emptyCart: "Savatingiz bo'sh", accessDenied: "Ruxsat yo'q" },
+  { code: "uz", login: "Xush kelibsiz", register: "Hisob yaratish", emptyCart: "Savatingiz bo'sh", accessDenied: "Kirish taqiqlangan" },
   { code: "ru", login: "С возвращением", register: "Создать аккаунт", emptyCart: "Корзина пуста", accessDenied: "Доступ запрещён" },
 ];
 

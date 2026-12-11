@@ -68,11 +68,24 @@ test("public routes have no overflow and keep 44px touch targets across breakpoi
 test("language switching updates the document and visible UI", async ({ page }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
 
-  await page.getByTestId("button-language-switcher").first().click();
+  const switcher = page.getByTestId("button-language-switcher");
+  for (let index = 0; index < await switcher.count(); index += 1) {
+    const candidate = switcher.nth(index);
+    if (await candidate.isVisible()) {
+      await candidate.click();
+      break;
+    }
+  }
   await page.getByTestId("lang-option-uz").click();
   await expect(page.locator("html")).toHaveAttribute("lang", "uz");
 
-  await page.getByTestId("button-language-switcher").first().click();
+  for (let index = 0; index < await switcher.count(); index += 1) {
+    const candidate = switcher.nth(index);
+    if (await candidate.isVisible()) {
+      await candidate.click();
+      break;
+    }
+  }
   await page.getByTestId("lang-option-en").click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
