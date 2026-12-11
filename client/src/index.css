@@ -117,6 +117,14 @@
   textarea {
     min-height: 44px;
   }
+  button,
+  [role="button"],
+  input,
+  select,
+  textarea {
+    min-width: 44px;
+    min-width: 44px;
+  }
   html {
     scroll-behavior: smooth;
   }

@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 const locales = [
-  { code: "en", login: "Welcome back", register: "Create account", emptyCart: "Your bag is empty" },
-  { code: "uz", login: "Xush kelibsiz", register: "Hisob yaratish", emptyCart: "Savatingiz bo'sh" },
-  { code: "ru", login: "С возвращением", register: "Создать аккаунт", emptyCart: "Корзина пуста" },
+  { code: "en", login: "Welcome back", register: "Create account", emptyCart: "Your bag is empty", accessDenied: "Access Denied" },
+  { code: "uz", login: "Xush kelibsiz", register: "Hisob yaratish", emptyCart: "Savatingiz bo'sh", accessDenied: "Ruxsat yo'q" },
+  { code: "ru", login: "С возвращением", register: "Создать аккаунт", emptyCart: "Корзина пуста", accessDenied: "Доступ запрещён" },
 ];
 
 for (const locale of locales) {
@@ -48,6 +48,6 @@ for (const locale of locales) {
     await expect(page.getByRole("heading", { name: locale.emptyCart })).toBeVisible();
 
     await page.goto("/admin", { waitUntil: "domcontentloaded" });
-    await expect(page.getByText("Access Denied")).toBeVisible();
+    await expect(page.getByText(locale.accessDenied).first()).toBeVisible();
   });
 }
