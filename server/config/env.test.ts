@@ -213,6 +213,7 @@ test("external and OTP login feature flags default off and parse explicit values
     assert.equal(defaults.data.FEATURE_IDENTITY_RECOVERY, false);
     assert.equal(defaults.data.FEATURE_GOOGLE_LOGIN, false);
     assert.equal(defaults.data.FEATURE_TELEGRAM_LOGIN, false);
+    assert.equal(defaults.data.PRODUCT_MEDIA_S3_IMG_ALLOWED, false);
   }
 
   const enabled = envSchema.safeParse({
@@ -221,6 +222,7 @@ test("external and OTP login feature flags default off and parse explicit values
     FEATURE_TELEGRAM_OTP: "true",
     FEATURE_GOOGLE_LOGIN: "true",
     FEATURE_TELEGRAM_LOGIN: "false",
+    PRODUCT_MEDIA_S3_IMG_ALLOWED: "true",
     TELEGRAM_BOT_TOKEN: "123456:test-bot-token",
   });
   assert.equal(enabled.success, true);
@@ -230,6 +232,7 @@ test("external and OTP login feature flags default off and parse explicit values
     assert.equal(enabled.data.FEATURE_IDENTITY_RECOVERY, false);
     assert.equal(enabled.data.FEATURE_GOOGLE_LOGIN, true);
     assert.equal(enabled.data.FEATURE_TELEGRAM_LOGIN, false);
+    assert.equal(enabled.data.PRODUCT_MEDIA_S3_IMG_ALLOWED, true);
   }
 
   const invalid = envSchema.safeParse({

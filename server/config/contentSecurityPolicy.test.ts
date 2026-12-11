@@ -86,20 +86,39 @@ test("CSP headers preserve default image sources and add configured origins in b
   }
 });
 
-test("CSP allows the configured S3 bucket origin without widening connect-src", async () => {
+test("CSP allows the configured S3 bucket origin only in connect-src and img-src", async () => {
   const uploadOrigin = createS3BucketOrigin("product-media-test", "ap-southeast-2");
   assert.equal(uploadOrigin, "https://product-media-test.s3.ap-southeast-2.amazonaws.com");
 
-  const productionHeader = await getPolicyHeader(true, [], [uploadOrigin]);
+  const productionHeader = await getPolicyHeader(true, [uploadOrigin], [uploadOrigin]);
   assert.ok(productionHeader);
+  assert.deepEqual(getDirectiveValues(productionHeader, "img-src"), [
+    "'self'",
+    "data:",
+    "https://images.unsplash.com",
+    uploadOrigin,
+  ]);
   assert.deepEqual(getDirectiveValues(productionHeader, "connect-src"), ["'self'", uploadOrigin]);
 
-  const developmentHeader = await getPolicyHeader(false, [], [uploadOrigin]);
+  const developmentHeader = await getPolicyHeader(false, [uploadOrigin], [uploadOrigin]);
   assert.ok(developmentHeader);
+  assert.deepEqual(getDirectiveValues(developmentHeader, "img-src"), [
+    "'self'",
+    "data:",
+    "https://images.unsplash.com",
+    uploadOrigin,
+  ]);
   assert.deepEqual(getDirectiveValues(developmentHeader, "connect-src"), [
     "'self'",
     "ws:",
     "wss:",
     uploadOrigin,
   ]);
+
+  for (const header of [productionHeader, developmentHeader]) {
+    for (const name of ["img-src", "connect-src"]) {
+      assert.equal(getDirectiveValues(header, name).includes("*"), false);
+      assert.equal(getDirectiveValues(header, name).includes("*.s3.*"), false);
+    }
+  }
 });
