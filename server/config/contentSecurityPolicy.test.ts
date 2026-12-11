@@ -86,16 +86,18 @@ test("CSP headers preserve default image sources and add configured origins in b
   }
 });
 
-test("CSP allows the configured S3 bucket origin without widening connect-src", async () => {
+test("CSP allows the configured S3 bucket origin only in connect-src and img-src", async () => {
   const uploadOrigin = createS3BucketOrigin("product-media-test", "ap-southeast-2");
   assert.equal(uploadOrigin, "https://product-media-test.s3.ap-southeast-2.amazonaws.com");
 
-  const productionHeader = await getPolicyHeader(true, [], [uploadOrigin]);
+  const productionHeader = await getPolicyHeader(true, [uploadOrigin], [uploadOrigin]);
   assert.ok(productionHeader);
+  assert.ok(getDirectiveValues(productionHeader, "img-src").includes(uploadOrigin));
   assert.deepEqual(getDirectiveValues(productionHeader, "connect-src"), ["'self'", uploadOrigin]);
 
-  const developmentHeader = await getPolicyHeader(false, [], [uploadOrigin]);
+  const developmentHeader = await getPolicyHeader(false, [uploadOrigin], [uploadOrigin]);
   assert.ok(developmentHeader);
+  assert.ok(getDirectiveValues(developmentHeader, "img-src").includes(uploadOrigin));
   assert.deepEqual(getDirectiveValues(developmentHeader, "connect-src"), [
     "'self'",
     "ws:",

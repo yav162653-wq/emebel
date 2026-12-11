@@ -82,6 +82,7 @@ export function createApp() {
           [
             ...env.IMAGE_CDN_ORIGINS,
             ...(env.PRODUCT_MEDIA_BASE_URL ? [new URL(env.PRODUCT_MEDIA_BASE_URL).origin] : []),
+            ...productMediaUploadOrigins,
           ],
           productMediaUploadOrigins,
         ),
