@@ -1,8 +1,47 @@
 const requestTimeoutMs = 15_000;
+const diagnosticCodePattern = /^[A-Z][A-Z0-9_]{0,63}$/;
+const diagnosticRequestIdPattern = /^[A-Za-z0-9._:-]{1,128}$/;
 
-function assertStatus(response, expectedStatus, label) {
+function safeDiagnosticValue(value, pattern) {
+  return typeof value === "string" && pattern.test(value) ? value : undefined;
+}
+
+async function responseDiagnostics(response) {
+  const contentType = response.headers.get("content-type") ?? "";
+  let body;
+  if (contentType.toLowerCase().includes("json")) {
+    const text = await response.clone().text();
+    if (text) {
+      try {
+        body = JSON.parse(text);
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+      }
+    }
+  }
+
+  const bodyObject = body && typeof body === "object" && !Array.isArray(body)
+    ? body
+    : undefined;
+  return {
+    code: safeDiagnosticValue(bodyObject?.code, diagnosticCodePattern),
+    requestId:
+      safeDiagnosticValue(response.headers.get("x-request-id"), diagnosticRequestIdPattern) ??
+      safeDiagnosticValue(bodyObject?.requestId, diagnosticRequestIdPattern),
+  };
+}
+
+async function assertStatus(response, expectedStatus, label) {
   if (response.status !== expectedStatus) {
-    throw new Error(`${label} smoke check expected HTTP ${expectedStatus}, received ${response.status}.`);
+    const diagnostics = await responseDiagnostics(response);
+    const details = [
+      diagnostics.code ? `code=${diagnostics.code}` : undefined,
+      diagnostics.requestId ? `requestId=${diagnostics.requestId}` : undefined,
+    ].filter(Boolean);
+    const suffix = details.length > 0 ? ` (${details.join(", ")})` : "";
+    throw new Error(
+      `${label} smoke check expected HTTP ${expectedStatus}, received ${response.status}${suffix}.`,
+    );
   }
 }
 
@@ -40,20 +79,20 @@ export async function runStagingSmoke({
   });
 
   const health = await request("/api/health");
-  assertStatus(health, 200, "Health");
+  await assertStatus(health, 200, "Health");
 
   const readiness = await request("/api/ready");
-  assertStatus(readiness, 200, "Readiness");
+  await assertStatus(readiness, 200, "Readiness");
 
   const catalog = await request("/api/products?limit=1");
-  assertStatus(catalog, 200, "Product catalog");
+  await assertStatus(catalog, 200, "Product catalog");
   const catalogBody = await catalog.json();
   if (!catalogBody || typeof catalogBody !== "object" || Array.isArray(catalogBody)) {
     throw new Error("Product catalog smoke check returned an invalid response body.");
   }
 
   const loginCsrf = await request("/api/csrf-token");
-  assertStatus(loginCsrf, 200, "Login CSRF token");
+  await assertStatus(loginCsrf, 200, "Login CSRF token");
   const loginCookie = sessionCookie(loginCsrf);
   const loginCsrfToken = await csrfToken(loginCsrf, "Login CSRF token");
   const login = await request("/api/auth/login", {
@@ -66,14 +105,14 @@ export async function runStagingSmoke({
     },
     body: JSON.stringify({ username, password }),
   });
-  assertStatus(login, 200, "Login");
+  await assertStatus(login, 200, "Login");
   const cookie = sessionCookie(login, loginCookie);
 
   const session = await request("/api/auth/me", { headers: { cookie } });
-  assertStatus(session, 200, "Authenticated session");
+  await assertStatus(session, 200, "Authenticated session");
 
   const logoutCsrf = await request("/api/csrf-token", { headers: { cookie } });
-  assertStatus(logoutCsrf, 200, "Logout CSRF token");
+  await assertStatus(logoutCsrf, 200, "Logout CSRF token");
   const logoutCookie = sessionCookie(logoutCsrf, cookie);
   const logoutCsrfToken = await csrfToken(logoutCsrf, "Logout CSRF token");
   const logout = await request("/api/auth/logout", {
@@ -84,10 +123,10 @@ export async function runStagingSmoke({
       "x-csrf-token": logoutCsrfToken,
     },
   });
-  assertStatus(logout, 200, "Logout");
+  await assertStatus(logout, 200, "Logout");
 
   const revokedSession = await request("/api/auth/me", { headers: { cookie } });
-  assertStatus(revokedSession, 401, "Revoked session");
+  await assertStatus(revokedSession, 401, "Revoked session");
 
   console.log("Staging smoke checks passed: health, readiness, catalog, login, session, and logout.");
 }
