@@ -18,8 +18,8 @@ as a separate CloudFormation stack after choosing the environment:
 - `AllowedOrigins`: the exact HTTPS browser origins that administer the
   catalog, comma-separated.
 
-Record the stack outputs `ProductMediaBucketName` and `ProductMediaBaseUrl` in
-the app environment. Set `AWS_REGION` to the stack's region. The application
+Record the stack outputs `ProductMediaBucketName`, `ProductMediaBaseUrl`, and
+`ProductMediaLogBucketName`. Set `AWS_REGION` to the stack's region. The application
 uses the default AWS SDK credential chain and the EC2 role; do not add static
 AWS credentials to environment files. The stack grants the runtime role access
 only to the `uploads/` and `products/` object prefixes.
@@ -61,11 +61,22 @@ stack. It is automatically included in the application's image CSP. Keep
 
 ## Operations and cost
 
-The template enables S3 request metrics for `products/`. Configure CloudTrail
-S3 data events for this bucket and retain the CloudTrail destination encrypted;
-use the existing operational logging controls for access-log retention.
-CloudWatch request metrics, S3 storage and requests, versioned object retention,
-CloudFront requests, and data transfer are billable. Review the current
+The template enables S3 request metrics for `products/`, S3 server access
+logging, and CloudFront standard access logging. Both access-log streams go to
+the separate `ProductMediaLogBucket`; cookies are excluded from CloudFront logs.
+That bucket keeps public access blocked and uses SSE-S3. ACLs remain enabled
+with `BucketOwnerPreferred` because CloudFront legacy standard logging requires
+ACL support. The log bucket is not configured to log itself, avoiding a
+recursive log loop. No log-expiration lifecycle is configured, so log storage
+continues to grow until logs are explicitly removed or a retention policy is
+approved and added.
+
+S3 server access logs are best-effort and can be delayed; they are not a
+complete accounting record. Configure CloudTrail S3 data events separately for
+this bucket and retain the CloudTrail destination encrypted; this stack does
+not configure CloudTrail. CloudWatch request metrics, S3 storage and requests,
+versioned object retention, log storage, CloudFront requests, and data transfer
+are billable. Review the current
 [Amazon S3 pricing](https://aws.amazon.com/s3/pricing/) and
 [Amazon CloudFront pricing](https://aws.amazon.com/cloudfront/pricing/) for
 the selected region, request volume, and transfer profile.

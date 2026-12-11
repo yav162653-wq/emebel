@@ -10,6 +10,7 @@ Metadata:
       - bucket public access stays blocked; only this distribution reads product objects
       - uploads are limited to uploads/; CDN serves only products/
       - app role remains limited to product-media object prefixes
+      - access logs use a separate private bucket that does not log itself
     ref:
       - at: docs/deployment/PRODUCT_MEDIA.md
         has: deployment order, runtime configuration, upload lifecycle, and operating costs
@@ -37,6 +38,7 @@ Resources:
     Type: AWS::S3::Bucket
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
+    DependsOn: ProductMediaLogBucketPolicy
     Properties:
       OwnershipControls:
         Rules:
@@ -73,6 +75,9 @@ Resources:
             Status: Enabled
             NoncurrentVersionExpiration:
               NoncurrentDays: 30
+      LoggingConfiguration:
+        DestinationBucketName: !Ref ProductMediaLogBucket
+        LogFilePrefix: !Sub "${EnvironmentName}/s3/"
       MetricsConfigurations:
         - Id: ProductMediaRequests
           Prefix: products/
@@ -81,6 +86,65 @@ Resources:
           Value: !Ref EnvironmentName
         - Key: Purpose
           Value: product-media
+
+  ProductMediaLogBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      # The log destination must not log itself or it creates a recursive loop.
+      guard:
+        SuppressedRules:
+          - S3_BUCKET_LOGGING_ENABLED
+    Properties:
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerPreferred
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      Tags:
+        - Key: Environment
+          Value: !Ref EnvironmentName
+        - Key: Purpose
+          Value: product-media-access-logs
+
+  ProductMediaLogBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ProductMediaLogBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowS3ServerAccessLogDelivery
+            Effect: Allow
+            Principal:
+              Service: logging.s3.amazonaws.com
+            Action: s3:PutObject
+            Resource: !Sub "${ProductMediaLogBucket.Arn}/${EnvironmentName}/s3/*"
+            Condition:
+              ArnLike:
+                aws:SourceArn: !Sub "arn:${AWS::Partition}:s3:::*"
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource:
+              - !GetAtt ProductMediaLogBucket.Arn
+              - !Sub "${ProductMediaLogBucket.Arn}/*"
+            Condition:
+              Bool:
+                aws:SecureTransport: false
 
   ProductMediaOriginAccessControl:
     Type: AWS::CloudFront::OriginAccessControl
@@ -133,6 +197,10 @@ Resources:
           FunctionAssociations:
             - EventType: viewer-request
               FunctionARN: !GetAtt ProductMediaViewerFunction.FunctionARN
+        Logging:
+          Bucket: !GetAtt ProductMediaLogBucket.DomainName
+          IncludeCookies: false
+          Prefix: !Sub "${EnvironmentName}/cloudfront/"
         ViewerCertificate:
           CloudFrontDefaultCertificate: true
         Restrictions:
@@ -205,6 +273,9 @@ Outputs:
   ProductMediaBucketName:
     Description: Private bucket name used by the application runtime.
     Value: !Ref ProductMediaBucket
+  ProductMediaLogBucketName:
+    Description: Private bucket receiving S3 and CloudFront access logs.
+    Value: !Ref ProductMediaLogBucket
   ProductMediaBucketArn:
     Description: Private bucket ARN for environment integrations and inventory.
     Value: !GetAtt ProductMediaBucket.Arn
