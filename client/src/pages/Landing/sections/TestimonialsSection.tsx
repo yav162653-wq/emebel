@@ -69,7 +69,7 @@ export function TestimonialsSection() {
           <div className="text-center py-16 text-muted-foreground">
             <Star className="h-10 w-10 mx-auto mb-4 text-muted-foreground/20" />
             <p className="text-sm">{t("product.noReviews")}</p>
-            <Link href="/register">
+            <Link href="/register" className="inline-flex min-h-11 min-w-11 items-center">
               <PremiumButton variant="outline" className="mt-6">{t("product.writeReview")}</PremiumButton>
             </Link>
           </div>

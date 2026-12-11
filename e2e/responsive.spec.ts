@@ -88,6 +88,7 @@ test("language switching updates the document and visible UI", async ({ page }) 
       break;
     }
   }
+  await expect(page.getByTestId("lang-option-uz")).toBeVisible();
   await page.getByTestId("lang-option-uz").click();
   await expect(page.locator("html")).toHaveAttribute("lang", "uz");
 
@@ -98,6 +99,7 @@ test("language switching updates the document and visible UI", async ({ page }) 
       break;
     }
   }
+  await expect(page.getByTestId("lang-option-en")).toBeVisible();
   await page.getByTestId("lang-option-en").click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });

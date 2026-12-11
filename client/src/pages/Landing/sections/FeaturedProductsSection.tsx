@@ -42,7 +42,7 @@ export function FeaturedProductsSection() {
             viewport={{ once: true }}
             transition={{ duration: 0.6, delay: 0.2 }}
           >
-            <Link href="/register">
+            <Link href="/register" className="inline-flex min-h-11 min-w-11 items-center">
               <PremiumButton variant="outline" data-testid="button-view-all">
                 {t("landing.viewAll")} <ArrowRight className="ml-2 h-4 w-4" />
               </PremiumButton>
