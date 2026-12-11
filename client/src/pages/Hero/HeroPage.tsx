@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 
 export default function HeroPage() {
   const { t } = useTranslation();
-  usePageTitle("Shop");
+  usePageTitle(t("common.shop"));
   const { toast } = useToast();
   const [email, setEmail] = useState("");
 
@@ -81,7 +81,7 @@ export default function HeroPage() {
         <div className="container py-10 flex flex-col sm:flex-row items-center justify-between gap-6">
           <span className="font-display text-xl font-bold tracking-tighter">SPACE.</span>
           <p className="font-mono text-xs text-muted-foreground uppercase tracking-widest text-center">
-            © {new Date().getFullYear()} Space Furniture. All rights reserved.
+            {t("landing.copyright", { year: new Date().getFullYear() })}
           </p>
           <div className="flex gap-6 text-xs text-muted-foreground">
              <a href="mailto:hello@spacefurniture.com" className="hover:text-foreground transition-colors">{t("landing.contact")}</a>

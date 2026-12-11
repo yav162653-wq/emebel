@@ -78,5 +78,10 @@ export default {
     providerEmailInUse: "Provayderdagi tasdiqlangan email boshqa akkauntga tegishli. Ulamasdan oldin o‘sha akkauntga kiring.",
     providerCancelled: "Kirish bekor qilindi.",
     providerFailed: "Kirishni yakunlab bo‘lmadi. Qayta urinib ko‘ring.",
+    emailNotVerified: "Bu kirish usulidan foydalanishdan oldin emailni tasdiqlash talab qilinadi.",
+    usernamePlaceholder: "johndoe",
+    namePlaceholder: "Ism Familiya",
+    emailPlaceholder: "you@example.com",
+    developmentDemoMode: "Ishlab chiqish uchun demo rejimi yoqilgan",
   }
 };

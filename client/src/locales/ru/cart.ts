@@ -13,5 +13,13 @@ export default {
           freeShippingProgress: "Добавьте ещё <b>{{amount}}</b> для бесплатной доставки",
           items: "{{count}} товар",
           items_plural: "{{count}} товаров",
+          addedToCart: "Добавлено в корзину",
+          itemAdded: "Товар успешно добавлен.",
+          addItemFailed: "Не удалось добавить товар. Войдите в аккаунт.",
+          updateQuantityFailed: "Не удалось изменить количество.",
+          itemRemoved: "Товар удалён из корзины",
+          removeItem: "Убрать «{{name}}» из корзины",
+          increaseQuantity: "Увеличить количество товара «{{name}}»",
+          decreaseQuantity: "Уменьшить количество товара «{{name}}»",
         }
 };

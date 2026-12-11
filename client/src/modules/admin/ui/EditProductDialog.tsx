@@ -28,6 +28,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { createAdminProductImageUpload } from "@/api/admin";
 import { useAdminProductUpdate } from "../hooks/use-admin";
 import { formatNumber } from "@/lib/intl";
+import { useTranslation } from "react-i18next";
+import { formatProductValidationIssues } from "./product-validation";
 
 type ProductImageDraft =
   | { id: number; url: string; altText: string }
@@ -50,6 +52,7 @@ export function EditProductDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { t } = useTranslation()
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
@@ -106,7 +109,7 @@ export function EditProductDialog({
     setErrorMessage(null);
     const selected = Array.from(files);
     if (images.length + selected.length > PRODUCT_IMAGE_MAX_COUNT) {
-      setErrorMessage(`A product can have up to ${PRODUCT_IMAGE_MAX_COUNT} images.`);
+      setErrorMessage(t("admin.imageLimitError", { count: PRODUCT_IMAGE_MAX_COUNT }));
       return;
     }
 
@@ -124,7 +127,7 @@ export function EditProductDialog({
         }
         body.append("file", file);
         const response = await fetch(policy.url, { method: "POST", body });
-        if (!response.ok) throw new Error("Image upload failed. Please try again.");
+        if (!response.ok) throw new Error(t("admin.imageUploadFailed"));
         setImages((current) => [...current, {
           uploadId: policy.uploadId,
           url: "",
@@ -133,7 +136,7 @@ export function EditProductDialog({
         }]);
       }
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Image upload failed.");
+      setErrorMessage(error instanceof Error ? error.message : t("admin.imageUploadFailedShort"));
     } finally {
       setUploading(false);
     }
@@ -148,7 +151,7 @@ export function EditProductDialog({
     try {
       priceMinorUnits = parseMajorAmountToMinorUnits(price, currency);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Invalid price");
+      setErrorMessage(error instanceof Error ? error.message : t("admin.invalidPrice"));
       return;
     }
     const parsed = api.admin.updateProduct.input.safeParse({
@@ -169,7 +172,7 @@ export function EditProductDialog({
       })),
     });
     if (!parsed.success) {
-      setErrorMessage(parsed.error.issues.map((issue) => issue.message).join(" "));
+      setErrorMessage(formatProductValidationIssues(parsed.error.issues, t));
       return;
     }
 
@@ -178,7 +181,7 @@ export function EditProductDialog({
       await updateProduct.mutateAsync({ id: product.id, ...parsed.data });
       onOpenChange(false);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Could not update product.");
+      setErrorMessage(error instanceof Error ? error.message : t("admin.updateProductFailed"));
     }
   }
 
@@ -202,20 +205,20 @@ export function EditProductDialog({
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Edit product</DialogTitle>
+          <DialogTitle>{t("admin.editProduct")}</DialogTitle>
           <DialogDescription>
-            Update product details, materials, colors, and its ordered image gallery.
+            {t("admin.editProductDescription")}
           </DialogDescription>
         </DialogHeader>
         {product && (
           <form onSubmit={handleSubmit} className="space-y-5">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="edit-product-name">Name</Label>
+                <Label htmlFor="edit-product-name">{t("admin.name")}</Label>
                 <Input id="edit-product-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={200} required />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="edit-product-category">Category</Label>
+                <Label htmlFor="edit-product-category">{t("admin.category")}</Label>
                 <select
                   id="edit-product-category"
                   value={category}
@@ -224,22 +227,22 @@ export function EditProductDialog({
                   required
                 >
                   {PRODUCT_CATEGORIES.map((item) => (
-                    <option key={item} value={item}>{item}</option>
+                    <option key={item} value={item}>{t(`nav.${item.toLowerCase()}`)}</option>
                   ))}
                 </select>
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="edit-product-description">Description</Label>
+              <Label htmlFor="edit-product-description">{t("admin.description")}</Label>
               <Textarea id="edit-product-description" value={description} onChange={(event) => setDescription(event.target.value)} rows={4} maxLength={2000} required />
             </div>
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-2">
-                <Label htmlFor="edit-product-price">Price</Label>
+                <Label htmlFor="edit-product-price">{t("admin.price")}</Label>
                 <Input id="edit-product-price" type="number" min={1} step={1 / (10 ** CURRENCY_CATALOG[currency].minorUnits)} value={price} onChange={(event) => setPrice(event.target.value)} required />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="edit-product-currency">Currency</Label>
+                <Label htmlFor="edit-product-currency">{t("admin.currency")}</Label>
                 <select
                   id="edit-product-currency"
                   value={currency}
@@ -256,49 +259,49 @@ export function EditProductDialog({
                 </select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="edit-product-stock">Stock</Label>
+                <Label htmlFor="edit-product-stock">{t("admin.stock")}</Label>
                 <Input id="edit-product-stock" type="number" min={0} step={1} value={stock} onChange={(event) => setStock(event.target.value)} required />
               </div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label>Materials</Label>
+                <Label>{t("admin.materials")}</Label>
                 {materials.map((material, index) => (
                   <div key={`material-${index}`} className="flex gap-2">
-                    <Input value={material} maxLength={200} onChange={(event) => updateListValue(materials, setMaterials, index, event.target.value)} aria-label={`Material ${index + 1}`} />
-                    <Button type="button" variant="outline" onClick={() => setMaterials((current) => current.filter((_, currentIndex) => currentIndex !== index))}>Remove</Button>
+                    <Input value={material} maxLength={200} onChange={(event) => updateListValue(materials, setMaterials, index, event.target.value)} aria-label={t("admin.materialNumber", { count: index + 1 })} />
+                    <Button type="button" variant="outline" onClick={() => setMaterials((current) => current.filter((_, currentIndex) => currentIndex !== index))}>{t("admin.remove")}</Button>
                   </div>
                 ))}
-                <Button type="button" variant="outline" onClick={() => setMaterials((current) => [...current, ""])}>Add material</Button>
+                <Button type="button" variant="outline" onClick={() => setMaterials((current) => [...current, ""])}>{t("admin.addMaterial")}</Button>
               </div>
               <div className="space-y-2">
-                <Label>Colors</Label>
+                <Label>{t("admin.colors")}</Label>
                 {colors.map((color, index) => (
                   <div key={`color-${index}`} className="flex gap-2">
-                    <Input value={color} maxLength={100} onChange={(event) => updateListValue(colors, setColors, index, event.target.value)} aria-label={`Color ${index + 1}`} />
-                    <Button type="button" variant="outline" onClick={() => setColors((current) => current.filter((_, currentIndex) => currentIndex !== index))}>Remove</Button>
+                    <Input value={color} maxLength={100} onChange={(event) => updateListValue(colors, setColors, index, event.target.value)} aria-label={t("admin.colorNumber", { count: index + 1 })} />
+                    <Button type="button" variant="outline" onClick={() => setColors((current) => current.filter((_, currentIndex) => currentIndex !== index))}>{t("admin.remove")}</Button>
                   </div>
                 ))}
-                <Button type="button" variant="outline" onClick={() => setColors((current) => [...current, ""])}>Add color</Button>
+                <Button type="button" variant="outline" onClick={() => setColors((current) => [...current, ""])}>{t("admin.addColor")}</Button>
               </div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="edit-product-warranty">Warranty</Label>
+                <Label htmlFor="edit-product-warranty">{t("admin.warranty")}</Label>
                 <Input id="edit-product-warranty" value={warranty} onChange={(event) => setWarranty(event.target.value)} maxLength={100} required />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="edit-product-origin">Origin</Label>
+                <Label htmlFor="edit-product-origin">{t("admin.origin")}</Label>
                 <Input id="edit-product-origin" value={origin} onChange={(event) => setOrigin(event.target.value)} maxLength={100} required />
               </div>
               <div className="space-y-2 sm:col-span-2">
-                <Label htmlFor="edit-product-assembly">Assembly</Label>
+                <Label htmlFor="edit-product-assembly">{t("admin.assembly")}</Label>
                 <Input id="edit-product-assembly" value={assembly} onChange={(event) => setAssembly(event.target.value)} maxLength={200} required />
               </div>
             </div>
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="edit-product-images">Images (up to {PRODUCT_IMAGE_MAX_COUNT})</Label>
+                <Label htmlFor="edit-product-images">{t("admin.imageCountLabel", { count: PRODUCT_IMAGE_MAX_COUNT })}</Label>
                 <Input
                   id="edit-product-images"
                   type="file"
@@ -318,21 +321,21 @@ export function EditProductDialog({
                     {image.url ? (
                       <img src={image.url} alt={image.altText} className="h-14 w-14 rounded object-cover" />
                     ) : (
-                      <div className="flex h-14 w-14 items-center justify-center rounded bg-secondary text-xs">New</div>
+                      <div className="flex h-14 w-14 items-center justify-center rounded bg-secondary text-xs">{t("admin.newImage")}</div>
                     )}
                     <div className="min-w-0 flex-1 space-y-1">
                       <Input
                         value={image.altText}
                         maxLength={200}
-                        aria-label={`Image ${index + 1} alternative text`}
+                        aria-label={t("admin.imageAltText", { count: index + 1 })}
                         onChange={(event) => setImages((current) => current.map((item, currentIndex) =>
                           currentIndex === index ? { ...item, altText: event.target.value } : item,
                         ))}
                       />
                       {"fileName" in image && <p className="truncate text-xs text-muted-foreground">{image.fileName}</p>}
                     </div>
-                    <Button type="button" variant="outline" size="sm" onClick={() => moveImage(index, -1)} disabled={index === 0}>Up</Button>
-                    <Button type="button" variant="outline" size="sm" onClick={() => moveImage(index, 1)} disabled={index === images.length - 1}>Down</Button>
+                    <Button type="button" variant="outline" size="sm" onClick={() => moveImage(index, -1)} disabled={index === 0}>{t("admin.moveUp")}</Button>
+                    <Button type="button" variant="outline" size="sm" onClick={() => moveImage(index, 1)} disabled={index === images.length - 1}>{t("admin.moveDown")}</Button>
                     <Button
                       type="button"
                       variant="destructive"
@@ -340,7 +343,7 @@ export function EditProductDialog({
                       onClick={() => setImages((current) => current.filter((_, currentIndex) => currentIndex !== index))}
                       disabled={images.length === 1}
                     >
-                      Remove
+                      {t("admin.remove")}
                     </Button>
                   </div>
                 ))}
@@ -348,9 +351,9 @@ export function EditProductDialog({
             </div>
             {errorMessage && <p role="alert" className="text-sm text-destructive">{errorMessage}</p>}
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>{t("common.cancel")}</Button>
               <Button type="submit" disabled={busy || images.length === 0}>
-                {busy ? "Saving…" : "Save changes"}
+                {busy ? t("admin.saving") : t("admin.saveChanges")}
               </Button>
             </DialogFooter>
           </form>

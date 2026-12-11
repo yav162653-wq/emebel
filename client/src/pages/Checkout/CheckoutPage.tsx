@@ -188,7 +188,7 @@ export default function CheckoutPage() {
                     <Input
                       type="email"
                       className="mt-1.5 h-11 bg-secondary/20 rounded-sm"
-                      placeholder="john@example.com"
+                      placeholder={t("checkout.emailPlaceholder")}
                       value={shippingData.email}
                       onChange={(e) => setShippingData({ email: e.target.value })}
                       data-testid="input-email"
@@ -211,8 +211,8 @@ export default function CheckoutPage() {
                   {!checkoutSupported && (
                     <p role="alert" className="rounded-sm border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
                       {hasMixedCurrencies
-                        ? "Products in different currencies cannot be checked out together."
-                        : "Shopify checkout is currently available for USD products only."}
+                        ? t("checkout.currencyMismatch")
+                        : t("checkout.currencyUnavailable")}
                     </p>
                   )}
                   <div className="p-4 rounded-sm border border-border bg-secondary/20 text-sm text-muted-foreground flex items-center gap-2">

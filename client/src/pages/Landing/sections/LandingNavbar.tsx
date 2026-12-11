@@ -31,7 +31,7 @@ export function LandingNavbar() {
           <button
             data-testid="button-landing-theme-toggle"
             onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+            aria-label={theme === "dark" ? t("common.switchToLightTheme") : t("common.switchToDarkTheme")}
             type="button"
             className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
           >

@@ -44,5 +44,8 @@ export default {
             free: "Bepul",
             orderFailed: "Buyurtma amalga oshmadi",
             tryAgain: "Qayta urinib ko‘ring.",
+            emailPlaceholder: "john@example.com",
+            currencyMismatch: "Turli valyutadagi mahsulotlarni birgalikda buyurtma qilib bo‘lmaydi.",
+            currencyUnavailable: "Hozircha faqat USD valyutasidagi mahsulotlar uchun buyurtma berish mumkin.",
           }
 };

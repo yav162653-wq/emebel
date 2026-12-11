@@ -49,11 +49,18 @@ export default {
                   newsletterWelcomeDesc: "Siz erta kirish va eksklyuziv yangiliklar ro‘yxatidasiz.",
                   newsletterAlreadyTitle: "Siz allaqachon obuna bo‘lgansiz",
                   newsletterAlreadyDesc: "Bu email allaqachon ro‘yxatda.",
+                  newsletterFailedTitle: "Obuna bo‘lib bo‘lmadi",
+                  newsletterFailedDesc: "Obunani rasmiylashtirib bo‘lmadi. Qayta urinib ko‘ring.",
                   designerClub: "Dizaynerlar klubi",
                   exclusiveAccess: "Eksklyuziv imkoniyatlar kutmoqda",
                   exclusiveAccessDesc: "Erta relizlar, cheklangan kolleksiyalar va shaxsiy dizayn maslahatlari — faqat a’zolar uchun.",
                   join: "Qo‘shilish",
                   shipping: "Yetkazib berish",
                   returns: "Qaytarish",
+                  heroImageAlt: "Minimalistik mehmonxona",
+                  authImageAlt: "Interyer dizayni",
+                  brandSince: "Space Furniture — 2025-yildan",
+                  craftsmanship: "Mahorat",
+                  copyright: "© {{year}} Space Furniture. Barcha huquqlar himoyalangan.",
                 }
 };

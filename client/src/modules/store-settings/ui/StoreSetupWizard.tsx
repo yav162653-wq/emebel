@@ -163,7 +163,7 @@ export function StoreSetupWizard({ onOpenProducts }: { onOpenProducts: () => voi
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="store-setup-currency">Store currency</Label>
+            <Label htmlFor="store-setup-currency">{t("storeSetup.currency")}</Label>
             <select
               id="store-setup-currency"
               value={values.baseCurrency}

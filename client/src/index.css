@@ -111,6 +111,7 @@
   }
   button,
   [role="button"],
+  a,
   input,
   select,
   textarea {

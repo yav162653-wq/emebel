@@ -10,6 +10,7 @@ import {
 } from "@/api/admin";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
 import { formatMoney } from "@shared/currency";
+import { useTranslation } from "react-i18next";
 
 type InventoryTableItem = {
   id: number;
@@ -33,6 +34,7 @@ function InventoryTable({
   emptyMessage: string;
   testId: string;
 }) {
+  const { t } = useTranslation()
   return (
     <motion.section
       initial={{ opacity: 0, y: 12 }}
@@ -58,10 +60,10 @@ function InventoryTable({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-secondary/20">
-                <th scope="col" className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">ID</th>
-                <th scope="col" className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Product</th>
-                <th scope="col" className="text-right px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Stock</th>
-                <th scope="col" className="text-right px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Price</th>
+                <th scope="col" className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">{t("common.id")}</th>
+                <th scope="col" className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">{t("admin.product")}</th>
+                <th scope="col" className="text-right px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">{t("admin.stock")}</th>
+                <th scope="col" className="text-right px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">{t("admin.price")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -93,6 +95,7 @@ function InventoryTable({
 }
 
 export function InventoryTab() {
+  const { t } = useTranslation()
   const inventoryQuery = useQuery({
     queryKey: [api.admin.inventory.path],
     queryFn: fetchAdminInventory,
@@ -116,7 +119,7 @@ export function InventoryTab() {
   if (hasError) {
     return (
       <div className="space-y-6">
-        <h1 className="font-display text-3xl font-medium">Inventory</h1>
+        <h1 className="font-display text-3xl font-medium">{t("admin.inventoryTitle")}</h1>
         <QueryErrorState
           onRetry={() => Promise.all(queries.map((query) => query.refetch()))}
           className="py-16"
@@ -126,17 +129,17 @@ export function InventoryTab() {
   }
 
   const summary = [
-    { label: "Total products", value: inventory.length, icon: Boxes },
-    { label: "Low stock", value: lowStock.length, icon: PackageCheck },
-    { label: "Out of stock", value: outOfStock.length, icon: TriangleAlert },
+    { label: t("admin.totalProducts"), value: inventory.length, icon: Boxes },
+    { label: t("admin.lowStock"), value: lowStock.length, icon: PackageCheck },
+    { label: t("admin.outOfStock"), value: outOfStock.length, icon: TriangleAlert },
   ];
 
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-xs font-mono uppercase tracking-widest text-accent mb-1">Stock control</p>
-        <h1 className="font-display text-3xl font-medium">Inventory</h1>
-        <p className="text-muted-foreground text-sm mt-1">Stock levels and availability across products.</p>
+        <p className="text-xs font-mono uppercase tracking-widest text-accent mb-1">{t("admin.stockControl")}</p>
+        <h1 className="font-display text-3xl font-medium">{t("admin.inventoryTitle")}</h1>
+        <p className="text-muted-foreground text-sm mt-1">{t("admin.inventoryDescription")}</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -156,24 +159,24 @@ export function InventoryTab() {
       </div>
 
       <InventoryTable
-        title="All products"
+        title={t("admin.allProducts")}
         items={inventory}
         isLoading={inventoryQuery.isLoading}
-        emptyMessage="No products found."
+        emptyMessage={t("admin.noProducts")}
         testId="inventory-row"
       />
       <InventoryTable
-        title="Low stock (threshold shown per item)"
+        title={t("admin.lowStockThreshold")}
         items={lowStock}
         isLoading={lowStockQuery.isLoading}
-        emptyMessage="No products are low on stock."
+        emptyMessage={t("admin.noLowStock")}
         testId="low-stock-row"
       />
       <InventoryTable
-        title="Out of stock"
+        title={t("admin.outOfStock")}
         items={outOfStock.map((item) => ({ ...item, stock: 0 }))}
         isLoading={outOfStockQuery.isLoading}
-        emptyMessage="All products are in stock."
+        emptyMessage={t("admin.allInStock")}
         testId="out-of-stock-row"
       />
     </div>

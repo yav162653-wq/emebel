@@ -139,10 +139,14 @@ export function ReviewsSection({ productId }: { productId: number }) {
       queryClient.invalidateQueries({ queryKey: ["/api/reviews", productId] });
       setReviewPage(1);
       setShowForm(false);
-      toast({ title: myReview ? "Review updated" : "Review submitted", description: "Thank you for your feedback!", duration: 3000 });
+      toast({
+        title: t(myReview ? "product.reviewUpdated" : "product.reviewSuccess"),
+        description: t("product.reviewSuccessDesc"),
+        duration: 3000,
+      });
     },
     onError: () => {
-      toast({ variant: "destructive", title: "Error", description: "Could not submit your review." });
+      toast({ variant: "destructive", title: t("common.error"), description: t("product.reviewSubmitFailed") });
     },
   });
 

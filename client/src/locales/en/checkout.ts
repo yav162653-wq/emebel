@@ -44,5 +44,8 @@ export default {
             free: "Free",
             orderFailed: "Order failed",
             tryAgain: "Please try again.",
+            emailPlaceholder: "john@example.com",
+            currencyMismatch: "Products in different currencies cannot be checked out together.",
+            currencyUnavailable: "Checkout is currently available for USD products only.",
           }
 };

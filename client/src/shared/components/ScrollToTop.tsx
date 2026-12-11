@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowUp } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 export function ScrollToTop() {
   const [location] = useLocation();
@@ -14,6 +15,7 @@ export function ScrollToTop() {
 }
 
 export function BackToTopButton() {
+  const { t } = useTranslation()
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -31,7 +33,7 @@ export function BackToTopButton() {
           exit={{ opacity: 0, scale: 0.8, y: 10 }}
           transition={{ duration: 0.2 }}
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-          aria-label="Back to top"
+          aria-label={t("common.backToTop")}
           data-testid="button-back-to-top"
           className="fixed bottom-6 right-6 z-50 h-10 w-10 flex items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg hover:shadow-xl hover:scale-110 transition-all duration-200 border border-primary/20"
         >

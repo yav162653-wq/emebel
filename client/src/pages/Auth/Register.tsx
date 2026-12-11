@@ -44,7 +44,7 @@ export default function Register() {
         <div className="absolute inset-0">
           <img
             src="https://images.unsplash.com/photo-1556228453-efd6c1ff04f6?auto=format&fit=crop&q=80&w=1200"
-            alt="Interior"
+            alt={t("landing.authImageAlt")}
             className="w-full h-full object-cover opacity-20"
           />
           <div className="absolute inset-0 bg-gradient-to-br from-primary/90 to-primary/60" />
@@ -86,7 +86,7 @@ export default function Register() {
             <button
               onClick={toggleTheme}
               data-testid="button-theme-toggle"
-              aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+              aria-label={theme === "dark" ? t("common.switchToLightTheme") : t("common.switchToDarkTheme")}
               type="button"
               className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
             >
@@ -128,7 +128,7 @@ export default function Register() {
                         <Input
                           data-testid="input-name"
                           className="h-12 bg-secondary/30 border-border focus:border-primary/50 rounded-sm"
-                          placeholder="John Doe"
+                          placeholder={t("auth.namePlaceholder")}
                           autoComplete="name"
                           {...field}
                         />
@@ -150,7 +150,7 @@ export default function Register() {
                           data-testid="input-register-email"
                           type="email"
                           className="h-12 bg-secondary/30 border-border focus:border-primary/50 rounded-sm"
-                          placeholder="you@example.com"
+                          placeholder={t("auth.emailPlaceholder")}
                           autoComplete="email"
                           {...field}
                           value={field.value ?? ""}
@@ -172,7 +172,7 @@ export default function Register() {
                         <Input
                           data-testid="input-username"
                           className="h-12 bg-secondary/30 border-border focus:border-primary/50 rounded-sm"
-                          placeholder="johndoe"
+                          placeholder={t("auth.usernamePlaceholder")}
                           autoComplete="username"
                           {...field}
                         />

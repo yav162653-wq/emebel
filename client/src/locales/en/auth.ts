@@ -61,6 +61,10 @@ export default {
     termsOfService: "Terms of Service",
     and: "and",
     privacyPolicy: "Privacy Policy",
+    usernamePlaceholder: "johndoe",
+    namePlaceholder: "John Doe",
+    emailPlaceholder: "you@example.com",
+    developmentDemoMode: "Development demo mode enabled",
     registerBenefits: [
       "Access to 14+ exclusive collections",
       "Early drops & member-only pricing",
@@ -78,5 +82,6 @@ export default {
     providerEmailInUse: "The verified email on this provider belongs to another account. Sign in to that account before linking.",
     providerCancelled: "Sign-in was cancelled.",
     providerFailed: "Could not complete sign-in. Please try again.",
+    emailNotVerified: "Email verification is required before this sign-in method can be used.",
   }
 };

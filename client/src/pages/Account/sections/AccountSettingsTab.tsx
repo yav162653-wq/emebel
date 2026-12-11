@@ -165,7 +165,7 @@ export function AccountSettingsTab({
           autoComplete="email"
           value={email}
           onChange={(event) => onEmailChange(event.target.value)}
-          placeholder="you@example.com"
+          placeholder={t("account.emailPlaceholder")}
           className="h-11 bg-secondary/30"
           data-testid="input-account-email"
         />

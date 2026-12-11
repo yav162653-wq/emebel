@@ -18,6 +18,18 @@ import { AccountSettingsTab, type AccountSettingsTabProps } from "@/pages/Accoun
 import { changePassword, requestAccountLink, updateProfile } from "@/api/account";
 import { StoreSetupWizard } from "@/modules/store-settings/ui/StoreSetupWizard";
 
+const ADMIN_TAB_LABELS: Record<AdminTab, string> = {
+  overview: "admin.navOverview",
+  products: "admin.navProducts",
+  inventory: "admin.navInventory",
+  customers: "admin.navCustomers",
+  users: "admin.navUsers",
+  staff: "admin.navStaff",
+  orders: "admin.navOrders",
+  settings: "admin.navSettings",
+  storeSetup: "storeSetup.title",
+};
+
 function TabContent({
   tab,
   settings,
@@ -64,7 +76,7 @@ export default function AdminDashboard() {
     mutationFn: updateProfile,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
-      toast({ title: t("account.saveChanges"), description: `${t("account.fullName")} updated.` });
+      toast({ title: t("account.saveChanges"), description: t("account.updatedField", { field: t("account.fullName") }) });
     },
     onError: () => {
       toast({ variant: "destructive", title: t("common.error"), description: t("common.retry") });
@@ -122,7 +134,7 @@ export default function AdminDashboard() {
   };
 
   if (isLoading) {
-    return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Loading…</div>;
+    return <div className="min-h-screen flex items-center justify-center text-muted-foreground">{t("common.loading")}</div>;
   }
 
   if (!displayedTab) {
@@ -132,10 +144,10 @@ export default function AdminDashboard() {
           <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mx-auto">
             <Eye className="h-8 w-8 text-destructive" />
           </div>
-          <h2 className="font-display text-3xl font-medium">Access Denied</h2>
-          <p className="text-muted-foreground">You don't have permission to view this page.</p>
+          <h2 className="font-display text-3xl font-medium">{t("common.accessDenied")}</h2>
+          <p className="text-muted-foreground">{t("common.noPermission")}</p>
           <Link href="/shop">
-            <PremiumButton>Back to Shop</PremiumButton>
+            <PremiumButton>{t("common.backToShop")}</PremiumButton>
           </Link>
         </div>
       </div>
@@ -176,11 +188,11 @@ export default function AdminDashboard() {
           >
             <Menu className="h-5 w-5" />
           </button>
-          <span className="font-display text-lg font-bold tracking-tighter">SPACE. Admin</span>
+          <span className="font-display text-lg font-bold tracking-tighter">SPACE. {t("common.admin")}</span>
           <Link href="/shop">
             <button className="p-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors text-xs flex items-center gap-1">
               <ArrowLeft className="h-4 w-4" />
-              Shop
+              {t("common.shop")}
             </button>
           </Link>
         </header>
@@ -190,12 +202,12 @@ export default function AdminDashboard() {
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <span className="font-display font-bold text-foreground">SPACE.</span>
             <span>/</span>
-            <span className="capitalize">{displayedTab}</span>
+            <span>{t(ADMIN_TAB_LABELS[displayedTab])}</span>
           </div>
           <Link href="/shop">
             <button className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
               <ArrowLeft className="h-3.5 w-3.5" />
-              Back to Shop
+              {t("common.backToShop")}
             </button>
           </Link>
         </div>

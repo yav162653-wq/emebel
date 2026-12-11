@@ -18,7 +18,7 @@ export default function NotFound() {
           <PackageSearch className="h-10 w-10 text-muted-foreground/50" />
         </div>
         <div className="space-y-2">
-          <p className="font-mono text-xs uppercase tracking-[0.3em] text-accent">Error 404</p>
+          <p className="font-mono text-xs uppercase tracking-[0.3em] text-accent">{t("common.error404")}</p>
           <h1 className="font-display text-5xl font-medium tracking-tight">{t("common.pageNotFound")}</h1>
           <p className="text-muted-foreground leading-relaxed">
             {t("common.pageNotFoundDesc")}

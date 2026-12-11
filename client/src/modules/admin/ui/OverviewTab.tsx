@@ -10,6 +10,7 @@ import type { AdminOrderListResponse } from "@shared/routes";
 import { fetchAdminOrders } from "@/api/admin";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
 import { formatMoney } from "@shared/currency";
+import { useTranslation } from "react-i18next";
 
 const STATUS_COLORS: Record<string, string> = {
   Delivered:  "bg-green-100  text-green-800  dark:bg-green-900/30  dark:text-green-400",
@@ -18,6 +19,7 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 export function OverviewTab() {
+  const { t } = useTranslation()
   const {
     data: stats,
     isLoading: statsLoading,
@@ -48,38 +50,38 @@ export function OverviewTab() {
   const kpiCards = stats
     ? [
         {
-          label: "Total Products",
+          label: t("admin.totalProducts"),
           value: stats.productCount,
           icon: Package,
-          change: `${stats.outOfStock} out of stock`,
+          change: t("admin.outOfStockCount", { count: stats.outOfStock }),
           up: stats.outOfStock === 0,
         },
         {
-          label: "Registered Users",
+          label: t("admin.registeredUsers"),
           value: stats.userCount,
           icon: Users,
-          change: "All time",
+          change: t("admin.allTime"),
           up: true,
         },
         {
-          label: "Inventory Value",
-          value: "Varies by currency",
+          label: t("admin.inventoryValue"),
+          value: t("admin.variesByCurrency"),
           icon: DollarSign,
-          change: "Total stock value",
+          change: t("admin.totalStockValue"),
           up: true,
         },
         {
-          label: "Total Orders",
+          label: t("admin.totalOrders"),
           value: stats.orderCount,
           icon: ShoppingBag,
-          change: stats.orderCount > 0 ? "All time" : "No orders yet",
+          change: stats.orderCount > 0 ? t("admin.allTime") : t("admin.noOrdersYet"),
           up: true,
         },
         {
-          label: "Reviews",
+          label: t("admin.reviews"),
           value: stats.reviewCount,
           icon: MessageSquare,
-          change: stats.reviewCount > 0 ? "Customer reviews" : "None yet",
+          change: stats.reviewCount > 0 ? t("admin.customerReviews") : t("admin.noReviewsYet"),
           up: true,
         },
       ]
@@ -89,9 +91,9 @@ export function OverviewTab() {
     <div className="space-y-8">
       {/* Header */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-        <p className="text-xs font-mono uppercase tracking-widest text-accent mb-1">Dashboard</p>
-        <h1 className="font-display text-3xl font-medium">Overview</h1>
-        <p className="text-muted-foreground text-sm mt-1">Real-time inventory and store metrics.</p>
+        <p className="text-xs font-mono uppercase tracking-widest text-accent mb-1">{t("admin.dashboard")}</p>
+        <h1 className="font-display text-3xl font-medium">{t("admin.overview")}</h1>
+        <p className="text-muted-foreground text-sm mt-1">{t("admin.realTimeMetrics")}</p>
       </motion.div>
 
       {/* KPI Cards */}
@@ -139,13 +141,13 @@ export function OverviewTab() {
           className="lg:col-span-3 rounded-sm border border-border bg-card overflow-hidden"
         >
           <div className="px-5 py-4 border-b flex items-center justify-between">
-            <h3 className="font-semibold">Recent Orders</h3>
+            <h3 className="font-semibold">{t("admin.recentOrders")}</h3>
             <span className="text-xs text-muted-foreground font-mono">
               {ordersLoading
                 ? "…"
                 : ordersError
                   ? "—"
-                  : `${recentOrderPage?.summary.orderCount ?? 0} total`}
+                  : t("admin.total", { count: recentOrderPage?.summary.orderCount ?? 0 })}
             </span>
           </div>
           <div className="divide-y divide-border">
@@ -160,7 +162,7 @@ export function OverviewTab() {
               <QueryErrorState onRetry={refetchOrders} className="py-10" />
             ) : recentOrders.length === 0 ? (
               <div className="px-5 py-10 text-center text-sm text-muted-foreground">
-                No orders placed yet.
+                {t("admin.noOrdersPlaced")}
               </div>
             ) : (
               recentOrders.slice(0, 6).map((order) => (
@@ -183,7 +185,7 @@ export function OverviewTab() {
                     </div>
                     <p className="text-sm font-medium truncate mt-0.5">
                       {order.items[0]?.name ?? "—"}
-                      {order.items.length > 1 ? ` +${order.items.length - 1} more` : ""}
+                      {order.items.length > 1 ? ` +${order.items.length - 1} ${t("admin.more")}` : ""}
                     </p>
                     <p className="text-xs text-muted-foreground">{order.user.name}</p>
                   </div>
@@ -204,10 +206,10 @@ export function OverviewTab() {
           className="lg:col-span-2 rounded-sm border border-border bg-card overflow-hidden"
         >
           <div className="px-5 py-4 border-b flex items-center justify-between">
-            <h3 className="font-semibold">Inventory</h3>
+            <h3 className="font-semibold">{t("admin.inventoryTitle")}</h3>
             {stats && (
               <span className="text-xs text-muted-foreground font-mono">
-                Prices by currency
+                {t("admin.inventoryByCurrency")}
               </span>
             )}
           </div>
@@ -244,7 +246,7 @@ export function OverviewTab() {
                         product.stock <= 5  ? "text-yellow-600 dark:text-yellow-400" :
                         "text-green-600 dark:text-green-400"
                       )}>
-                        {product.stock === 0 ? "Out" : `${product.stock}`}
+                        {product.stock === 0 ? t("admin.out") : `${product.stock}`}
                       </p>
                       <p className="text-[10px] text-muted-foreground font-mono">
                         {formatMoney(product.price, product.currency)}
@@ -260,7 +262,7 @@ export function OverviewTab() {
                   onClick={() => fetchMoreProducts()}
                   disabled={isLoadingMoreProducts}
                 >
-                  {isLoadingMoreProducts ? "Loading…" : "Load more products"}
+                  {isLoadingMoreProducts ? t("admin.loading") : t("admin.loadMoreProducts")}
                 </Button>
               </div>
             )}

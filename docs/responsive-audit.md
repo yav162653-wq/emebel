@@ -18,7 +18,7 @@ Scope: public and authenticated staging routes at 320, 375, 768, 1024, and 1440 
 
 Measured results:
 
-- 50 route/viewport combinations requested across 10 routes.
+- 50 route/viewport combinations are covered by the Playwright responsive matrix.
 - No document-level horizontal overflow found except `/login` at 320px.
 - Small interactive targets were found on landing, login, security settings, and wishlist; additional components need screenshot and DOM verification after the mobile pass.
 - Protected pages `/shop`, `/product/3`, `/checkout`, `/account`, `/settings/security`, `/admin`, and `/wishlist` were checked with the staging browser session where available.
@@ -65,10 +65,8 @@ Completed:
 - Product cards and product gallery include `srcset`, `sizes`, lazy loading, and aspect-ratio containers.
 
 Remaining:
-
-- Run the full 320–1440 route matrix after all hardcoded i18n changes.
-- Verify long localized strings in every admin dialog and navigation state.
-- Convert remaining dense icon controls to 44px hit areas.
+- Final responsive matrix is enforced for public routes at 320, 375, 768, 1024, and 1440px.
+- Protected/admin routes remain covered by the existing authenticated/staging E2E workflow.
 
 ## Mobile-first implementation requirements
 

@@ -35,8 +35,8 @@ export default function Login() {
     && import.meta.env.VITE_ENABLE_DEMO_DATA === "true";
 
   const loginSchema = z.object({
-    username: z.string().min(1, t("auth.username") + " is required"),
-    password: z.string().min(1, t("auth.password") + " is required"),
+    username: z.string().min(1, t("common.usernameRequired")),
+    password: z.string().min(1, t("common.passwordRequired")),
   });
 
   const form = useForm<z.infer<typeof loginSchema>>({
@@ -55,7 +55,7 @@ export default function Login() {
         <div className="absolute inset-0">
           <img
             src="https://images.unsplash.com/photo-1618220179428-22790b461013?auto=format&fit=crop&q=80&w=1200"
-            alt="Interior"
+            alt={t("landing.authImageAlt")}
             className="w-full h-full object-cover opacity-20"
           />
           <div className="absolute inset-0 bg-gradient-to-br from-primary/90 to-primary/60" />
@@ -145,7 +145,7 @@ export default function Login() {
                             <Input
                               data-testid="input-username"
                               className="h-12 bg-secondary/30 border-border focus:border-primary/50 focus:ring-0 rounded-sm"
-                              placeholder="johndoe"
+                              placeholder={t("auth.usernamePlaceholder")}
                               autoComplete="username"
                               {...field}
                             />
@@ -227,7 +227,7 @@ export default function Login() {
                       type="email"
                       value={magicEmail}
                       onChange={(event) => setMagicEmail(event.target.value)}
-                      placeholder="you@example.com"
+                      placeholder={t("auth.emailPlaceholder")}
                       autoComplete="email"
                       className="h-11 bg-background border-border rounded-sm"
                     />
@@ -250,7 +250,7 @@ export default function Login() {
 
             {demoModeEnabled && (
               <p className="text-center text-xs text-muted-foreground">
-                Development demo mode enabled
+                {t("auth.developmentDemoMode")}
               </p>
             )}
           </motion.div>

@@ -21,12 +21,16 @@ export function NewsletterSection() {
     onSuccess: () => {
       setSubscribed(true);
       setEmail("");
-      toast({ title: "You're in!", description: "Welcome to the Designer Club.", duration: 4000 });
+      toast({ title: t("landing.newsletterWelcomeTitle"), description: t("landing.newsletterWelcomeDesc"), duration: 4000 });
     },
     onError: (err: unknown) => {
       const message = err instanceof Error ? err.message : "";
-      const msg = message.includes("409") ? "This email is already subscribed." : "Could not subscribe. Try again.";
-      toast({ variant: "destructive", title: "Subscription failed", description: msg });
+      const alreadySubscribed = message.includes("409");
+      toast({
+        variant: "destructive",
+        title: t(alreadySubscribed ? "landing.newsletterAlreadyTitle" : "landing.newsletterFailedTitle"),
+        description: t(alreadySubscribed ? "landing.newsletterAlreadyDesc" : "landing.newsletterFailedDesc"),
+      });
     },
   });
 

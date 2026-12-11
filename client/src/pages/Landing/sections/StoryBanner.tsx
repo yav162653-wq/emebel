@@ -13,7 +13,7 @@ export function StoryBanner() {
         <div className="aspect-[21/8] relative overflow-hidden">
           <motion.img
             src="https://images.unsplash.com/photo-1556228453-efd6c1ff04f6?auto=format&fit=crop&q=80&w=2000"
-            alt="Craftsmanship"
+            alt={t("landing.craftsmanship")}
             className="w-full h-full object-cover"
             whileInView={{ scale: 1 }}
             initial={{ scale: 1.1 }}

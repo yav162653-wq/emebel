@@ -44,5 +44,8 @@ export default {
             free: "Бесплатно",
             orderFailed: "Не удалось оформить заказ",
             tryAgain: "Попробуйте ещё раз.",
+            emailPlaceholder: "john@example.com",
+            currencyMismatch: "Нельзя оформить заказ на товары в разных валютах одновременно.",
+            currencyUnavailable: "Оформление заказа пока доступно только для товаров в USD.",
           }
 };

@@ -49,11 +49,18 @@ export default {
                   newsletterWelcomeDesc: "Вы в списке раннего доступа и эксклюзивных новинок.",
                   newsletterAlreadyTitle: "Вы уже подписаны",
                   newsletterAlreadyDesc: "Этот адрес уже есть в списке.",
+                  newsletterFailedTitle: "Не удалось подписаться",
+                  newsletterFailedDesc: "Не удалось оформить подписку. Попробуйте ещё раз.",
                   designerClub: "Клуб дизайнеров",
                   exclusiveAccess: "Эксклюзивный доступ уже близко",
                   exclusiveAccessDesc: "Ранние релизы, лимитированные коллекции и персональные консультации — только для участников.",
                   join: "Вступить",
                   shipping: "Доставка",
                   returns: "Возврат",
+                  heroImageAlt: "Минималистичная гостиная",
+                  authImageAlt: "Дизайн интерьера",
+                  brandSince: "Space Furniture — с 2025 года",
+                  craftsmanship: "Мастерство",
+                  copyright: "© {{year}} Space Furniture. Все права защищены.",
                 }
 };

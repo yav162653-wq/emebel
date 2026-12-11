@@ -22,6 +22,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAdminProductCreate } from "../hooks/use-admin";
 import { useAdminStoreSettings } from "@/modules/store-settings/application/use-store-settings";
 import { PRODUCT_CATEGORIES } from "@shared/routes";
+import { useTranslation } from "react-i18next";
+import { formatProductValidationIssues } from "./product-validation";
 
 export function CreateProductDialog({
   open,
@@ -30,6 +32,7 @@ export function CreateProductDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { t } = useTranslation()
   const [validationError, setValidationError] = useState<string | null>(null);
   const [selectedCurrency, setSelectedCurrency] = useState<CurrencyCode | undefined>();
   const createProduct = useAdminProductCreate();
@@ -63,7 +66,7 @@ export function CreateProductDialog({
         formCurrency,
       );
     } catch (error) {
-      setValidationError(error instanceof Error ? error.message : "Invalid price");
+      setValidationError(error instanceof Error ? error.message : t("admin.invalidPrice"));
       return;
     }
 
@@ -83,7 +86,7 @@ export function CreateProductDialog({
     });
 
     if (!parsed.success) {
-      setValidationError(parsed.error.issues.map((issue) => issue.message).join(" "));
+      setValidationError(formatProductValidationIssues(parsed.error.issues, t));
       return;
     }
 
@@ -107,19 +110,19 @@ export function CreateProductDialog({
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Add product</DialogTitle>
+          <DialogTitle>{t("admin.addProduct")}</DialogTitle>
           <DialogDescription>
-            Add a product to the catalog. Enter the price in the selected currency.
+            {t("admin.addProductDescription")}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="admin-product-name">Name</Label>
+              <Label htmlFor="admin-product-name">{t("admin.name")}</Label>
               <Input id="admin-product-name" name="name" required maxLength={200} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="admin-product-category">Category</Label>
+              <Label htmlFor="admin-product-category">{t("admin.category")}</Label>
               <select
                 id="admin-product-category"
                 name="category"
@@ -127,15 +130,15 @@ export function CreateProductDialog({
                 defaultValue=""
                 className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <option value="" disabled>Select a category</option>
+                <option value="" disabled>{t("admin.selectCategory")}</option>
                 {PRODUCT_CATEGORIES.map((category) => (
-                  <option key={category} value={category}>{category}</option>
+                  <option key={category} value={category}>{t(`nav.${category.toLowerCase()}`)}</option>
                 ))}
               </select>
             </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="admin-product-description">Description</Label>
+            <Label htmlFor="admin-product-description">{t("admin.description")}</Label>
             <Textarea
               id="admin-product-description"
               name="description"
@@ -146,7 +149,7 @@ export function CreateProductDialog({
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="admin-product-price">Price ({currency})</Label>
+              <Label htmlFor="admin-product-price">{t("admin.price")} ({currency})</Label>
               <Input
                 id="admin-product-price"
                 name="price"
@@ -157,7 +160,7 @@ export function CreateProductDialog({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="admin-product-currency">Currency</Label>
+              <Label htmlFor="admin-product-currency">{t("admin.currency")}</Label>
               <select
                 id="admin-product-currency"
                 name="currency"
@@ -175,7 +178,7 @@ export function CreateProductDialog({
               </select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="admin-product-stock">Stock</Label>
+              <Label htmlFor="admin-product-stock">{t("admin.stock")}</Label>
               <Input
                 id="admin-product-stock"
                 name="stock"
@@ -187,29 +190,29 @@ export function CreateProductDialog({
             </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="admin-product-image">Image URL</Label>
+            <Label htmlFor="admin-product-image">{t("admin.imageUrl")}</Label>
             <Input id="admin-product-image" name="image" type="url" required />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="admin-product-material">Material (optional)</Label>
+              <Label htmlFor="admin-product-material">{t("admin.materialOptional")}</Label>
               <Input id="admin-product-material" name="material" maxLength={200} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="admin-product-warranty">Warranty (optional)</Label>
+              <Label htmlFor="admin-product-warranty">{t("admin.warrantyOptional")}</Label>
               <Input id="admin-product-warranty" name="warranty" maxLength={100} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="admin-product-origin">Origin (optional)</Label>
+              <Label htmlFor="admin-product-origin">{t("admin.originOptional")}</Label>
               <Input id="admin-product-origin" name="origin" maxLength={100} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="admin-product-assembly">Assembly (optional)</Label>
+              <Label htmlFor="admin-product-assembly">{t("admin.assemblyOptional")}</Label>
               <Input id="admin-product-assembly" name="assembly" maxLength={200} />
             </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="admin-product-colors">Colors (comma-separated, optional)</Label>
+            <Label htmlFor="admin-product-colors">{t("admin.colorsOptional")}</Label>
             <Input id="admin-product-colors" name="colors" />
           </div>
           {validationError && (
@@ -222,10 +225,10 @@ export function CreateProductDialog({
               onClick={() => onOpenChange(false)}
               disabled={createProduct.isPending}
             >
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={createProduct.isPending}>
-              {createProduct.isPending ? "Adding…" : "Add Product"}
+              {createProduct.isPending ? t("admin.addingProduct") : t("admin.addProductSubmit")}
             </Button>
           </DialogFooter>
         </form>

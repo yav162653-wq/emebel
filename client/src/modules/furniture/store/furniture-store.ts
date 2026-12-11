@@ -9,12 +9,12 @@ export type SortOption = "featured" | "price-asc" | "price-desc" | "name-asc";
 
 export type PriceRange = "all" | "under-500" | "500-1000" | "1000-2000" | "over-2000";
 
-export const PRICE_RANGES: { value: PriceRange; label: string; min: number; max: number }[] = [
-  { value: "all",        label: "All Prices",    min: 0,       max: Infinity },
-  { value: "under-500",  label: "Under $500",    min: 0,       max: 50000   },
-  { value: "500-1000",   label: "$500–$1,000",   min: 50000,   max: 100000  },
-  { value: "1000-2000",  label: "$1,000–$2,000", min: 100000,  max: 200000  },
-  { value: "over-2000",  label: "Over $2,000",   min: 200000,  max: Infinity},
+export const PRICE_RANGES: { value: PriceRange; labelKey: string; min: number; max: number }[] = [
+  { value: "all",        labelKey: "shop.allPrices",    min: 0,       max: Infinity },
+  { value: "under-500",  labelKey: "shop.under500",    min: 0,       max: 50000   },
+  { value: "500-1000",   labelKey: "shop.price5001000",   min: 50000,   max: 100000  },
+  { value: "1000-2000",  labelKey: "shop.price10002000", min: 100000,  max: 200000  },
+  { value: "over-2000",  labelKey: "shop.over2000",  min: 200000,  max: Infinity},
 ];
 
 interface FurnitureStore {

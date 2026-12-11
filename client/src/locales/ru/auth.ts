@@ -78,5 +78,10 @@ export default {
     providerEmailInUse: "Подтверждённый адрес провайдера принадлежит другому аккаунту. Сначала войдите в него.",
     providerCancelled: "Вход отменён.",
     providerFailed: "Не удалось завершить вход. Попробуйте ещё раз.",
+    emailNotVerified: "Перед использованием этого способа входа необходимо подтвердить email.",
+    usernamePlaceholder: "johndoe",
+    namePlaceholder: "Имя Фамилия",
+    emailPlaceholder: "you@example.com",
+    developmentDemoMode: "Включён демонстрационный режим разработки",
   }
 };

@@ -52,7 +52,9 @@ class FakeRepository implements IdentityRepository {
       username: input.username ?? null,
       name: input.name,
       email: input.email ?? null,
-      emailVerifiedAt: input.emailVerified ? new Date("2026-01-01T00:00:00Z") : null,
+      emailVerifiedAt: input.emailVerified === false
+        ? null
+        : new Date("2026-01-01T00:00:00Z"),
       role: input.role ?? "user",
       isActive: input.isActive ?? true,
       createdAt: new Date("2026-01-01T00:00:00Z"),
@@ -129,6 +131,7 @@ class FakeRepository implements IdentityRepository {
       username: input.username,
       name: input.name,
       email: input.email,
+      emailVerified: false,
       role: input.role,
     });
     this.passwordHashes.set(input.username, input.passwordHash);
@@ -692,6 +695,29 @@ test("deny account linking requires the staff.manage permission", async () => {
     async () => ["staff.manage"],
   ).service;
   assert.equal((await adminService.linkExternal(admin.id, profile)).id, admin.id);
+});
+
+test("identity linking rejects accounts whose email is not verified", async () => {
+  const repository = new FakeRepository();
+  const account = repository.seedAccount({
+    name: "Unverified Member",
+    email: "member@example.com",
+    emailVerified: false,
+  });
+  const { service } = createService(repository);
+  const profile: ExternalIdentityProfile = {
+    provider: "google",
+    providerId: "google-unverified-member",
+    name: "Unverified Member",
+    email: "member@example.com",
+    emailVerified: true,
+  };
+
+  await assert.rejects(
+    () => service.linkExternal(account.id, profile),
+    (error: unknown) =>
+      error instanceof DomainError && error.code === "AUTH_EMAIL_NOT_VERIFIED",
+  );
 });
 
 test("account link request rejects an email owned by another user", async () => {

@@ -68,5 +68,8 @@ export default {
       reviewCount_plural: "{{count}} reviews",
       productNotFound: "Product Not Found",
       removedOrMissing: "This item may have been removed or doesn't exist.",
+      reviewUpdated: "Review updated",
+      reviewSubmitFailed: "Could not submit your review.",
+      price: "Price",
     }
 };

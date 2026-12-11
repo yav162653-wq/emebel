@@ -113,5 +113,7 @@ export default {
               unlinkIdentityConfirmTitle: "Unlink sign-in method?",
               unlinkIdentityConfirmDescription: "Remove {{provider}} from this account? It can no longer be used to sign in.",
               cancel: "Cancel",
+              emailPlaceholder: "you@example.com",
+              updatedField: "{{field}} updated.",
             }
 };

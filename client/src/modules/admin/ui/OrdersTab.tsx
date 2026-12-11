@@ -18,6 +18,7 @@ import { QueryErrorState } from "@/shared/components/QueryErrorState";
 import { formatMoney } from "@shared/currency";
 import { ListPagination } from "@/shared/components/ListPagination";
 import { formatDate } from "@/lib/intl";
+import { useTranslation } from "react-i18next";
 
 const STATUSES = ["All", "Processing", "Shipped", "Delivered"] as const;
 type StatusFilter = typeof STATUSES[number];
@@ -29,6 +30,7 @@ const STATUS_STYLE: Record<string, string> = {
 };
 
 export function OrdersTab() {
+  const { t } = useTranslation()
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("All");
@@ -58,10 +60,17 @@ export function OrdersTab() {
       updateAdminOrderStatus(id, status),
     onSuccess: (updated) => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/orders"] });
-      toast({ title: "Status updated", description: `Order SP-${String(updated.id).padStart(5, "0")} → ${updated.status}`, duration: 2500 });
+      toast({
+        title: t("admin.statusUpdated"),
+        description: t("admin.orderStatusUpdated", {
+          number: String(updated.id).padStart(5, "0"),
+          status: t(`admin.${updated.status.toLowerCase()}`),
+        }),
+        duration: 2500,
+      });
     },
     onError: () => {
-      toast({ variant: "destructive", title: "Update failed", description: "Please try again." });
+      toast({ variant: "destructive", title: t("admin.updateFailed"), description: t("admin.pleaseTryAgain") });
     },
   });
 
@@ -76,7 +85,7 @@ export function OrdersTab() {
   if (isError) {
     return (
       <div className="space-y-6">
-        <h1 className="font-display text-3xl font-medium">Orders</h1>
+        <h1 className="font-display text-3xl font-medium">{t("admin.ordersTitle")}</h1>
         <QueryErrorState onRetry={refetch} className="py-16" />
       </div>
     );
@@ -85,19 +94,19 @@ export function OrdersTab() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="font-display text-3xl font-medium">Orders</h1>
+        <h1 className="font-display text-3xl font-medium">{t("admin.ordersTitle")}</h1>
         <p className="text-muted-foreground text-sm mt-1">
-          {ordersPage?.total ?? 0} matching orders
+          {t("admin.matchingOrders", { count: ordersPage?.total ?? 0 })}
         </p>
       </div>
 
       {/* KPI Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: "Total Revenue",  value: "By currency", sub: "See each order's currency" },
-          { label: "Total Orders",   value: summary?.orderCount ?? 0,                                     sub: "Placed"          },
-          { label: "Processing",     value: summary?.processingCount ?? 0,                                sub: "Needs fulfillment"},
-          { label: "Shipped",        value: summary?.shippedCount ?? 0,                                   sub: "In transit"      },
+          { label: t("admin.totalRevenue"), value: t("admin.variesByCurrency"), sub: t("admin.seeCurrencyPerOrder") },
+          { label: t("admin.totalOrders"), value: summary?.orderCount ?? 0, sub: t("admin.placed") },
+          { label: t("admin.processing"), value: summary?.processingCount ?? 0, sub: t("admin.needsFulfillment") },
+          { label: t("admin.shipped"), value: summary?.shippedCount ?? 0, sub: t("admin.inTransit") },
         ].map((kpi) => (
           <div key={kpi.label} className="p-5 rounded-sm border bg-card space-y-1">
             <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground">{kpi.label}</p>
@@ -123,7 +132,7 @@ export function OrdersTab() {
                   : "bg-secondary/50 text-muted-foreground hover:bg-secondary"
               )}
             >
-              {s}
+              {s === "All" ? t("common.all") : t(`admin.${s.toLowerCase()}`)}
               {s !== "All" && (
                 <span className="ml-1.5 opacity-60">
                   ({statusCounts[s]})
@@ -139,7 +148,7 @@ export function OrdersTab() {
           <input
             value={search}
             onChange={e => { setSearch(e.target.value); setPage(1); }}
-            placeholder="Search by name or order #…"
+            placeholder={t("admin.searchOrders")}
             data-testid="input-order-search"
             className="h-9 pl-9 pr-8 text-sm bg-secondary/40 border border-border rounded-sm focus:outline-none focus:ring-2 focus:ring-ring/30 w-full sm:w-64"
           />
@@ -163,7 +172,7 @@ export function OrdersTab() {
           <div className="w-16 h-16 rounded-full bg-secondary/50 flex items-center justify-center">
             <Package className="h-8 w-8 text-muted-foreground/30" />
           </div>
-          <p className="text-muted-foreground">No orders match your filters</p>
+          <p className="text-muted-foreground">{t("admin.noOrdersMatch")}</p>
         </div>
       ) : (
         <div className="space-y-2">
@@ -221,7 +230,7 @@ export function OrdersTab() {
                 <div className="shrink-0 text-right w-24">
                   <p className="font-mono text-sm font-bold">{formatMoney(order.total, order.currency)}</p>
                   <p className="text-[11px] text-muted-foreground">
-                    {order.items.reduce((s, i) => s + i.quantity, 0)} items
+                    {t("admin.items", { count: order.items.reduce((s, i) => s + i.quantity, 0) })}
                   </p>
                 </div>
 
@@ -231,7 +240,7 @@ export function OrdersTab() {
                     "inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider",
                     STATUS_STYLE[order.status] ?? STATUS_STYLE.Processing
                   )}>
-                    {order.status}
+                    {t(`admin.${order.status.toLowerCase()}`)}
                   </span>
                 </div>
 
@@ -253,9 +262,9 @@ export function OrdersTab() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="Processing">Processing</SelectItem>
-                      <SelectItem value="Shipped">Shipped</SelectItem>
-                      <SelectItem value="Delivered">Delivered</SelectItem>
+                      <SelectItem value="Processing">{t("admin.processing")}</SelectItem>
+                      <SelectItem value="Shipped">{t("admin.shipped")}</SelectItem>
+                      <SelectItem value="Delivered">{t("admin.delivered")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

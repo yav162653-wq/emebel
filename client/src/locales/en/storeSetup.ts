@@ -11,6 +11,7 @@ export default {
     productTitle: "First product",
     productDescription: "Add at least one product to make your storefront ready for customers.",
     storeName: "Store name",
+    currency: "Store currency",
     phone: "Contact phone",
     email: "Contact email",
     address: "Business address",
