@@ -23,10 +23,36 @@ app_env="/etc/emebel/staging-app.env"
 migration_env="/etc/emebel/staging-migrate.env"
 release_root="${staging_path%/}-staging-releases"
 release_dir="$release_root/$DEPLOY_RELEASE_ID"
+nginx_target="/etc/nginx/sites-available/emebel-staging"
+nginx_enabled="/etc/nginx/sites-enabled/emebel-staging"
+nginx_previous="$release_dir/nginx/emebel-staging.previous.conf"
 command -v docker >/dev/null
 command -v curl >/dev/null
 sudo -n test -r "$app_env"
 sudo -n test -r "$migration_env"
+
+restore_staging_nginx_config() {
+  if [[ ! -r "$nginx_previous" ]]; then
+    return 0
+  fi
+  if [[ ! -L "$nginx_enabled" ||
+        "$(readlink -f "$nginx_enabled")" != "$nginx_target" ]]; then
+    echo "The active staging Nginx site does not match the approved configuration path." >&2
+    return 1
+  fi
+  if ! sudo install -m 0644 "$nginx_previous" "$nginx_target"; then
+    echo "Could not restore the previous staging Nginx configuration." >&2
+    return 1
+  fi
+  if ! sudo nginx -t; then
+    echo "The restored staging Nginx configuration failed validation." >&2
+    return 1
+  fi
+  if ! sudo systemctl reload nginx; then
+    echo "Could not reload Nginx with the previous staging configuration." >&2
+    return 1
+  fi
+}
 
 containers="$(sudo docker ps --quiet \
   --filter "label=com.docker.compose.project=emebel-staging" \
@@ -38,6 +64,9 @@ if [[ "${#container_ids[@]}" -eq 1 ]]; then
   current_sha="$(sudo docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$current_container")"
   current_image_id="$(sudo docker inspect --format '{{.Image}}' "$current_container")"
   if [[ "$current_sha" == "$PREVIOUS_SHA" && "$current_image_id" == "$PREVIOUS_IMAGE_ID" ]]; then
+    if ! restore_staging_nginx_config; then
+      exit 1
+    fi
     ready=false
     for attempt in $(seq 1 36); do
       if curl --fail --silent --show-error --max-time 5 -o /dev/null http://127.0.0.1:5000/api/health &&
@@ -113,6 +142,10 @@ for attempt in $(seq 1 36); do
 done
 if [[ "$ready" != true ]]; then
   echo "The rolled-back staging application did not become healthy and ready." >&2
+  exit 1
+fi
+
+if ! restore_staging_nginx_config; then
   exit 1
 fi
 

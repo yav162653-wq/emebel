@@ -29,7 +29,6 @@ nginx_enabled="/etc/nginx/sites-enabled/emebel-staging"
 release_root="${staging_path%/}-staging-releases"
 release_dir="$release_root/$DEPLOY_RELEASE_ID"
 temporary_directory=""
-nginx_backup_path=""
 current_step="initialization"
 
 cleanup() {
@@ -202,7 +201,11 @@ if [[ "$live_sha" != "$DEPLOY_SHA" ]]; then
 fi
 
 restore_staging_nginx_config() {
-  if ! sudo install -m 0644 "$nginx_backup_path" "$nginx_target"; then
+  if [[ ! -r "$release_dir/nginx/emebel-staging.previous.conf" ]]; then
+    echo "The previous staging Nginx configuration is unavailable." >&2
+    return 1
+  fi
+  if ! sudo install -m 0644 "$release_dir/nginx/emebel-staging.previous.conf" "$nginx_target"; then
     echo "Could not restore the previous staging Nginx configuration." >&2
     return 1
   fi
@@ -214,8 +217,6 @@ restore_staging_nginx_config() {
     echo "Could not reload Nginx with its previous staging configuration." >&2
     return 1
   fi
-  rm -f -- "$nginx_backup_path"
-  nginx_backup_path=""
 }
 
 current_step="installing the source-controlled staging Nginx configuration"
@@ -225,13 +226,15 @@ if [[ ! -L "$nginx_enabled" ||
   exit 1
 fi
 sudo -n test -r "$nginx_target"
-nginx_backup_path="$(mktemp /tmp/emebel-staging-nginx.XXXXXX)"
-if ! sudo cp -- "$nginx_target" "$nginx_backup_path"; then
-  rm -f -- "$nginx_backup_path"
-  nginx_backup_path=""
+if ! sudo mkdir -p "$release_dir/nginx"; then
+  echo "Could not prepare staging Nginx backup storage." >&2
+  exit 1
+fi
+if ! sudo cp -- "$nginx_target" "$release_dir/nginx/emebel-staging.previous.conf"; then
   echo "Could not preserve the previous staging Nginx configuration." >&2
   exit 1
 fi
+sudo chmod 0644 "$release_dir/nginx/emebel-staging.previous.conf"
 if ! sudo install -m 0644 "$release_dir/nginx/emebel-staging.conf" "$nginx_target"; then
   echo "Could not install the source-controlled staging Nginx configuration; restoring the previous configuration." >&2
   restore_staging_nginx_config || exit 1
@@ -247,7 +250,5 @@ if ! sudo systemctl reload nginx; then
   restore_staging_nginx_config || exit 1
   exit 1
 fi
-rm -f -- "$nginx_backup_path"
-nginx_backup_path=""
 
 printf 'DEPLOYED_LIVE_SHA=%s\n' "$live_sha"

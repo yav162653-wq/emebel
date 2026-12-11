@@ -4,6 +4,7 @@ import test from "node:test";
 
 const config = await readFile(new URL("../../nginx/emebel-staging.conf", import.meta.url), "utf8");
 const deployment = await readFile(new URL("./deploy-staging-remote.sh", import.meta.url), "utf8");
+const rollback = await readFile(new URL("./rollback-staging-remote.sh", import.meta.url), "utf8");
 
 test("staging Nginx preserves the application-generated CSP", () => {
   assert.match(config, /proxy_pass http:\/\/127\.0\.0\.1:5000;/);
@@ -11,4 +12,7 @@ test("staging Nginx preserves the application-generated CSP", () => {
   assert.match(deployment, /nginx\/emebel-staging\.conf/);
   assert.match(deployment, /sudo nginx -t/);
   assert.match(deployment, /sudo systemctl reload nginx/);
+  assert.match(deployment, /emebel-staging\.previous\.conf/);
+  assert.match(rollback, /emebel-staging\.previous\.conf/);
+  assert.match(rollback, /restore_staging_nginx_config/);
 });
