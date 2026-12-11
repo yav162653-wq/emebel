@@ -26,14 +26,19 @@ release_dir="$release_root/$DEPLOY_RELEASE_ID"
 nginx_target="/etc/nginx/sites-available/emebel-staging"
 nginx_enabled="/etc/nginx/sites-enabled/emebel-staging"
 nginx_previous="$release_dir/nginx/emebel-staging.previous.conf"
+nginx_modified="$release_dir/nginx/emebel-staging.modified.marker"
 command -v docker >/dev/null
 command -v curl >/dev/null
 sudo -n test -r "$app_env"
 sudo -n test -r "$migration_env"
 
 restore_staging_nginx_config() {
-  if [[ ! -r "$nginx_previous" ]]; then
+  if [[ ! -e "$nginx_modified" ]]; then
     return 0
+  fi
+  if [[ ! -r "$nginx_previous" ]]; then
+    echo "The staging Nginx modification marker exists but the previous configuration is unavailable." >&2
+    return 1
   fi
   if [[ ! -L "$nginx_enabled" ||
         "$(readlink -f "$nginx_enabled")" != "$nginx_target" ]]; then
@@ -50,6 +55,10 @@ restore_staging_nginx_config() {
   fi
   if ! sudo systemctl reload nginx; then
     echo "Could not reload Nginx with the previous staging configuration." >&2
+    return 1
+  fi
+  if ! sudo rm -f -- "$nginx_modified"; then
+    echo "Could not clear the staging Nginx modification marker after rollback." >&2
     return 1
   fi
 }
@@ -105,6 +114,10 @@ chmod 600 "$deploy_env"
 compose=(sudo docker compose --project-name emebel-staging --env-file "$app_env" --env-file "$deploy_env" -f "$release_dir/docker-compose.staging.yml")
 "${compose[@]}" --profile migrate config --quiet
 
+if ! restore_staging_nginx_config; then
+  exit 1
+fi
+
 rollback_image_reference="$PREVIOUS_IMAGE_ID"
 if ! sudo docker image inspect "$rollback_image_reference" >/dev/null 2>&1; then
   echo "The previous image ID is unavailable; trying the preserved local rollback tag." >&2
@@ -142,10 +155,6 @@ for attempt in $(seq 1 36); do
 done
 if [[ "$ready" != true ]]; then
   echo "The rolled-back staging application did not become healthy and ready." >&2
-  exit 1
-fi
-
-if ! restore_staging_nginx_config; then
   exit 1
 fi
 

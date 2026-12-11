@@ -15,4 +15,10 @@ test("staging Nginx preserves the application-generated CSP", () => {
   assert.match(deployment, /emebel-staging\.previous\.conf/);
   assert.match(rollback, /emebel-staging\.previous\.conf/);
   assert.match(rollback, /restore_staging_nginx_config/);
+  assert.match(deployment, /emebel-staging\.modified\.marker/);
+  assert.match(rollback, /emebel-staging\.modified\.marker/);
+  assert.ok(
+    rollback.indexOf("restore_staging_nginx_config") < rollback.indexOf("rollback_image_reference="),
+    "Nginx must be restored before the application rollback starts",
+  );
 });

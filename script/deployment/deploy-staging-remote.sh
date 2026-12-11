@@ -250,5 +250,11 @@ if ! sudo systemctl reload nginx; then
   restore_staging_nginx_config || exit 1
   exit 1
 fi
+if ! sudo touch "$release_dir/nginx/emebel-staging.modified.marker"; then
+  echo "Could not retain the staging Nginx modification marker." >&2
+  restore_staging_nginx_config || exit 1
+  exit 1
+fi
+sudo chmod 0644 "$release_dir/nginx/emebel-staging.modified.marker"
 
 printf 'DEPLOYED_LIVE_SHA=%s\n' "$live_sha"
