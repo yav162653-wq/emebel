@@ -8,18 +8,25 @@ import {
   type HeadObjectCommandOutput,
 } from "@aws-sdk/client-s3";
 import { createPresignedPost } from "@aws-sdk/s3-presigned-post";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { ValidationError } from "../../../utils/errors";
 import { matchesProductImageSignature } from "./image-signature";
 import type {
+  ProductMediaDeliveryMode,
   ProductMediaStorage,
   ProductMediaUploadPolicy,
 } from "../domain/product-media.entity";
+import { isFinalProductImageKey } from "../domain/product-media.entity";
+import { resolveProductImageUrl } from "./product-image-url";
 
 export interface S3ProductMediaStorageOptions {
   bucket: string;
   region: string;
   publicBaseUrl: string;
+  deliveryMode: ProductMediaDeliveryMode;
 }
+
+const PRODUCT_IMAGE_READ_URL_TTL_SECONDS = 300;
 
 export class S3ProductMediaStorage implements ProductMediaStorage {
   private readonly client: S3Client;
@@ -51,6 +58,20 @@ export class S3ProductMediaStorage implements ProductMediaStorage {
       ],
     });
     return { url: policy.url, fields: policy.fields };
+  }
+
+  async createReadUrl(storageKey: string): Promise<string> {
+    if (!isFinalProductImageKey(storageKey)) {
+      throw new ValidationError("Only finalized product images can be read");
+    }
+    return getSignedUrl(
+      this.client,
+      new GetObjectCommand({
+        Bucket: this.options.bucket,
+        Key: storageKey,
+      }),
+      { expiresIn: PRODUCT_IMAGE_READ_URL_TTL_SECONDS },
+    );
   }
 
   async verifyUpload({
@@ -115,8 +136,10 @@ export class S3ProductMediaStorage implements ProductMediaStorage {
   }
 
   publicUrl(storageKey: string): string {
-    const base = this.options.publicBaseUrl.replace(/\/+$/, "");
-    const path = storageKey.split("/").map(encodeURIComponent).join("/");
-    return `${base}/${path}`;
+    return resolveProductImageUrl(
+      { storageKey, sourceUrl: null },
+      this.options.publicBaseUrl,
+      this.options.deliveryMode,
+    );
   }
 }

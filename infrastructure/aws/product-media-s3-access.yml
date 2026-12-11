@@ -1,0 +1,63 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Scoped runtime-role access for private product media in temporary S3 presigned-URL mode.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    arch: existing private S3 bucket -> EC2 application role signs uploads and short-lived product-image reads
+    must:
+      - attach permissions only to the named staging runtime role
+      - grant object access only to uploads/ and products/ in the supplied bucket
+      - do not create public access, bucket listing, ACL, or KMS permissions
+    ref:
+      - at: docs/deployment/PRODUCT_MEDIA.md
+        has: temporary S3-only delivery setup and retirement after CloudFront is enabled
+        scope: this stack
+
+Parameters:
+  ProductMediaBucketName:
+    Type: String
+    MinLength: 3
+    MaxLength: 63
+    AllowedPattern: "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$"
+    Description: Existing private product-media bucket; this stack does not create a bucket.
+  ProductMediaRuntimeRoleName:
+    Type: String
+    MinLength: 1
+    MaxLength: 64
+    AllowedPattern: "^[A-Za-z0-9+=,.@_-]+$"
+    Description: Existing application EC2 runtime role that signs product-media requests.
+
+Resources:
+  ProductMediaRuntimeAccessPolicy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: !Sub "${AWS::StackName}-runtime"
+      Roles:
+        - !Ref ProductMediaRuntimeRoleName
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: ManageStagedUploads
+            Effect: Allow
+            Action:
+              - s3:GetObject
+              - s3:PutObject
+              - s3:DeleteObject
+            Resource: !Sub "arn:${AWS::Partition}:s3:::${ProductMediaBucketName}/uploads/*"
+          - Sid: ManageProductImages
+            Effect: Allow
+            Action:
+              - s3:GetObject
+              - s3:PutObject
+              - s3:DeleteObject
+            Resource: !Sub "arn:${AWS::Partition}:s3:::${ProductMediaBucketName}/products/*"
+
+Outputs:
+  ProductMediaBucketName:
+    Description: Existing private bucket whose product-media prefixes are available to the runtime role.
+    Value: !Ref ProductMediaBucketName
+  ProductMediaRuntimeRoleName:
+    Description: Application EC2 runtime role receiving the scoped policy.
+    Value: !Ref ProductMediaRuntimeRoleName

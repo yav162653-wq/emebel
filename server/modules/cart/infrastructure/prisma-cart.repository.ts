@@ -32,7 +32,11 @@ export class PrismaCartRepository implements CartRepository {
     return items.map(({ product, ...item }) => {
       const { archivedAt, images: storedImages, ...activeProduct } = product;
       void archivedAt;
-      const images = mapStoredProductImages(storedImages, env.PRODUCT_MEDIA_BASE_URL);
+      const images = mapStoredProductImages(
+        storedImages,
+        env.PRODUCT_MEDIA_BASE_URL,
+        env.PRODUCT_MEDIA_DELIVERY_MODE,
+      );
       const materials = activeProduct.materials.length > 0
         ? activeProduct.materials
         : activeProduct.material

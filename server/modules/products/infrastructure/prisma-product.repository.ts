@@ -18,7 +18,11 @@ type PrismaProduct = Prisma.ProductGetPayload<{ include: typeof productWithImage
 
 function mapProduct({ price, archivedAt, images: storedImages, ...product }: PrismaProduct): Product {
   void archivedAt;
-  const images = mapStoredProductImages(storedImages, env.PRODUCT_MEDIA_BASE_URL);
+  const images = mapStoredProductImages(
+    storedImages,
+    env.PRODUCT_MEDIA_BASE_URL,
+    env.PRODUCT_MEDIA_DELIVERY_MODE,
+  );
   const materials = product.materials.length > 0
     ? product.materials
     : product.material

@@ -7,6 +7,14 @@ in PostgreSQL. CloudFront uses Origin Access Control for reads; a viewer
 function denies every path outside `products/`. Product variants are not part
 of this design.
 
+When CloudFront is unavailable, `PRODUCT_MEDIA_DELIVERY_MODE=s3-presigned`
+keeps the bucket private and serves managed images through a same-origin API
+redirect to a short-lived S3 presigned GET URL. The API only signs finalized
+`products/` image keys; upload intents remain unavailable for reads. Use the
+application HTTPS origin as `PRODUCT_MEDIA_BASE_URL` in this mode. This is a
+temporary delivery mode; use the default `cloudfront` mode after the
+CloudFront distribution is available.
+
 ## Provisioning
 
 The application change does not create AWS resources. Deploy
@@ -28,7 +36,16 @@ The bucket blocks all public access, uses server-side encryption, versioning,
 and requires TLS. CloudFront uses Origin Access Control and can read only
 `products/`; its viewer function rejects all other paths. The bucket policy
 binds that read access to this distribution and account, and the runtime role
-cannot list the bucket or grant public ACLs.
+cannot list the bucket or grant public ACLs. The runtime role may read product
+objects only to create temporary presigned GET URLs in S3-presigned mode.
+
+For an existing private bucket that must serve images before CloudFront is
+available, deploy
+[`infrastructure/aws/product-media-s3-access.yml`](../../infrastructure/aws/product-media-s3-access.yml).
+It only attaches the runtime role's prefix-scoped S3 policy; it creates no
+bucket and no public access. Use the existing `ProductMediaBucketName` and
+`ProductMediaRuntimeRoleName` values. Keep `STAGING_DEPLOY_ENABLED=false` until
+the application configuration and staging deployment are separately approved.
 
 Configure these values in `/etc/emebel/staging-app.env` for staging and in the
 production environment file used by Docker Compose:
@@ -37,12 +54,14 @@ production environment file used by Docker Compose:
 AWS_REGION=
 PRODUCT_MEDIA_BUCKET=
 PRODUCT_MEDIA_BASE_URL=
+PRODUCT_MEDIA_DELIVERY_MODE=cloudfront
 IMAGE_CDN_ORIGINS=
 ```
 
-`PRODUCT_MEDIA_BASE_URL` must be the HTTPS origin returned by the CloudFront
-stack. It is automatically included in the application's image CSP. Keep
-`IMAGE_CDN_ORIGINS` for any other trusted image origins.
+In CloudFront mode, `PRODUCT_MEDIA_BASE_URL` must be the HTTPS origin returned
+by the CloudFront stack. In S3-presigned mode, use the application's HTTPS
+origin instead. The base URL is automatically included in the application's
+image CSP. Keep `IMAGE_CDN_ORIGINS` for any other trusted image origins.
 
 ## Upload and cleanup behavior
 
@@ -75,8 +94,9 @@ S3 server access logs are best-effort and can be delayed; they are not a
 complete accounting record. Configure CloudTrail S3 data events separately for
 this bucket and retain the CloudTrail destination encrypted; this stack does
 not configure CloudTrail. CloudWatch request metrics, S3 storage and requests,
-versioned object retention, log storage, CloudFront requests, and data transfer
-are billable. Review the current
+versioned object retention, log storage, CloudFront requests, presigned-read
+redirects, and data transfer are billable. Presigned GET URLs are bearer
+credentials and expire after five minutes. Review the current
 [Amazon S3 pricing](https://aws.amazon.com/s3/pricing/) and
 [Amazon CloudFront pricing](https://aws.amazon.com/cloudfront/pricing/) for
 the selected region, request volume, and transfer profile.

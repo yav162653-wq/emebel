@@ -32,6 +32,7 @@ import {
 import { storeSettingsService } from "./modules/store-settings/composition";
 import { healthRouter } from "./modules/health/health.composition";
 import { metricsRouter } from "./modules/metrics/metrics.composition";
+import { productMediaReadRouter } from "./modules/product-media/product-media.composition";
 import {
   externalAuthService,
   identitySessionService,
@@ -142,6 +143,7 @@ export function createApp() {
   app.get("/api/csrf-token", csrfTokenHandler);
 
   // ── API Routes ────────────────────────────────────────────────────────
+  app.use("/api/product-media", productMediaReadRouter);
   app.use("/api/store", createPublicStoreSettingsRouter(storeSettingsService));
   app.use(
     "/api/auth",

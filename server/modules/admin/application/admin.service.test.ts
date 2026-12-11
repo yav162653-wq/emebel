@@ -396,6 +396,10 @@ test("admin product image upload creates a short-lived policy and promotes verif
       operations.push("sign");
       return { url: "https://bucket.example.test", fields: { key: input.storageKey } };
     },
+    async createReadUrl(storageKey) {
+      operations.push(`read:${storageKey}`);
+      return `https://bucket.example.test/${storageKey}`;
+    },
     async verifyUpload(_input) {
       operations.push("verify");
     },

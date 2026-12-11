@@ -1,3 +1,5 @@
+import type { ProductMediaDeliveryMode } from "../domain/product-media.entity";
+
 export interface StoredProductImage {
   storageKey: string | null;
   sourceUrl: string | null;
@@ -12,6 +14,7 @@ export interface StoredProductImageWithOrder extends StoredProductImage {
 export function resolveProductImageUrl(
   image: StoredProductImage,
   publicBaseUrl?: string,
+  deliveryMode: ProductMediaDeliveryMode = "cloudfront",
 ): string {
   if (image.sourceUrl !== null) return image.sourceUrl;
   if (image.storageKey === null) {
@@ -22,16 +25,18 @@ export function resolveProductImageUrl(
   }
   const base = publicBaseUrl.replace(/\/+$/, "");
   const path = image.storageKey.split("/").map(encodeURIComponent).join("/");
-  return `${base}/${path}`;
+  const prefix = deliveryMode === "s3-presigned" ? "/api/product-media/" : "/";
+  return `${base}${prefix}${path}`;
 }
 
 export function mapStoredProductImages(
   images: StoredProductImageWithOrder[],
   publicBaseUrl?: string,
+  deliveryMode: ProductMediaDeliveryMode = "cloudfront",
 ) {
   return images.map(({ id, storageKey, sourceUrl, altText, position }) => ({
     id,
-    url: resolveProductImageUrl({ storageKey, sourceUrl }, publicBaseUrl),
+    url: resolveProductImageUrl({ storageKey, sourceUrl }, publicBaseUrl, deliveryMode),
     altText,
     position,
   }));
