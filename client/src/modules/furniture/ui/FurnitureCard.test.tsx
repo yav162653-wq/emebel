@@ -33,10 +33,12 @@ const product: Product = {
   image: "https://example.com/chair.jpg",
   stock: 3,
   material: "Oak",
+  materials: ["Oak"],
   warranty: "Lifetime",
   origin: "Studio",
   assembly: "White Glove",
   colors: [],
+  images: [],
 };
 
 function renderCard(overrides: Partial<React.ComponentProps<typeof FurnitureCardView>> = {}) {

@@ -1,10 +1,17 @@
-import { orderStatusSchema } from "../../../../lib/api-zod/src";
+import { randomUUID } from "node:crypto";
 import {
+  orderStatusSchema,
+  type AdminProductImageUpload,
+} from "../../../../lib/api-zod/src";
+import {
+  AppError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
   ValidationError,
 } from "../../../utils/errors";
+import type { ProductMediaStorage } from "../../product-media/domain/product-media.entity";
+import { getFinalProductImageKey } from "../../product-media/domain/product-media.entity";
 import type { PasswordHasher } from "../../../../packages/platform/src";
 import type { AdminRepository } from "../domain/admin.repository";
 import type { StaffRepository } from "../domain/staff.repository";
@@ -34,6 +41,7 @@ export interface AdminServiceDependencies {
   staffRepository: StaffRepository;
   passwordHasher: PasswordHasher;
   audit: AdminAuditPort;
+  productMedia?: ProductMediaStorage;
 }
 
 function prismaErrorCode(error: unknown): string | undefined {
@@ -45,11 +53,21 @@ function serializeStaff(staff: AdminStaff) {
   return { ...staff, createdAt: staff.createdAt.toISOString() };
 }
 
+function imageExtension(contentType: AdminProductImageUpload["contentType"]): string {
+  switch (contentType) {
+    case "image/jpeg": return "jpg";
+    case "image/png": return "png";
+    case "image/webp": return "webp";
+    case "image/avif": return "avif";
+  }
+}
+
 export function createAdminService({
   repository,
   staffRepository,
   passwordHasher,
   audit,
+  productMedia,
 }: AdminServiceDependencies) {
   return {
     getStats() {
@@ -195,15 +213,78 @@ export function createAdminService({
       data: ProductUpdate,
       context: AdminMutationContext,
     ) {
-      const product = await repository.updateProduct(id, data);
-      if (!product) throw new NotFoundError("Product");
+      const uploadIds = data.images?.flatMap((image) =>
+        "uploadId" in image ? [image.uploadId] : [],
+      ) ?? [];
+      if (uploadIds.length > 0) {
+        if (!productMedia) {
+          throw new AppError("Product image storage is not configured", 503, "PRODUCT_MEDIA_UNAVAILABLE");
+        }
+        const uploads = await repository.findProductImageUploads(id, uploadIds);
+        const now = new Date();
+        if (uploads.length !== uploadIds.length || uploads.some((upload) =>
+          upload.consumedAt !== null || upload.expiresAt <= now,
+        )) {
+          throw new ValidationError("One or more product image uploads are missing or expired");
+        }
+        for (const upload of uploads) {
+          await productMedia.verifyUpload({
+            storageKey: upload.storageKey,
+            contentType: upload.contentType,
+            contentLength: upload.contentLength,
+          });
+          await productMedia.promoteUpload({
+            sourceKey: upload.storageKey,
+            destinationKey: getFinalProductImageKey(upload.storageKey),
+            contentType: upload.contentType,
+          });
+        }
+      }
+
+      const result = await repository.updateProduct(id, data);
+      if (!result) throw new NotFoundError("Product");
       audit({
         event: "admin.product.updated",
         ...context,
         productId: id,
-        changedFields: Object.keys(data),
+        changedFields: Object.keys(result.changes),
+        changes: result.changes,
       });
-      return product;
+      return result.product;
+    },
+
+    async createProductImageUpload(
+      id: number,
+      data: AdminProductImageUpload,
+      context: AdminMutationContext,
+    ) {
+      if (!productMedia) {
+        throw new AppError("Product image storage is not configured", 503, "PRODUCT_MEDIA_UNAVAILABLE");
+      }
+      const storageKey = `uploads/${id}/${randomUUID()}.${imageExtension(data.contentType)}`;
+      const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+      const upload = await repository.createProductImageUpload({
+        productId: id,
+        storageKey,
+        contentType: data.contentType,
+        contentLength: data.contentLength,
+        expiresAt,
+      });
+      if (!upload) throw new NotFoundError("Product");
+      const policy = await productMedia.createUploadPolicy({
+        storageKey: upload.storageKey,
+        contentType: upload.contentType,
+        contentLength: upload.contentLength,
+      });
+      audit({
+        event: "admin.product.image.upload.started",
+        ...context,
+        productId: id,
+        uploadId: upload.id,
+        contentType: upload.contentType,
+        contentLength: upload.contentLength,
+      });
+      return { ...policy, uploadId: upload.id };
     },
 
     async archiveProduct(id: number, context: AdminMutationContext) {

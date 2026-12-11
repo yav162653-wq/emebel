@@ -19,6 +19,7 @@ import {
 } from "@/api/admin";
 import type {
   AdminCustomerListResponse,
+  AdminProductUpdate,
   AdminRole,
   AdminStaffCreate,
 } from "@shared/routes";
@@ -144,13 +145,8 @@ export function useAdminProductUpdate() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({
-      id,
-      stock,
-      price,
-      currency,
-    }: { id: number; stock?: number; price?: number; currency?: string }) =>
-      updateAdminProduct(id, { stock, price, currency }),
+    mutationFn: ({ id, ...data }: { id: number } & AdminProductUpdate) =>
+      updateAdminProduct(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/products"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
@@ -159,8 +155,8 @@ export function useAdminProductUpdate() {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/inventory/out-of-stock"] });
       toast({ title: "Product updated", description: "Changes saved successfully." });
     },
-    onError: () => {
-      toast({ variant: "destructive", title: "Error", description: "Could not update product." });
+    onError: (error: Error) => {
+      toast({ variant: "destructive", title: "Could not update product", description: error.message });
     },
   });
 }

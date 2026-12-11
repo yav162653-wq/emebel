@@ -4,6 +4,8 @@ import { apiSpec } from "../../api-spec/src";
 import {
   apiErrorSchema,
   adminProductCreateSchema,
+  adminProductUpdateSchema,
+  adminProductImageUploadSchema,
   adminStaffCreateSchema,
   permissionSchema,
   rolePermissionsUpdateSchema,
@@ -210,6 +212,54 @@ test("admin product creation contract validates supported product fields", () =>
     [apiSpec.admin.createProduct.method, apiSpec.admin.createProduct.path],
     ["POST", "/api/admin/products"],
   );
+});
+
+test("admin product update contract accepts full editable fields and ordered image references", () => {
+  const input = {
+    name: "Oak chair",
+    description: "Solid oak",
+    price: 25000,
+    currency: "USD",
+    category: "Seating",
+    stock: 4,
+    materials: ["Oak", "Linen"],
+    colors: ["Natural"],
+    images: [
+      { id: 8, altText: "Front view" },
+      { uploadId: 12, altText: "Side view" },
+    ],
+  };
+  assert.deepEqual(adminProductUpdateSchema.parse(input), input);
+  assert.equal(adminProductUpdateSchema.safeParse({}).success, false);
+  assert.equal(adminProductUpdateSchema.safeParse({
+    ...input,
+    images: [{ id: 8 }, { id: 8 }],
+  }).success, false);
+  assert.equal(adminProductUpdateSchema.safeParse({
+    material: "Oak",
+    materials: ["Oak"],
+  }).success, false);
+  assert.equal(adminProductUpdateSchema.safeParse({
+    stock: -1,
+  }).success, false);
+});
+
+test("admin product image upload contract enforces supported image types and bounded files", () => {
+  assert.deepEqual(adminProductImageUploadSchema.parse({
+    contentType: "image/webp",
+    contentLength: 1024,
+  }), {
+    contentType: "image/webp",
+    contentLength: 1024,
+  });
+  assert.equal(adminProductImageUploadSchema.safeParse({
+    contentType: "image/svg+xml",
+    contentLength: 100,
+  }).success, false);
+  assert.equal(adminProductImageUploadSchema.safeParse({
+    contentType: "image/jpeg",
+    contentLength: 10 * 1024 * 1024 + 1,
+  }).success, false);
 });
 
 test("RBAC contracts validate staff credentials and resource permission codes", () => {

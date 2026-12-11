@@ -14,7 +14,10 @@ import type {
   AdminCustomerOrder,
   OrderListResult,
   ProductCreate,
+  CreateProductImageUpload,
+  ProductImageUploadRecord,
   ProductUpdate,
+  ProductUpdateResult,
   UserListResult,
 } from "./admin.entity";
 
@@ -29,7 +32,9 @@ export interface AdminRepository {
   findCustomerById(id: number): Promise<AdminCustomer | null>;
   findCustomerOrders(id: number): Promise<AdminCustomerOrder[]>;
   createProduct(data: ProductCreate): Promise<AdminProduct>;
-  updateProduct(id: number, data: ProductUpdate): Promise<AdminProduct | null>;
+  createProductImageUpload(input: CreateProductImageUpload): Promise<ProductImageUploadRecord | null>;
+  findProductImageUploads(id: number, uploadIds: number[]): Promise<ProductImageUploadRecord[]>;
+  updateProduct(id: number, data: ProductUpdate): Promise<ProductUpdateResult | null>;
   archiveProduct(id: number): Promise<boolean>;
   getAllOrders(criteria: AdminOrderListCriteria): Promise<OrderListResult>;
   updateOrderStatus(id: number, status: OrderStatus): Promise<AdminOrder | null>;

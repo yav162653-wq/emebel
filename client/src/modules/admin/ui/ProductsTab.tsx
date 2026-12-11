@@ -19,7 +19,9 @@ import { cn } from "@/lib/utils";
 import type { Product } from "@shared/schema";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
 import { CreateProductDialog } from "./CreateProductDialog";
+import { EditProductDialog } from "./EditProductDialog";
 import { formatMoney } from "@shared/currency";
+import { PRODUCT_CATEGORIES } from "@shared/routes";
 
 function StockEditor({
   product,
@@ -88,12 +90,13 @@ function StockEditor({
   );
 }
 
-const CATEGORIES = ["All", "Seating", "Tables", "Lighting", "Storage", "Bedroom", "Outdoor", "Decor"];
+const CATEGORIES = ["All", ...PRODUCT_CATEGORIES];
 
 export function ProductsTab() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [productToEdit, setProductToEdit] = useState<Product | null>(null);
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
   const {
     data: products,
@@ -134,7 +137,7 @@ export function ProductsTab() {
           <p className="text-xs font-mono uppercase tracking-widest text-accent mb-1">Catalog</p>
           <h1 className="font-display text-3xl font-medium">Products</h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Manage {total ?? 0} matching products — hover a row to edit stock.
+            Manage {total ?? 0} matching products — edit complete product details.
           </p>
         </div>
         <Button onClick={() => setCreateDialogOpen(true)} data-testid="button-add-product">
@@ -143,6 +146,13 @@ export function ProductsTab() {
         </Button>
       </motion.div>
       <CreateProductDialog open={createDialogOpen} onOpenChange={setCreateDialogOpen} />
+      <EditProductDialog
+        product={productToEdit}
+        open={productToEdit !== null}
+        onOpenChange={(open) => {
+          if (!open) setProductToEdit(null);
+        }}
+      />
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
@@ -268,6 +278,16 @@ export function ProductsTab() {
                         </div>
                       </td>
                       <td className="px-5 py-3.5 text-right">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Edit ${product.name}`}
+                          data-testid={`button-edit-product-${product.id}`}
+                          onClick={() => setProductToEdit(product)}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
                         <Button
                           type="button"
                           variant="ghost"

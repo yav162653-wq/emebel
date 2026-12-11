@@ -1,5 +1,7 @@
 import { db } from "../../../db/client";
 import { fromDatabaseMoney } from "../../../db/money";
+import { env } from "../../../config/env";
+import { mapStoredProductImages } from "../../product-media/infrastructure/product-image-url";
 import type { CartRepository } from "../domain/cart.repository";
 import type {
   CartItemInput,
@@ -20,16 +22,30 @@ export class PrismaCartRepository implements CartRepository {
   async findByUser(userId: number) {
     const items = await this.client.cartItem.findMany({
       where: { userId, product: { archivedAt: null } },
-      include: { product: true },
+      include: {
+        product: {
+          include: { images: { orderBy: { position: "asc" } } },
+        },
+      },
       orderBy: { id: "asc" },
     });
     return items.map(({ product, ...item }) => {
-      const { archivedAt, ...activeProduct } = product;
+      const { archivedAt, images: storedImages, ...activeProduct } = product;
       void archivedAt;
+      const images = mapStoredProductImages(storedImages, env.PRODUCT_MEDIA_BASE_URL);
+      const materials = activeProduct.materials.length > 0
+        ? activeProduct.materials
+        : activeProduct.material
+          ? [activeProduct.material]
+          : [];
       return {
         ...item,
         product: {
           ...activeProduct,
+          image: images[0]?.url ?? activeProduct.image,
+          material: materials[0] ?? "",
+          materials,
+          images,
           price: fromDatabaseMoney(product.price, "product.price"),
         },
       };

@@ -7,10 +7,17 @@ export interface CartProductSnapshot {
   image: string;
   stock: number;
   material: string;
+  materials: string[];
   warranty: string;
   origin: string;
   assembly: string;
   colors: string[];
+  images: Array<{
+    id: number;
+    url: string;
+    altText: string;
+    position: number;
+  }>;
 }
 
 export interface CartItem {

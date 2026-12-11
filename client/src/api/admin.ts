@@ -9,6 +9,9 @@ import {
   type AdminOrderListResponse,
   type AdminOutOfStockItem,
   type AdminProductCreate,
+  type AdminProductUpdate,
+  type AdminProductImageUpload,
+  type AdminProductImageUploadResponse,
   type AdminRole,
   type AdminRoleUpdate,
   type AdminStaff,
@@ -94,7 +97,7 @@ export async function fetchAdminOrders(
 
 export async function updateAdminProduct(
   id: number,
-  values: { stock?: number; price?: number; currency?: string },
+  values: AdminProductUpdate,
 ): Promise<Product> {
   const url = buildUrl(api.admin.updateProduct.path, { id });
   return apiRequestJson(
@@ -102,6 +105,19 @@ export async function updateAdminProduct(
     url,
     api.admin.updateProduct.input.parse(values),
     api.admin.updateProduct.responses[200],
+  );
+}
+
+export async function createAdminProductImageUpload(
+  id: number,
+  input: AdminProductImageUpload,
+): Promise<AdminProductImageUploadResponse> {
+  const url = buildUrl(api.admin.createProductImageUpload.path, { id });
+  return apiRequestJson(
+    api.admin.createProductImageUpload.method,
+    url,
+    api.admin.createProductImageUpload.input.parse(input),
+    api.admin.createProductImageUpload.responses[201],
   );
 }
 

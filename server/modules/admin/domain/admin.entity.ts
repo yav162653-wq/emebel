@@ -1,8 +1,14 @@
 import type {
+  AdminProductImageUpdate,
+  AdminProductUpdate,
   AdminStatsResponse,
   OrderStatus,
   ProductResponse,
 } from "../../../../lib/api-zod/src";
+import type {
+  ProductImageUploadCreate,
+  ProductImageUploadIntent,
+} from "../../product-media/domain/product-media.entity";
 
 export type AdminStats = AdminStatsResponse;
 export type AdminProduct = ProductResponse;
@@ -100,10 +106,16 @@ export interface OrderListResult {
   summary: AdminOrderSummary;
 }
 
-export interface ProductUpdate {
-  stock?: number;
-  price?: number;
-  currency?: string;
+export type ProductUpdate = AdminProductUpdate;
+
+export type ProductImageUpdate = AdminProductImageUpdate;
+
+export type ProductImageUploadRecord = ProductImageUploadIntent;
+export type CreateProductImageUpload = ProductImageUploadCreate;
+
+export interface ProductUpdateResult {
+  product: AdminProduct;
+  changes: Record<string, { before: unknown; after: unknown }>;
 }
 
 export interface ProductCreate {

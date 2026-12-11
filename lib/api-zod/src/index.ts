@@ -264,6 +264,25 @@ export const externalIdentitySchema = z.object({
 
 export const idParamSchema = z.coerce.number().int().positive();
 
+export const PRODUCT_CATEGORIES = [
+  "Seating",
+  "Tables",
+  "Lighting",
+  "Storage",
+  "Bedroom",
+  "Outdoor",
+  "Decor",
+] as const;
+export const productCategorySchema = z.enum(PRODUCT_CATEGORIES);
+export const PRODUCT_IMAGE_CONTENT_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/avif",
+] as const;
+export const PRODUCT_IMAGE_MAX_SIZE_BYTES = 10 * 1024 * 1024;
+export const PRODUCT_IMAGE_MAX_COUNT = 12;
+
 export const productListQuerySchema = z.object({
   limit: z.coerce.number().int().positive().max(100).default(24),
   cursor: z.coerce.number().int().positive().optional(),
@@ -281,10 +300,17 @@ export const productResponseSchema = z.object({
   image: z.string(),
   stock: z.number().int(),
   material: z.string(),
+  materials: z.array(z.string()),
   warranty: z.string(),
   origin: z.string(),
   assembly: z.string(),
   colors: z.array(z.string()),
+  images: z.array(z.object({
+    id: z.number().int().positive(),
+    url: z.string(),
+    altText: z.string(),
+    position: z.number().int().nonnegative(),
+  })),
 });
 
 export const productListResponseSchema = z.object({
@@ -456,10 +482,68 @@ export const adminCustomerOrderSchema = z.object({
 
 export const adminCustomerOrdersResponseSchema = z.array(adminCustomerOrderSchema);
 
+const adminProductImageUpdateSchema = z.union([
+  z.object({
+    id: z.number().int().positive(),
+    altText: z.string().trim().max(200).optional(),
+  }).strict(),
+  z.object({
+    uploadId: z.number().int().positive(),
+    altText: z.string().trim().max(200).optional(),
+  }).strict(),
+]);
+
 export const adminProductUpdateSchema = z.object({
-  stock: z.number().int().min(0).optional(),
+  name: z.string().trim().min(1).max(200).optional(),
+  description: z.string().trim().min(1).max(2000).optional(),
   price: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
   currency: currencySchema.optional(),
+  category: productCategorySchema.optional(),
+  stock: z.number().int().min(0).optional(),
+  material: z.string().trim().min(1).max(200).optional(),
+  materials: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
+  warranty: z.string().trim().min(1).max(100).optional(),
+  origin: z.string().trim().min(1).max(100).optional(),
+  assembly: z.string().trim().min(1).max(200).optional(),
+  colors: z.array(z.string().trim().min(1).max(100)).max(20).optional(),
+  images: z.array(adminProductImageUpdateSchema).min(1).max(PRODUCT_IMAGE_MAX_COUNT).optional(),
+}).strict().superRefine((value, ctx) => {
+  if (Object.keys(value).length === 0) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "At least one product field must be provided",
+    });
+  }
+  if (value.material !== undefined && value.materials !== undefined) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["materials"],
+      message: "Provide material or materials, not both",
+    });
+  }
+  if (value.images) {
+    const identifiers = value.images.map((image) =>
+      "id" in image ? `id:${image.id}` : `upload:${image.uploadId}`,
+    );
+    if (new Set(identifiers).size !== identifiers.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["images"],
+        message: "Product image references must be unique",
+      });
+    }
+  }
+});
+
+export const adminProductImageUploadSchema = z.object({
+  contentType: z.enum(PRODUCT_IMAGE_CONTENT_TYPES),
+  contentLength: z.number().int().positive().max(PRODUCT_IMAGE_MAX_SIZE_BYTES),
+}).strict();
+
+export const adminProductImageUploadResponseSchema = z.object({
+  url: z.string().url(),
+  fields: z.record(z.string(), z.string()),
+  uploadId: z.number().int().positive(),
 });
 
 export const adminProductCreateSchema = z.object({
@@ -467,7 +551,7 @@ export const adminProductCreateSchema = z.object({
   description: z.string().trim().min(1).max(2000),
   price: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   currency: currencySchema,
-  category: z.enum(["Seating", "Tables", "Lighting", "Storage", "Bedroom", "Outdoor", "Decor"]),
+  category: productCategorySchema,
   image: z.string().url(),
   stock: z.number().int().min(0),
   material: z.string().trim().min(1).max(200).optional(),
@@ -478,6 +562,10 @@ export const adminProductCreateSchema = z.object({
 });
 
 export type AdminProductCreate = z.infer<typeof adminProductCreateSchema>;
+export type AdminProductUpdate = z.infer<typeof adminProductUpdateSchema>;
+export type AdminProductImageUpdate = z.infer<typeof adminProductImageUpdateSchema>;
+export type AdminProductImageUpload = z.infer<typeof adminProductImageUploadSchema>;
+export type AdminProductImageUploadResponse = z.infer<typeof adminProductImageUploadResponseSchema>;
 export type StoreSettingsUpdate = z.input<typeof storeSettingsUpdateSchema>;
 
 export const idempotencyKeySchema = z.string()

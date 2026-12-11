@@ -69,7 +69,10 @@ export function createApp() {
     helmet({
       crossOriginEmbedderPolicy: false,
       contentSecurityPolicy: {
-        directives: createCspDirectives(isProd, env.IMAGE_CDN_ORIGINS),
+        directives: createCspDirectives(isProd, [
+          ...env.IMAGE_CDN_ORIGINS,
+          ...(env.PRODUCT_MEDIA_BASE_URL ? [new URL(env.PRODUCT_MEDIA_BASE_URL).origin] : []),
+        ]),
       },
     })
   );

@@ -141,10 +141,25 @@ function createService(): {
         image: data.image,
         stock: data.stock,
         material: data.material ?? "Premium Grade",
+        materials: [data.material ?? "Premium Grade"],
         warranty: data.warranty ?? "Lifetime",
         origin: data.origin ?? "Studio Crafted",
         assembly: data.assembly ?? "White Glove",
         colors: data.colors ?? [],
+        images: [{
+          id: 1,
+          url: data.image,
+          altText: data.name,
+          position: 0,
+        }],
+      };
+    },
+    async createProductImageUpload(id, _data, context) {
+      mutationContexts.push(context);
+      return {
+        url: "https://bucket.example.test",
+        fields: { key: `uploads/${id}/test.jpg` },
+        uploadId: 5,
       };
     },
     async updateProduct(_id, _data, context) {
@@ -340,13 +355,49 @@ test("admin product creation validates input, passes actor context, and returns 
     image: input.image,
     stock: input.stock,
     material: "Premium Grade",
+    materials: ["Premium Grade"],
     warranty: "Lifetime",
     origin: "Studio Crafted",
     assembly: "White Glove",
     colors: [],
+    images: [{
+      id: 1,
+      url: input.image,
+      altText: input.name,
+      position: 0,
+    }],
   });
   assert.deepEqual(createdProducts, [input]);
   assert.deepEqual(mutationContexts, [{ actorId: 42 }]);
+});
+
+test("admin product image upload validates input and passes the authorized actor context", async (t) => {
+  const { service, mutationContexts } = createService();
+  const baseUrl = await startHttpTestServer(
+    t,
+    createAdminRouter(service, allowAdmin),
+    { mountPath: "/api/admin", userId: 42 },
+  );
+  const response = await fetch(`${baseUrl}/api/admin/products/8/images/uploads`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ contentType: "image/webp", contentLength: 2048 }),
+  });
+
+  assert.equal(response.status, 201);
+  assert.deepEqual(await response.json(), {
+    url: "https://bucket.example.test",
+    fields: { key: "uploads/8/test.jpg" },
+    uploadId: 5,
+  });
+  assert.deepEqual(mutationContexts, [{ actorId: 42 }]);
+
+  const invalid = await fetch(`${baseUrl}/api/admin/products/8/images/uploads`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ contentType: "image/svg+xml", contentLength: 2048 }),
+  });
+  assert.equal(invalid.status, 400);
 });
 
 test("admin product deletion requires product.write and passes actor context", async (t) => {
@@ -364,7 +415,7 @@ test("admin product deletion requires product.write and passes actor context", a
   const response = await fetch(`${baseUrl}/api/admin/products/8`, { method: "DELETE" });
 
   assert.equal(response.status, 204);
-  assert.equal(permissions.filter((permission) => permission === "product.write").length, 3);
+  assert.equal(permissions.filter((permission) => permission === "product.write").length, 4);
   assert.deepEqual(archivedProducts, [8]);
   assert.deepEqual(mutationContexts, [{ actorId: 42 }]);
 });
@@ -411,8 +462,10 @@ test("admin routes reject invalid status and product inputs before service calls
 
 test("admin mutations pass actor context to the application service", async (t) => {
   const { service, mutationContexts } = createService();
+  const updatedProductInputs: unknown[] = [];
   service.updateProduct = async (id, data, context) => {
     mutationContexts.push(context);
+    updatedProductInputs.push(data);
     return {
       id,
       name: "Test chair",
@@ -422,10 +475,12 @@ test("admin mutations pass actor context to the application service", async (t) 
       image: "chair.jpg",
       stock: data.stock ?? 2,
       material: "wood",
+      materials: ["wood"],
       warranty: "lifetime",
       origin: "local",
       assembly: "included",
       colors: [],
+      images: [],
     };
   };
   const baseUrl = await startHttpTestServer(
@@ -434,12 +489,30 @@ test("admin mutations pass actor context to the application service", async (t) 
     { mountPath: "/api/admin", userId: 42 },
   );
 
+  const productUpdate = {
+    name: "Updated chair",
+    description: "Updated description",
+    price: 32500,
+    currency: "USD",
+    category: "Seating",
+    stock: 12,
+    warranty: "10 years",
+    origin: "Local",
+    assembly: "Included",
+    materials: ["Oak", "Steel"],
+    colors: ["Natural", "Black"],
+    images: [
+      { id: 3, altText: "Front view" },
+      { uploadId: 5, altText: "Side view" },
+    ],
+  };
   const productResponse = await fetch(`${baseUrl}/api/admin/products/7`, {
     method: "PATCH",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ price: 250 }),
+    body: JSON.stringify(productUpdate),
   });
   assert.equal(productResponse.status, 200);
+  assert.deepEqual(updatedProductInputs, [productUpdate]);
 
   const response = await fetch(`${baseUrl}/api/admin/orders/11/status`, {
     method: "PATCH",

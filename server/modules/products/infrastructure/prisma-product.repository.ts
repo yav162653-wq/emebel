@@ -1,16 +1,37 @@
 import { db } from "../../../db/client";
 import { fromDatabaseMoney } from "../../../db/money";
+import { env } from "../../../config/env";
+import { mapStoredProductImages } from "../../product-media/infrastructure/product-image-url";
 import type { Product } from "../domain/product.entity";
 import type {
   ProductFilter,
   ProductListCriteria,
   ProductRepository,
 } from "../domain/product.repository";
-import type { Product as PrismaProduct } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 
-function mapProduct({ price, archivedAt, ...product }: PrismaProduct): Product {
+const productWithImages = {
+  images: { orderBy: { position: "asc" as const } },
+} as const;
+
+type PrismaProduct = Prisma.ProductGetPayload<{ include: typeof productWithImages }>;
+
+function mapProduct({ price, archivedAt, images: storedImages, ...product }: PrismaProduct): Product {
   void archivedAt;
-  return { ...product, price: fromDatabaseMoney(price, "product.price") };
+  const images = mapStoredProductImages(storedImages, env.PRODUCT_MEDIA_BASE_URL);
+  const materials = product.materials.length > 0
+    ? product.materials
+    : product.material
+      ? [product.material]
+      : [];
+  return {
+    ...product,
+    image: images[0]?.url ?? product.image,
+    material: materials[0] ?? "",
+    materials,
+    images,
+    price: fromDatabaseMoney(price, "product.price"),
+  };
 }
 
 function buildProductFilter({ category, search }: ProductFilter) {
@@ -32,6 +53,7 @@ export class PrismaProductRepository implements ProductRepository {
   async findById(id: number) {
     const product = await this.client.product.findFirst({
       where: { id, archivedAt: null },
+      include: productWithImages,
     });
     return product ? mapProduct(product) : null;
   }
@@ -48,6 +70,7 @@ export class PrismaProductRepository implements ProductRepository {
       where,
       orderBy: { id: "asc" },
       take,
+      include: productWithImages,
     });
     return products.map(mapProduct);
   }

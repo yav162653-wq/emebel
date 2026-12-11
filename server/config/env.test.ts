@@ -41,6 +41,30 @@ test("production accepts a Valkey URL and an explicit install prefix", () => {
   }
 });
 
+test("product-media settings must be complete and use an HTTPS origin", () => {
+  const configured = envSchema.safeParse({
+    ...productionEnvironment,
+    AWS_REGION: "us-east-1",
+    PRODUCT_MEDIA_BUCKET: "emebel-product-media",
+    PRODUCT_MEDIA_BASE_URL: "https://images.example.com",
+  });
+  assert.equal(configured.success, true);
+
+  const partial = envSchema.safeParse({
+    ...productionEnvironment,
+    AWS_REGION: "us-east-1",
+  });
+  assert.equal(partial.success, false);
+
+  const insecure = envSchema.safeParse({
+    ...productionEnvironment,
+    AWS_REGION: "us-east-1",
+    PRODUCT_MEDIA_BUCKET: "emebel-product-media",
+    PRODUCT_MEDIA_BASE_URL: "http://images.example.com",
+  });
+  assert.equal(insecure.success, false);
+});
+
 test("identity linking and OTP limits have safe, validated defaults", () => {
   const parsed = envSchema.safeParse(productionEnvironment);
 
