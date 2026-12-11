@@ -65,6 +65,34 @@ test("product-media settings must be complete and use an HTTPS origin", () => {
   assert.equal(insecure.success, false);
 });
 
+test("product-media delivery defaults to CloudFront and supports configured S3 presigned reads", () => {
+  const defaultMode = envSchema.safeParse(productionEnvironment);
+  assert.equal(defaultMode.success, true);
+  if (defaultMode.success) {
+    assert.equal(defaultMode.data.PRODUCT_MEDIA_DELIVERY_MODE, "cloudfront");
+  }
+
+  const signedReads = envSchema.safeParse({
+    ...productionEnvironment,
+    AWS_REGION: "ap-southeast-2",
+    PRODUCT_MEDIA_BUCKET: "emebel-product-media",
+    PRODUCT_MEDIA_BASE_URL: "https://shop.example.com",
+    PRODUCT_MEDIA_DELIVERY_MODE: "s3-presigned",
+  });
+  assert.equal(signedReads.success, true);
+
+  const missingMedia = envSchema.safeParse({
+    ...productionEnvironment,
+    PRODUCT_MEDIA_DELIVERY_MODE: "s3-presigned",
+  });
+  assert.equal(missingMedia.success, false);
+  if (!missingMedia.success) {
+    assert.ok(missingMedia.error.issues.some(
+      (issue) => issue.path[0] === "PRODUCT_MEDIA_DELIVERY_MODE",
+    ));
+  }
+});
+
 test("identity linking and OTP limits have safe, validated defaults", () => {
   const parsed = envSchema.safeParse(productionEnvironment);
 

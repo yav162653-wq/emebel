@@ -134,7 +134,11 @@ function mapAdminProduct({
   ...product
 }: PrismaAdminProduct): AdminProduct {
   void archivedAt;
-  const images = mapStoredProductImages(storedImages, env.PRODUCT_MEDIA_BASE_URL);
+  const images = mapStoredProductImages(
+    storedImages,
+    env.PRODUCT_MEDIA_BASE_URL,
+    env.PRODUCT_MEDIA_DELIVERY_MODE,
+  );
   const materials = product.materials.length > 0
     ? product.materials
     : product.material
@@ -717,7 +721,11 @@ export class PrismaAdminRepository implements AdminRepository {
               sourceUrl: existing.sourceUrl,
               altText: reference.altText ?? existing.altText,
               position,
-              url: resolveProductImageUrl(existing, env.PRODUCT_MEDIA_BASE_URL),
+              url: resolveProductImageUrl(
+                existing,
+                env.PRODUCT_MEDIA_BASE_URL,
+                env.PRODUCT_MEDIA_DELIVERY_MODE,
+              ),
             };
           }
           const upload = uploadsById.get(reference.uploadId);
@@ -729,7 +737,11 @@ export class PrismaAdminRepository implements AdminRepository {
             sourceUrl: null,
             altText: reference.altText ?? current.name,
             position,
-            url: resolveProductImageUrl({ storageKey, sourceUrl: null }, env.PRODUCT_MEDIA_BASE_URL),
+            url: resolveProductImageUrl(
+              { storageKey, sourceUrl: null },
+              env.PRODUCT_MEDIA_BASE_URL,
+              env.PRODUCT_MEDIA_DELIVERY_MODE,
+            ),
           };
         });
         const retainedStorageKeys = new Set(

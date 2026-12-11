@@ -77,6 +77,7 @@ export const envSchema = z.object({
   AWS_REGION: optionalString,
   PRODUCT_MEDIA_BUCKET: optionalString,
   PRODUCT_MEDIA_BASE_URL: optionalUrl,
+  PRODUCT_MEDIA_DELIVERY_MODE: z.enum(["cloudfront", "s3-presigned"]).default("cloudfront"),
   LOG_LEVEL:      z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
   METRICS_TOKEN: optionalString,
   OTEL_SERVICE_NAME: z.string().min(1).default("emebel"),
@@ -150,6 +151,14 @@ export const envSchema = z.object({
         });
       }
     }
+  }
+
+  if (data.PRODUCT_MEDIA_DELIVERY_MODE === "s3-presigned" && configuredMediaSettings.length === 0) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["PRODUCT_MEDIA_DELIVERY_MODE"],
+      message: "S3-presigned product media requires AWS_REGION, PRODUCT_MEDIA_BUCKET, and PRODUCT_MEDIA_BASE_URL",
+    });
   }
 
   if (data.PRODUCT_MEDIA_BASE_URL) {
