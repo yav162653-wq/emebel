@@ -23,10 +23,9 @@ import {
 
 test("API error contract matches the server error handler payload", () => {
   const parsed = apiErrorSchema.safeParse({
-    error: "Validation failed",
     code: "VALIDATION_ERROR",
     requestId: "request-123",
-    errors: [{ field: "email", message: "Invalid email" }],
+    errors: [{ field: "email", issue: "invalid_string" }],
   });
 
   assert.equal(parsed.success, true);

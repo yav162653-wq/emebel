@@ -48,7 +48,7 @@ async function throwIfResNotOk(res: Response) {
       const payload: unknown = JSON.parse(text);
       const parsed = apiErrorSchema.safeParse(payload);
       if (parsed.success) {
-        message = parsed.data.error;
+        message = parsed.data.error ?? parsed.data.code ?? res.statusText;
         code = parsed.data.code;
       }
     } catch (error) {

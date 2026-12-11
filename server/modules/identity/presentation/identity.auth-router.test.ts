@@ -371,7 +371,6 @@ test("account email configuration failures return a safe service unavailable res
   assert.equal(response.status, 503);
   const error = apiErrorSchema.parse(await response.json());
   assert.equal(error.code, "EMAIL_SENDER_NOT_CONFIGURED");
-  assert.match(error.error, /AUTH_EMAIL_FROM/);
-  assert.match(error.error, /RESEND_API_KEY/);
+  assert.equal(error.error, undefined);
   assert.equal(JSON.stringify(error).includes("re_test_secret_value"), false);
 });
