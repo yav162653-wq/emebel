@@ -85,6 +85,7 @@ test("language switching updates the document and visible UI", async ({ page }) 
     const candidate = switcher.nth(index);
     if (await candidate.isVisible()) {
       await candidate.click();
+      await page.waitForTimeout(300);
       break;
     }
   }
@@ -96,6 +97,7 @@ test("language switching updates the document and visible UI", async ({ page }) 
     const candidate = switcher.nth(index);
     if (await candidate.isVisible()) {
       await candidate.click();
+      await page.waitForTimeout(300);
       break;
     }
   }

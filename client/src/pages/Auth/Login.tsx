@@ -103,7 +103,7 @@ export default function Login() {
             </button>
             <span className="text-sm text-muted-foreground">
               {t("auth.noAccount")}{" "}
-              <Link href="/register" className="font-semibold text-foreground hover:text-accent transition-colors">
+              <Link href="/register" className="inline-flex min-h-11 min-w-11 items-center font-semibold text-foreground hover:text-accent transition-colors">
                 {t("auth.signUp")}
               </Link>
             </span>
