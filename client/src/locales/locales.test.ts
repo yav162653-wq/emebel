@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { describe, expect, it } from "vitest";
 import en from "./en/index";
 import uz from "./uz/index";
 import ru from "./ru/index";
@@ -14,18 +13,19 @@ function flatten(value: unknown, prefix = "", result = new Set<string>()): Set<s
   return result;
 }
 
-test("Uzbek and Russian locale resources contain every English key", () => {
-  const enKeys = flatten(en);
-  const uzKeys = flatten(uz);
-  const ruKeys = flatten(ru);
+describe("locale resources", () => {
+  it("contains every English key in Uzbek and Russian", () => {
+    const enKeys = flatten(en);
+    const uzKeys = flatten(uz);
+    const ruKeys = flatten(ru);
 
-  assert.deepEqual([...enKeys].filter((key) => !uzKeys.has(key)), []);
-  assert.deepEqual([...enKeys].filter((key) => !ruKeys.has(key)), []);
-});
+    expect([...enKeys].filter((key) => !uzKeys.has(key))).toEqual([]);
+    expect([...enKeys].filter((key) => !ruKeys.has(key))).toEqual([]);
+  });
 
-test("Locale resources contain no TODO markers", () => {
-  for (const [name, resources] of [["en", en], ["uz", uz], ["ru", ru]] as const) {
-    const serialized = JSON.stringify(resources);
-    assert.equal(serialized.includes("TODO"), false, `${name} locale contains a TODO marker`);
-  }
+  it("contains no TODO markers", () => {
+    for (const [name, resources] of [["en", en], ["uz", uz], ["ru", ru]] as const) {
+      expect(JSON.stringify(resources).includes("TODO"), `${name} locale contains a TODO marker`).toBe(false);
+    }
+  });
 });
