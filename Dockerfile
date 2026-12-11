@@ -21,7 +21,7 @@ USER node
 CMD ["sh", "-ec", "npx prisma migrate deploy && npx prisma migrate status && node script/deployment/apply-runtime-role-grants.mjs && npx tsx prisma/seed/rbac.seed.ts"]
 
 FROM build AS production-dependencies
-RUN npm prune --omit=dev --include=optional
+RUN npm prune --omit=dev --include=optional --ignore-scripts
 
 FROM base AS runtime
 WORKDIR /app

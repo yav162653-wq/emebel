@@ -67,6 +67,14 @@ jobs:
           bash script/deployment/test-switch-staging-instance-profile.sh
       - run: pwsh -NoProfile -File script/test-db-roles.ps1
       - run: pwsh -NoProfile -File script/test-postgres-integration.ps1
+      - name: Build runtime image and verify Prisma Product model
+        run: |
+          docker build --target runtime --tag emebel-runtime-prisma-check .
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE/script/assert-runtime-prisma-model.mjs:/app/assert-runtime-prisma-model.mjs:ro" \
+            --entrypoint node \
+            emebel-runtime-prisma-check \
+            /app/assert-runtime-prisma-model.mjs
       - run: docker build --target shopify-sync .
       - run: docker build --target migrate --build-arg DEPLOY_SHA="$(git rev-parse HEAD)" .
       - run: pwsh -NoProfile -File script/test-postgres-recovery.ps1
