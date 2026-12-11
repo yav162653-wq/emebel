@@ -144,6 +144,166 @@ test("runtime app role can insert products", async () => {
   }
 });
 
+test("runtime role can read catalog images and manage product media with least privilege", async () => {
+  assertDisposableConnection(runtimeUrl, "emebel_app");
+  assert.equal(process.env.DATABASE_URL, runtimeUrl);
+
+  try {
+    const [product] = await db.product.findMany({
+      where: { name: "Role test product" },
+      take: 1,
+      select: { id: true },
+    });
+    assert.ok(product);
+
+    const privileges = await db.$queryRaw<Array<{
+      tableName: string;
+      canSelect: boolean;
+      canInsert: boolean;
+      canUpdate: boolean;
+      canDelete: boolean;
+      canTruncate: boolean;
+      canReference: boolean;
+      canTrigger: boolean;
+      sequenceUsage: boolean;
+      sequenceSelect: boolean;
+      sequenceUpdate: boolean;
+    }>>`
+      SELECT
+        media.table_name AS "tableName",
+        has_table_privilege(current_user, format('public.%I', media.table_name), 'SELECT') AS "canSelect",
+        has_table_privilege(current_user, format('public.%I', media.table_name), 'INSERT') AS "canInsert",
+        has_table_privilege(current_user, format('public.%I', media.table_name), 'UPDATE') AS "canUpdate",
+        has_table_privilege(current_user, format('public.%I', media.table_name), 'DELETE') AS "canDelete",
+        has_table_privilege(current_user, format('public.%I', media.table_name), 'TRUNCATE') AS "canTruncate",
+        has_table_privilege(current_user, format('public.%I', media.table_name), 'REFERENCES') AS "canReference",
+        has_table_privilege(current_user, format('public.%I', media.table_name), 'TRIGGER') AS "canTrigger",
+        has_sequence_privilege(
+          current_user,
+          pg_get_serial_sequence(format('%I.%I', 'public', media.table_name), 'id'),
+          'USAGE'
+        ) AS "sequenceUsage",
+        has_sequence_privilege(
+          current_user,
+          pg_get_serial_sequence(format('%I.%I', 'public', media.table_name), 'id'),
+          'SELECT'
+        ) AS "sequenceSelect",
+        has_sequence_privilege(
+          current_user,
+          pg_get_serial_sequence(format('%I.%I', 'public', media.table_name), 'id'),
+          'UPDATE'
+        ) AS "sequenceUpdate"
+      FROM (VALUES
+        ('product_images'),
+        ('product_image_uploads'),
+        ('product_image_cleanup')
+      ) AS media(table_name)
+      ORDER BY media.table_name
+    `;
+
+    assert.deepEqual(privileges, [
+      {
+        tableName: "product_image_cleanup",
+        canSelect: true,
+        canInsert: true,
+        canUpdate: true,
+        canDelete: true,
+        canTruncate: false,
+        canReference: false,
+        canTrigger: false,
+        sequenceUsage: true,
+        sequenceSelect: false,
+        sequenceUpdate: false,
+      },
+      {
+        tableName: "product_images",
+        canSelect: true,
+        canInsert: true,
+        canUpdate: false,
+        canDelete: true,
+        canTruncate: false,
+        canReference: false,
+        canTrigger: false,
+        sequenceUsage: true,
+        sequenceSelect: false,
+        sequenceUpdate: false,
+      },
+      {
+        tableName: "product_image_uploads",
+        canSelect: true,
+        canInsert: true,
+        canUpdate: true,
+        canDelete: true,
+        canTruncate: false,
+        canReference: false,
+        canTrigger: false,
+        sequenceUsage: true,
+        sequenceSelect: false,
+        sequenceUpdate: false,
+      },
+    ]);
+
+    const nonce = `${process.pid}-${Date.now()}`;
+    const image = await db.productImage.create({
+      data: {
+        productId: product.id,
+        sourceUrl: `https://example.test/role-test-${nonce}.jpg`,
+        altText: "Runtime role integration image",
+        position: 0,
+      },
+    });
+    const catalogProducts = await db.product.findMany({
+      where: { id: product.id },
+      take: 1,
+      include: { images: { orderBy: { position: "asc" } } },
+    });
+    assert.equal(catalogProducts[0]?.images[0]?.id, image.id);
+
+    const upload = await db.productImageUpload.create({
+      data: {
+        productId: product.id,
+        storageKey: `runtime-role/${nonce}/upload`,
+        contentType: "image/jpeg",
+        contentLength: 1,
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    const cleanup = await db.productImageCleanup.upsert({
+      where: { storageKey: `runtime-role/${nonce}/cleanup` },
+      create: {
+        productId: product.id,
+        uploadId: upload.id,
+        storageKey: `runtime-role/${nonce}/cleanup`,
+        nextAttemptAt: new Date(),
+      },
+      update: {
+        uploadId: upload.id,
+        nextAttemptAt: new Date(),
+      },
+    });
+    assert.equal(
+      (await db.productImageCleanup.findMany({ where: { id: cleanup.id } })).length,
+      1,
+    );
+    const retriedCleanup = await db.productImageCleanup.update({
+      where: { id: cleanup.id },
+      data: { attemptCount: { increment: 1 }, lastErrorCode: "ROLE_TEST" },
+    });
+    assert.equal(retriedCleanup.attemptCount, 1);
+    await db.productImageCleanup.delete({ where: { id: cleanup.id } });
+
+    const consumedUploads = await db.productImageUpload.updateMany({
+      where: { id: upload.id, productId: product.id },
+      data: { consumedAt: new Date() },
+    });
+    assert.equal(consumedUploads.count, 1);
+    await db.productImageUpload.deleteMany({ where: { id: upload.id } });
+    await db.productImage.delete({ where: { id: image.id } });
+  } finally {
+    await db.$disconnect();
+  }
+});
+
 test("runtime app role has least-privilege OTP challenge and audit access", async () => {
   assertDisposableConnection(runtimeUrl, "emebel_app");
   assert.equal(process.env.DATABASE_URL, runtimeUrl);

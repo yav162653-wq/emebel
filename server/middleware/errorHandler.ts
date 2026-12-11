@@ -21,7 +21,6 @@ export function errorHandler(
   _next: NextFunction
 ): void {
   const requestId: string = res.locals["requestId"] ?? "unknown";
-  const isProd = process.env.NODE_ENV === "production";
 
   if (causedByRateLimitStoreError(err)) {
     logger.error({
@@ -29,6 +28,7 @@ export function errorHandler(
       code: "RATE_LIMIT_STORE_UNAVAILABLE",
       path: req.path,
       method: req.method,
+      stack: err.stack,
     }, "Rate limit store unavailable; request rejected");
     res.status(503).json({
       error: "Rate limiting service is temporarily unavailable",
@@ -60,7 +60,7 @@ export function errorHandler(
         code: err.code,
         path: req.path,
         method: req.method,
-        ...(isProd ? {} : { stack: err.stack }),
+        stack: err.stack,
         msg: err.message,
       });
     }
@@ -77,7 +77,7 @@ export function errorHandler(
     requestId,
     path: req.path,
     method: req.method,
-    ...(isProd ? {} : { stack: err.stack }),
+    stack: err.stack,
     msg: err.message ?? "Unhandled error",
   });
 
