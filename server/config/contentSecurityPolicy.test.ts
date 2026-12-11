@@ -92,16 +92,33 @@ test("CSP allows the configured S3 bucket origin only in connect-src and img-src
 
   const productionHeader = await getPolicyHeader(true, [uploadOrigin], [uploadOrigin]);
   assert.ok(productionHeader);
-  assert.ok(getDirectiveValues(productionHeader, "img-src").includes(uploadOrigin));
+  assert.deepEqual(getDirectiveValues(productionHeader, "img-src"), [
+    "'self'",
+    "data:",
+    "https://images.unsplash.com",
+    uploadOrigin,
+  ]);
   assert.deepEqual(getDirectiveValues(productionHeader, "connect-src"), ["'self'", uploadOrigin]);
 
   const developmentHeader = await getPolicyHeader(false, [uploadOrigin], [uploadOrigin]);
   assert.ok(developmentHeader);
-  assert.ok(getDirectiveValues(developmentHeader, "img-src").includes(uploadOrigin));
+  assert.deepEqual(getDirectiveValues(developmentHeader, "img-src"), [
+    "'self'",
+    "data:",
+    "https://images.unsplash.com",
+    uploadOrigin,
+  ]);
   assert.deepEqual(getDirectiveValues(developmentHeader, "connect-src"), [
     "'self'",
     "ws:",
     "wss:",
     uploadOrigin,
   ]);
+
+  for (const header of [productionHeader, developmentHeader]) {
+    for (const name of ["img-src", "connect-src"]) {
+      assert.equal(getDirectiveValues(header, name).includes("*"), false);
+      assert.equal(getDirectiveValues(header, name).includes("*.s3.*"), false);
+    }
+  }
 });
