@@ -58,6 +58,22 @@ function createClient() {
             calls.archiveOperations.push({ operation: "archiveProduct", input: args });
             return { count: archiveCount };
           },
+          findFirst: async () => null,
+        },
+        productImage: {
+          deleteMany: async (args) => {
+            calls.archiveOperations.push({ operation: "deleteProductImages", input: args });
+            return { count: 1 };
+          },
+          createMany: async () => ({ count: 0 }),
+        },
+        productImageCleanup: {
+          upsert: async (args) => {
+            calls.archiveOperations.push({ operation: "upsertProductImageCleanup", input: args });
+            return args;
+          },
+          deleteMany: async () => ({ count: 0 }),
+          updateMany: async () => ({ count: 0 }),
         },
         cartItem: {
           deleteMany: async (args) => {
