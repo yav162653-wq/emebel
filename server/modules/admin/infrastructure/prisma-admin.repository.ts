@@ -807,14 +807,29 @@ export class PrismaAdminRepository implements AdminRepository {
 
   archiveProduct(id: number): Promise<boolean> {
     return this.client.$transaction(async (tx) => {
+      const current = await tx.product.findFirst({
+        where: { id, archivedAt: null },
+        include: adminProductInclude,
+      });
       const result = await tx.product.updateMany({
         where: { id, archivedAt: null },
         data: { archivedAt: new Date() },
       });
       if (result.count === 0) return false;
+      const now = new Date();
+      for (const image of current?.images ?? []) {
+        if (image.storageKey) {
+          await tx.productImageCleanup.upsert({
+            where: { storageKey: image.storageKey },
+            create: { productId: id, storageKey: image.storageKey, nextAttemptAt: now },
+            update: { uploadId: null, nextAttemptAt: now },
+          });
+        }
+      }
       await Promise.all([
         tx.cartItem.deleteMany({ where: { productId: id } }),
         tx.wishlist.deleteMany({ where: { productId: id } }),
+        tx.productImage.deleteMany({ where: { productId: id } }),
       ]);
       return true;
     });
