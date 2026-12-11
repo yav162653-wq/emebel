@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { runStagingSmoke } from "./staging-smoke.mjs";
 
-function createFetcher({ failPath } = {}) {
+function createFetcher({ failPath, failResponse } = {}) {
   const calls = [];
   const fetcher = async (url, init = {}) => {
     const path = `${url.pathname}${url.search}`;
@@ -13,7 +13,7 @@ function createFetcher({ failPath } = {}) {
       origin: headers.origin,
       csrfToken: headers["x-csrf-token"],
     });
-    if (path === failPath) return new Response("failed", { status: 503 });
+    if (path === failPath) return failResponse ?? new Response("failed", { status: 503 });
     if (path === "/api/csrf-token") {
       const cookie = headers.cookie ?? "connect.sid=prelogin";
       const token = cookie === "connect.sid=smoke" ? "logout-csrf-token" : "login-csrf-token";
@@ -81,6 +81,37 @@ test("a failed catalog or health endpoint fails the smoke check", async () => {
       fetcher,
     }),
     /Product catalog smoke check expected HTTP 200, received 503/,
+  );
+});
+
+test("failed JSON smoke responses expose only a safe code and request ID", async () => {
+  const { fetcher } = createFetcher({
+    failPath: "/api/products?limit=1",
+    failResponse: Response.json({
+      error: "sensitive internal details",
+      code: "INTERNAL_ERROR",
+      requestId: "body-request-id",
+    }, {
+      status: 500,
+      headers: { "x-request-id": "header-request-id" },
+    }),
+  });
+
+  await assert.rejects(
+    runStagingSmoke({
+      baseUrl: "https://staging.example.test",
+      username: "smoke-user",
+      password: "smoke-password",
+      fetcher,
+    }),
+    (error) => {
+      assert.equal(
+        error.message,
+        "Product catalog smoke check expected HTTP 200, received 500 (code=INTERNAL_ERROR, requestId=header-request-id).",
+      );
+      assert.doesNotMatch(error.message, /sensitive internal details|body-request-id/);
+      return true;
+    },
   );
 });
 
