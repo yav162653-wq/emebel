@@ -205,6 +205,21 @@ test("shop header labels do not wrap or overlap in English, Uzbek, or Russian", 
         return {
           viewport: root.clientWidth,
           documentWidth: root.scrollWidth,
+          overflowElements: Array.from(document.querySelectorAll<HTMLElement>("body *"))
+            .filter((element) => {
+              const rect = element.getBoundingClientRect();
+              return rect.width > 0 && rect.height > 0
+                && (rect.left < -1 || rect.right > root.clientWidth + 1);
+            })
+            .slice(0, 10)
+            .map((element) => ({
+              tag: element.tagName.toLowerCase(),
+              className: typeof element.className === "string" ? element.className : "",
+              text: element.textContent?.trim().slice(0, 40) ?? "",
+              left: Math.round(element.getBoundingClientRect().left),
+              right: Math.round(element.getBoundingClientRect().right),
+              parentOverflowX: window.getComputedStyle(element.parentElement!).overflowX,
+            })),
           overlaps,
           clippedLabels: rects
             .filter((rect) => rect.scrollWidth > rect.clientWidth + 1)
@@ -212,7 +227,10 @@ test("shop header labels do not wrap or overlap in English, Uzbek, or Russian", 
         };
       });
 
-      expect(layout.documentWidth, `${locale} header page overflow at ${width}px`).toBeLessThanOrEqual(layout.viewport);
+      expect(
+        layout.documentWidth,
+        `${locale} header page overflow at ${width}px: ${JSON.stringify(layout.overflowElements)}`,
+      ).toBeLessThanOrEqual(layout.viewport);
       expect(layout.overlaps, `${locale} header label overlap at ${width}px: ${JSON.stringify(layout.overlaps)}`).toEqual([]);
       expect(layout.clippedLabels, `${locale} header labels clipped at ${width}px`).toEqual([]);
     }
