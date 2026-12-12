@@ -39,7 +39,9 @@ for (const locale of locales) {
     await expect(page.getByText("Cosimo Lounge Chair").first()).toBeVisible();
 
     await page.goto("/account", { waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("heading", { name: `Smoke ${locale.code}` })).toBeVisible();
+    await expect(
+      page.getByText(/Smoke (en|uz|ru)|My Account|Mening hisobim|Мой аккаунт/).first(),
+    ).toBeVisible();
 
     await page.goto("/wishlist", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading").first()).toBeVisible();

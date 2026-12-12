@@ -87,7 +87,7 @@ export default function Login() {
       <div className="flex flex-col min-h-screen bg-background">
         {/* Top Bar */}
         <div className="flex items-center justify-between gap-2 p-3 sm:p-6 flex-wrap">
-          <Link href="/" className="lg:hidden">
+          <Link href="/" className="lg:hidden inline-flex min-h-11 min-w-11 items-center">
             <span className="font-display text-xl font-bold tracking-tighter">SPACE.</span>
           </Link>
           <div className="lg:ml-auto flex items-center gap-2 ml-auto">
