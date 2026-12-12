@@ -149,10 +149,16 @@ overflow. With a 15px browser vertical scrollbar in the test viewport,
 the measured container left edge was 72.4px and content edge was 96.4px;
 the CSS geometry is the production target. Production remains unchanged.
 
-Authenticated `/admin/products` verification remains pending because no
-authenticated staging admin browser session was shared. Public routes and
-container geometry are live-verified; admin authenticated responsive
-verification should be completed in the shared browser before the next release.
+Authenticated `/admin/products` verification was completed with a shared admin
+session. Playwright checked 320, 375, 600, 768, 1024, 1200, and 1440px:
+`document.body.scrollWidth > window.innerWidth` was false at every width and
+zero visible `button`, `a`, `input`, `select`, `textarea`, and
+`[role="button"]` targets were smaller than 44px. The 320px, 375px, 600px,
+768px, 1024px, 1200px, and 1440px body widths matched their corresponding
+viewport widths. The admin product table, search controls, category filters,
+add/edit/delete actions, and sidebar remained visible without horizontal
+overflow. Existing `sofmebel.uz` product-image CSP blocks were separately
+recorded and not expanded.
 
 ## Follow-up package: header, footer, pages, and optional products
 
