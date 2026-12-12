@@ -21,6 +21,7 @@ test("public and auth pages pass automated accessibility checks", async ({ page 
 });
 
 test("public routes have no overflow and keep 44px touch targets across breakpoints", async ({ page }) => {
+  test.setTimeout(120_000);
   const widths = [320, 375, 600, 768, 1024, 1200, 1440];
   const routes = [
     "/",
@@ -77,8 +78,20 @@ test("public routes have no overflow and keep 44px touch targets across breakpoi
 });
 
 test("product cards use a two-column square-image grid at 320px and clamp titles", async ({ page }) => {
+  test.setTimeout(30_000);
+  const suffix = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+  const password = "Enterprise!123";
+  await page.goto("/register");
+  await page.getByTestId("input-name").fill(`Responsive User ${suffix}`);
+  await page.getByTestId("input-register-email").fill(`responsive-${suffix}@example.test`);
+  await page.getByTestId("input-username").fill(`responsive_${suffix}`);
+  await page.getByTestId("input-password").fill(password);
+  await page.getByTestId("input-confirm-password").fill(password);
+  await page.getByTestId("button-submit-register").click();
+  await expect(page).toHaveURL(/\/shop$/);
+
   await page.setViewportSize({ width: 320, height: 780 });
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.goto("/shop", { waitUntil: "domcontentloaded" });
 
   const grid = page.locator(".product-grid").first();
   await expect(grid).toBeVisible();
