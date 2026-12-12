@@ -84,7 +84,7 @@ export function FurnitureCardView({
             onMouseLeave={handleMouseLeave}
           >
             <Link href={`/product/${product.id}`} className="block">
-              <div className="relative aspect-[4/5] overflow-hidden rounded-sm bg-secondary/30 cursor-pointer">
+              <div className="product-card__image relative aspect-square overflow-hidden rounded-sm bg-secondary/30 cursor-pointer">
                 {!imgLoaded && (
                   <div className="absolute inset-0 bg-secondary/50 animate-pulse" />
                 )}
@@ -115,14 +115,14 @@ export function FurnitureCardView({
                 <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-black/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
 
                 <div className="absolute top-3 left-3">
-                  <span className="inline-flex items-center rounded-full bg-background/85 backdrop-blur-sm border border-border/30 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-foreground">
+                  <span className="inline-flex items-center rounded-full bg-background/85 backdrop-blur-sm border border-border/30 px-2.5 py-0.5 text-[length:var(--type-10)] font-semibold uppercase tracking-wider text-foreground">
                     {categoryLabel}
                   </span>
                 </div>
 
                 {isLowStock && (
                   <div className="absolute bottom-14 left-3">
-                    <span className="inline-flex items-center rounded-full bg-accent/90 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent-foreground">
+                    <span className="inline-flex items-center rounded-full bg-accent/90 px-2.5 py-0.5 text-[length:var(--type-10)] font-bold uppercase tracking-wider text-accent-foreground">
                       {t("product.onlyLeft", { count: product.stock })}
                     </span>
                   </div>
@@ -185,19 +185,19 @@ export function FurnitureCardView({
             <Link href={`/product/${product.id}`}>
               <h3
                 data-testid={`text-product-name-${product.id}`}
-                className="font-display text-base font-medium tracking-tight text-[#15100b] hover:text-[#100b07] dark:text-[#e8d5c7] dark:hover:text-[#f1e4dc] transition-colors cursor-pointer leading-snug"
+                className="product-card__title line-clamp-2 break-words overflow-hidden text-ellipsis font-display text-base font-medium tracking-tight text-[#15100b] hover:text-[#100b07] dark:text-[#e8d5c7] dark:hover:text-[#f1e4dc] transition-colors cursor-pointer leading-snug"
               >
                 {product.name}
               </h3>
             </Link>
             <span
               data-testid={`text-price-${product.id}`}
-              className="font-mono text-sm font-semibold text-foreground shrink-0"
+              className="font-mono text-sm font-semibold text-foreground shrink-0 whitespace-nowrap"
             >
               {formattedPrice}
             </span>
           </div>
-          <p className="text-xs text-[#100b07] dark:text-[#f1e4dc] line-clamp-1 leading-relaxed">
+          <p className="text-xs text-[#100b07] dark:text-[#f1e4dc] line-clamp-1 break-words overflow-hidden text-ellipsis leading-relaxed">
             {product.description}
           </p>
         </div>

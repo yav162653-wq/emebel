@@ -21,11 +21,12 @@ test("public and auth pages pass automated accessibility checks", async ({ page 
 });
 
 test("public routes have no overflow and keep 44px touch targets across breakpoints", async ({ page }) => {
-  const widths = [320, 375, 768, 1024, 1440];
+  const widths = [320, 375, 600, 768, 1024, 1200, 1440];
   const routes = [
     "/",
     "/login",
     "/register",
+    "/admin/products",
     "/shop",
     "/product/3",
     "/checkout",
@@ -42,29 +43,25 @@ test("public routes have no overflow and keep 44px touch targets across breakpoi
       await page.waitForTimeout(300);
 
       const layout = await page.evaluate(() => {
-        const root = document.documentElement;
         const targets = Array.from(document.querySelectorAll<HTMLElement>(
           "button,a,input,select,textarea,[role='button']",
         ));
-          const undersized = targets.flatMap((element) => {
-          const rect = element.getBoundingClientRect();
-            if (rect.width > 0
-            && rect.height > 0
-              && (rect.width < 43.5 || rect.height < 43.5)) {
-              return [{
-                tag: element.tagName.toLowerCase(),
-                testId: element.getAttribute("data-testid"),
-                text: element.textContent?.trim().slice(0, 80) ?? "",
-                width: Math.round(rect.width),
-                height: Math.round(rect.height),
-              }];
-            }
-            return [];
-          });
+        const undersized = targets.flatMap((element) => {
+          const style = window.getComputedStyle(element);
+          if (style.display === "none" || style.visibility === "hidden") return [];
+          if (element.offsetWidth >= 44 && element.offsetHeight >= 44) return [];
+          return [{
+            tag: element.tagName.toLowerCase(),
+            testId: element.getAttribute("data-testid"),
+            text: element.textContent?.trim().slice(0, 80) ?? "",
+            width: element.offsetWidth,
+            height: element.offsetHeight,
+          }];
+        });
 
         return {
-          overflow: root.scrollWidth > root.clientWidth,
-            undersized,
+          overflow: document.body.scrollWidth > window.innerWidth,
+          undersized,
         };
       });
 
@@ -74,7 +71,75 @@ test("public routes have no overflow and keep 44px touch targets across breakpoi
         `${route} has undersized targets at ${width}px: ${JSON.stringify(layout.undersized)}`,
       ).toBe(0);
     }
+    console.info(`Responsive pass ${width}px: ${routes.length}/${routes.length} routes, no overflow, all touch targets >=44px.`);
   }
+});
+
+test("product cards use a two-column square-image grid at 320px and clamp titles", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+
+  const grid = page.locator(".product-grid").first();
+  await expect(grid).toBeVisible();
+  await expect(page.locator(".product-card__title").first()).toBeVisible();
+
+  const productLayout = await page.evaluate(() => {
+    const gridElement = document.querySelector<HTMLElement>(".product-grid");
+    const titleElements = Array.from(document.querySelectorAll<HTMLElement>(".product-card__title"));
+    const image = document.querySelector<HTMLElement>(".product-card__image");
+    const imageElement = image?.querySelector("img");
+    if (!gridElement || !image || !imageElement || titleElements.length === 0) return null;
+
+    return {
+      columns: window.getComputedStyle(gridElement).gridTemplateColumns.split(/\s+/).length,
+      imageRatio: window.getComputedStyle(image).aspectRatio,
+      imageObjectFit: window.getComputedStyle(imageElement).objectFit,
+      titles: titleElements.map((title) => ({
+        lineClamp: window.getComputedStyle(title).webkitLineClamp,
+        overflow: title.scrollHeight > title.clientHeight,
+      })),
+      overflow: document.body.scrollWidth > window.innerWidth,
+    };
+  });
+
+  expect(productLayout).not.toBeNull();
+  expect(productLayout?.columns).toBe(2);
+  expect(productLayout?.imageRatio).toBe("1 / 1");
+  expect(productLayout?.imageObjectFit).toBe("cover");
+  expect(productLayout?.overflow).toBe(false);
+  expect(productLayout?.titles.every((title) => title.lineClamp === "2" && !title.overflow)).toBe(true);
+});
+
+test("long button labels truncate inside the 320px viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+
+  const result = await page.evaluate(() => {
+    const button = document.createElement("button");
+    button.className = "btn";
+    button.style.width = "180px";
+    const label = document.createElement("span");
+    label.className = "btn__content";
+    label.textContent = "A deliberately long button label that must remain inside its target";
+    button.append(label);
+    document.body.append(button);
+
+    const buttonRect = button.getBoundingClientRect();
+    const labelRect = label.getBoundingClientRect();
+    const style = window.getComputedStyle(label);
+    return {
+      labelFitsTarget: labelRect.left >= buttonRect.left && labelRect.right <= buttonRect.right,
+      truncates: label.scrollWidth > label.clientWidth
+        && style.textOverflow === "ellipsis"
+        && style.overflow === "hidden"
+        && style.whiteSpace === "nowrap",
+      viewportOverflow: document.body.scrollWidth > window.innerWidth,
+    };
+  });
+
+  expect(result.labelFitsTarget).toBe(true);
+  expect(result.truncates).toBe(true);
+  expect(result.viewportOverflow).toBe(false);
 });
 
 test("language switching updates the document and visible UI", async ({ page }) => {

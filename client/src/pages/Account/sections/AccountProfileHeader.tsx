@@ -49,7 +49,7 @@ export function AccountProfileHeader({
         <div className="flex items-center gap-3 flex-wrap">
           <h1 className="font-display text-3xl font-medium">{displayName}</h1>
           <span className={cn(
-            "px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider",
+            "px-2.5 py-0.5 rounded-full text-[length:var(--type-10)] font-bold uppercase tracking-wider",
             isStaff ? "bg-accent/15 text-accent" : "bg-secondary text-muted-foreground"
           )}>
             {isStaff ? role : t("common.user")}

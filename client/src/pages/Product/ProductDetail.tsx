@@ -172,7 +172,7 @@ export default function ProductDetail() {
                 </button>
               </Link>
             </div>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-10">
+            <div className="product-grid grid grid-cols-2 gap-x-2 gap-y-6 md:gap-x-4 md:gap-y-8 xl:grid-cols-4">
               {relatedProducts.map((p, i) => (
                 <FurnitureCard key={p.id} product={p} index={i} />
               ))}
@@ -187,7 +187,7 @@ export default function ProductDetail() {
               <Eye className="h-4 w-4 text-muted-foreground" />
               <h2 className="font-display text-2xl font-medium">{t("product.recentlyViewed")}</h2>
             </div>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-10">
+            <div className="product-grid grid grid-cols-2 gap-x-2 gap-y-6 md:gap-x-4 md:gap-y-8 xl:grid-cols-4">
               {recentlyViewed.map((p, i) => (
                 <FurnitureCard key={p.id} product={p} index={i} />
               ))}

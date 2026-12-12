@@ -55,7 +55,7 @@ export function MobileNav() {
           )}
 
           <div className="px-3 py-4 space-y-1">
-            <p className="px-3 text-[10px] font-mono uppercase tracking-widest text-muted-foreground mb-2">
+            <p className="px-3 text-[length:var(--type-10)] font-mono uppercase tracking-widest text-muted-foreground mb-2">
               {t("wishlist.shop")}
             </p>
             {CATEGORIES.map((cat, idx) => (
@@ -76,7 +76,7 @@ export function MobileNav() {
           <Separator />
 
           <div className="px-3 py-4 space-y-1">
-            <p className="px-3 text-[10px] font-mono uppercase tracking-widest text-muted-foreground mb-2">
+            <p className="px-3 text-[length:var(--type-10)] font-mono uppercase tracking-widest text-muted-foreground mb-2">
               {t("account.title")}
             </p>
             <Link href="/account" onClick={() => setMobileNavOpen(false)}>

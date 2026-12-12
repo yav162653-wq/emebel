@@ -47,7 +47,7 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
             <span className="text-base">{lang.flag}</span>
             <span className="text-sm">{t(`lang.${lang.code}`)}</span>
             {i18n.language === lang.code && (
-              <span className="ml-auto text-[10px] text-accent">✓</span>
+              <span className="ml-auto text-[length:var(--type-10)] text-accent">✓</span>
             )}
           </DropdownMenuItem>
         ))}

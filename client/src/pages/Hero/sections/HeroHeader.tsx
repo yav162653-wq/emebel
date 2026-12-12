@@ -188,7 +188,7 @@ export function HeroHeader() {
                     <motion.span key="wb"
                       initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}
                       transition={{ type: "spring", stiffness: 400, damping: 20 }}
-                      className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-[10px] font-bold text-accent-foreground">
+                      className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-[length:var(--type-10)] font-bold text-accent-foreground">
                       {wishlist.count}
                     </motion.span>
                   )}
@@ -209,7 +209,7 @@ export function HeroHeader() {
                   <motion.span key="cb"
                     initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}
                     transition={{ type: "spring", stiffness: 400, damping: 20 }}
-                    className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-[10px] font-bold text-accent-foreground">
+                    className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-[length:var(--type-10)] font-bold text-accent-foreground">
                     {cartCount}
                   </motion.span>
                 )}
@@ -233,7 +233,7 @@ export function HeroHeader() {
                   <p className="text-xs font-normal text-muted-foreground">{t("nav.signedInAs")}</p>
                   <p className="font-semibold text-sm truncate">{user?.name || user?.username}</p>
                   {(user?.permissions.length ?? 0) > 0 && (
-                    <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-accent/15 text-accent text-[10px] font-bold uppercase tracking-wider">
+                    <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-accent/15 text-accent text-[length:var(--type-10)] font-bold uppercase tracking-wider">
                       {t("common.admin")}
                     </span>
                   )}

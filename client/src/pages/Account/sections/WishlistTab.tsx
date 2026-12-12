@@ -28,7 +28,7 @@ export function WishlistTab({ products, onRemove }: WishlistTabProps) {
   }
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+    <div className="product-grid grid grid-cols-2 gap-2 md:gap-4 xl:grid-cols-4">
       {products.map((product, i) => (
         <motion.div
           key={product.id}
@@ -38,7 +38,7 @@ export function WishlistTab({ products, onRemove }: WishlistTabProps) {
           className="group relative rounded-sm border border-border bg-card overflow-hidden"
           data-testid={`wishlist-item-${product.id}`}
         >
-          <div className="aspect-[4/3] bg-secondary/20 overflow-hidden">
+          <div className="product-card__image aspect-square bg-secondary/20 overflow-hidden">
             <img
               src={product.image} alt={product.name}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -46,8 +46,8 @@ export function WishlistTab({ products, onRemove }: WishlistTabProps) {
           </div>
           <div className="p-4 space-y-2">
             <div className="flex justify-between items-start gap-2">
-              <p className="font-medium text-sm leading-snug">{product.name}</p>
-              <span className="font-mono text-sm font-bold shrink-0">{formatMoney(product.price, product.currency)}</span>
+              <p className="product-card__title line-clamp-2 break-words overflow-hidden text-ellipsis font-medium text-sm leading-snug">{product.name}</p>
+              <span className="font-mono text-sm font-bold shrink-0 whitespace-nowrap">{formatMoney(product.price, product.currency)}</span>
             </div>
             <p className="text-xs text-muted-foreground">{product.category}</p>
             <div className="flex gap-2 pt-1">

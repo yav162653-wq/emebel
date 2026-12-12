@@ -1,9 +1,32 @@
 import type { Config } from "tailwindcss";
 
+const responsiveFontSizes = {
+  xs: "var(--type-compact)",
+  sm: "var(--type-small)",
+  base: "var(--type-body)",
+  lg: "var(--type-large)",
+  xl: "var(--type-xl)",
+  "2xl": "var(--type-2xl)",
+  "3xl": "var(--type-3xl)",
+  "4xl": "var(--type-4xl)",
+  "5xl": "var(--type-5xl)",
+  "6xl": "var(--type-6xl)",
+  "7xl": "var(--type-7xl)",
+  "8xl": "var(--type-8xl)",
+  "9xl": "var(--type-9xl)",
+};
+
 export default {
   darkMode: ["class"],
   content: ["./client/index.html", "./client/src/**/*.{js,jsx,ts,tsx}"],
   theme: {
+    screens: {
+      sm: "480px",
+      md: "600px",
+      lg: "840px",
+      xl: "1200px",
+      "2xl": "1600px",
+    },
     container: {
       center: true,
       padding: {
@@ -15,6 +38,7 @@ export default {
       },
     },
     extend: {
+      fontSize: responsiveFontSizes,
       borderRadius: {
         lg: ".5625rem",
         md: ".375rem",

@@ -74,7 +74,7 @@ export function AdminSidebar({ active, onSelect }: AdminSidebarProps) {
       {/* Logo */}
       <div className="flex items-center gap-2.5 px-5 h-16 border-b shrink-0">
         <span className="font-display text-xl font-bold tracking-tighter">SPACE.</span>
-        <span className="px-1.5 py-0.5 rounded-full bg-accent/15 text-accent text-[9px] font-bold uppercase tracking-wider">
+        <span className="px-1.5 py-0.5 rounded-full bg-accent/15 text-accent text-[length:var(--type-9)] font-bold uppercase tracking-wider">
           {t("common.admin")}
         </span>
       </div>
@@ -106,7 +106,7 @@ export function AdminSidebar({ active, onSelect }: AdminSidebarProps) {
       <div className="px-3 py-4 border-t space-y-1 shrink-0">
         <div className="px-3 py-2">
           <p className="text-xs font-medium text-foreground truncate">{user?.name}</p>
-          <p className="text-[11px] text-muted-foreground truncate">@{user?.username}</p>
+          <p className="text-[length:var(--type-11)] text-muted-foreground truncate">@{user?.username}</p>
         </div>
         <button
           onClick={() => logout()}

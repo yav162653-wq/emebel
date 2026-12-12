@@ -59,7 +59,7 @@ export function TestimonialsSection() {
                     — {review.user.name}
                   </p>
                   {review.product && (
-                    <p className="text-[11px] text-muted-foreground/60 mt-0.5">{review.product.name}</p>
+                    <p className="text-[length:var(--type-11)] text-muted-foreground/60 mt-0.5">{review.product.name}</p>
                   )}
                 </div>
               </motion.div>

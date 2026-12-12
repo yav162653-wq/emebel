@@ -191,7 +191,7 @@ export function OrdersTab() {
                   <p className="font-mono text-sm font-semibold">
                     SP-{String(order.id).padStart(5, "0")}
                   </p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                  <p className="text-[length:var(--type-11)] text-muted-foreground mt-0.5">
                     {formatDate(order.createdAt)}
                   </p>
                 </div>
@@ -212,7 +212,7 @@ export function OrdersTab() {
                     </div>
                   ))}
                   {order.items.length > 3 && (
-                    <div className="h-9 w-9 rounded-sm bg-secondary/50 flex items-center justify-center text-[10px] font-bold text-muted-foreground">
+                    <div className="h-9 w-9 rounded-sm bg-secondary/50 flex items-center justify-center text-[length:var(--type-10)] font-bold text-muted-foreground">
                       +{order.items.length - 3}
                     </div>
                   )}
@@ -229,7 +229,7 @@ export function OrdersTab() {
                 {/* Total */}
                 <div className="shrink-0 text-right w-24">
                   <p className="font-mono text-sm font-bold">{formatMoney(order.total, order.currency)}</p>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[length:var(--type-11)] text-muted-foreground">
                     {t("admin.items", { count: order.items.reduce((s, i) => s + i.quantity, 0) })}
                   </p>
                 </div>
@@ -237,7 +237,7 @@ export function OrdersTab() {
                 {/* Status badge */}
                 <div className="shrink-0">
                   <span className={cn(
-                    "inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider",
+                    "inline-block px-2 py-0.5 rounded-full text-[length:var(--type-10)] font-bold uppercase tracking-wider",
                     STATUS_STYLE[order.status] ?? STATUS_STYLE.Processing
                   )}>
                     {t(`admin.${order.status.toLowerCase()}`)}

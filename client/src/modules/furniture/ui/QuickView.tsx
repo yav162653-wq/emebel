@@ -96,13 +96,13 @@ export function QuickView({ product, onClose }: QuickViewProps) {
             />
             {/* Badges */}
             <div className="absolute top-4 left-4">
-              <span className="inline-flex items-center rounded-full bg-background/85 backdrop-blur-sm border border-border/30 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider">
+              <span className="inline-flex items-center rounded-full bg-background/85 backdrop-blur-sm border border-border/30 px-2.5 py-0.5 text-[length:var(--type-10)] font-semibold uppercase tracking-wider">
                 {t(`nav.${product.category.toLowerCase()}`)}
               </span>
             </div>
             {isLowStock && (
               <div className="absolute bottom-4 left-4">
-                <span className="inline-flex items-center rounded-full bg-accent/90 px-2.5 py-0.5 text-[10px] font-bold text-accent-foreground">
+                <span className="inline-flex items-center rounded-full bg-accent/90 px-2.5 py-0.5 text-[length:var(--type-10)] font-bold text-accent-foreground">
                   {t("product.onlyLeft", { count: product.stock })}
                 </span>
               </div>
@@ -147,7 +147,7 @@ export function QuickView({ product, onClose }: QuickViewProps) {
                 { label: t("product.warranty"), value: product.warranty },
               ].map(({ label, value }) => (
                 <div key={label}>
-                  <p className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">{label}</p>
+                  <p className="text-[length:var(--type-10)] font-mono uppercase tracking-widest text-muted-foreground">{label}</p>
                   <p className="text-xs font-semibold mt-0.5">{value}</p>
                 </div>
               ))}
@@ -190,7 +190,7 @@ export function QuickView({ product, onClose }: QuickViewProps) {
                 { icon: Shield, text: t("product.lifetimeWarranty") },
                 { icon: RotateCcw, text: t("product.thirtyDayReturns") },
               ].map(({ icon: Icon, text }) => (
-                <div key={text} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <div key={text} className="flex items-center gap-1.5 text-[length:var(--type-11)] text-muted-foreground">
                   <Icon className="h-3 w-3 text-accent shrink-0" />
                   {text}
                 </div>
