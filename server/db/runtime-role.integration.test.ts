@@ -155,86 +155,6 @@ test("runtime role can read catalog images and manage product media with least p
       select: { id: true },
     });
 
-    test("runtime role can manage localized site pages without elevated database privileges", async () => {
-      assertDisposableConnection(runtimeUrl, "emebel_app");
-      assert.equal(process.env.DATABASE_URL, runtimeUrl);
-
-      const slug = `runtime-role-${Date.now()}`;
-      try {
-        const page = await db.sitePage.create({
-          data: {
-            slug,
-            translations: {
-              create: [{ locale: "en", title: "Runtime check", content: "Disposable fixture" }],
-            },
-          },
-          include: { translations: true },
-        });
-        assert.equal(page.translations[0]?.locale, "en");
-
-        const privileges = await db.$queryRaw<Array<{
-          tableName: string;
-          canSelect: boolean;
-          canInsert: boolean;
-          canUpdate: boolean;
-          canDelete: boolean;
-          canTruncate: boolean;
-          canReference: boolean;
-          canTrigger: boolean;
-          sequenceUsage: boolean;
-        }>>`
-          SELECT
-            cms.table_name AS "tableName",
-            has_table_privilege(current_user, format('public.%I', cms.table_name), 'SELECT') AS "canSelect",
-            has_table_privilege(current_user, format('public.%I', cms.table_name), 'INSERT') AS "canInsert",
-            has_table_privilege(current_user, format('public.%I', cms.table_name), 'UPDATE') AS "canUpdate",
-            has_table_privilege(current_user, format('public.%I', cms.table_name), 'DELETE') AS "canDelete",
-            has_table_privilege(current_user, format('public.%I', cms.table_name), 'TRUNCATE') AS "canTruncate",
-            has_table_privilege(current_user, format('public.%I', cms.table_name), 'REFERENCES') AS "canReference",
-            has_table_privilege(current_user, format('public.%I', cms.table_name), 'TRIGGER') AS "canTrigger",
-            has_sequence_privilege(
-              current_user,
-              pg_get_serial_sequence(format('%I.%I', 'public', cms.table_name), 'id'),
-              'USAGE'
-            ) AS "sequenceUsage"
-          FROM (VALUES
-            ('site_pages'),
-            ('site_page_translations')
-          ) AS cms(table_name)
-          ORDER BY cms.table_name COLLATE "C"
-        `;
-
-        assert.deepEqual(privileges, [
-          {
-            tableName: "site_page_translations",
-            canSelect: true,
-            canInsert: true,
-            canUpdate: true,
-            canDelete: true,
-            canTruncate: false,
-            canReference: false,
-            canTrigger: false,
-            sequenceUsage: true,
-          },
-          {
-            tableName: "site_pages",
-            canSelect: true,
-            canInsert: true,
-            canUpdate: true,
-            canDelete: true,
-            canTruncate: false,
-            canReference: false,
-            canTrigger: false,
-            sequenceUsage: true,
-          },
-        ]);
-
-        await db.sitePage.delete({ where: { id: page.id } });
-      } finally {
-        await db.sitePage.deleteMany({ where: { slug } });
-        await db.$disconnect();
-      }
-    });
     assert.ok(product);
 
     const privileges = await db.$queryRaw<Array<{
@@ -381,6 +301,87 @@ test("runtime role can read catalog images and manage product media with least p
     await db.productImageUpload.deleteMany({ where: { id: upload.id } });
     await db.productImage.delete({ where: { id: image.id } });
   } finally {
+    await db.$disconnect();
+  }
+});
+
+test("runtime role can manage localized site pages without elevated database privileges", async () => {
+  assertDisposableConnection(runtimeUrl, "emebel_app");
+  assert.equal(process.env.DATABASE_URL, runtimeUrl);
+
+  const slug = `runtime-role-${Date.now()}`;
+  try {
+    const page = await db.sitePage.create({
+      data: {
+        slug,
+        translations: {
+          create: [{ locale: "en", title: "Runtime check", content: "Disposable fixture" }],
+        },
+      },
+      include: { translations: true },
+    });
+    assert.equal(page.translations[0]?.locale, "en");
+
+    const privileges = await db.$queryRaw<Array<{
+      tableName: string;
+      canSelect: boolean;
+      canInsert: boolean;
+      canUpdate: boolean;
+      canDelete: boolean;
+      canTruncate: boolean;
+      canReference: boolean;
+      canTrigger: boolean;
+      sequenceUsage: boolean;
+    }>>`
+      SELECT
+        cms.table_name AS "tableName",
+        has_table_privilege(current_user, format('public.%I', cms.table_name), 'SELECT') AS "canSelect",
+        has_table_privilege(current_user, format('public.%I', cms.table_name), 'INSERT') AS "canInsert",
+        has_table_privilege(current_user, format('public.%I', cms.table_name), 'UPDATE') AS "canUpdate",
+        has_table_privilege(current_user, format('public.%I', cms.table_name), 'DELETE') AS "canDelete",
+        has_table_privilege(current_user, format('public.%I', cms.table_name), 'TRUNCATE') AS "canTruncate",
+        has_table_privilege(current_user, format('public.%I', cms.table_name), 'REFERENCES') AS "canReference",
+        has_table_privilege(current_user, format('public.%I', cms.table_name), 'TRIGGER') AS "canTrigger",
+        has_sequence_privilege(
+          current_user,
+          pg_get_serial_sequence(format('%I.%I', 'public', cms.table_name), 'id'),
+          'USAGE'
+        ) AS "sequenceUsage"
+      FROM (VALUES
+        ('site_pages'),
+        ('site_page_translations')
+      ) AS cms(table_name)
+      ORDER BY cms.table_name COLLATE "C"
+    `;
+
+    assert.deepEqual(privileges, [
+      {
+        tableName: "site_page_translations",
+        canSelect: true,
+        canInsert: true,
+        canUpdate: true,
+        canDelete: true,
+        canTruncate: false,
+        canReference: false,
+        canTrigger: false,
+        sequenceUsage: true,
+      },
+      {
+        tableName: "site_pages",
+        canSelect: true,
+        canInsert: true,
+        canUpdate: true,
+        canDelete: true,
+        canTruncate: false,
+        canReference: false,
+        canTrigger: false,
+        sequenceUsage: true,
+      },
+    ]);
+
+    await db.sitePage.delete({ where: { id: page.id } });
+  } finally {
+    await db.sitePage.deleteMany({ where: { slug } });
     await db.$disconnect();
   }
 });
