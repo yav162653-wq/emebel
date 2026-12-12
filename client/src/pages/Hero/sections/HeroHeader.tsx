@@ -11,7 +11,6 @@ import { PremiumButton } from "@/shared/components/PremiumButton";
 import { CartDrawer } from "@/modules/furniture/ui/CartDrawer";
 import { MobileNav } from "@/modules/furniture/ui/MobileNav";
 import { LanguageSwitcher } from "@/shared/components/LanguageSwitcher";
-import { StoreBrandName } from "@/shared/components/StoreBrandName";
 import {
   Heart, LayoutDashboard, LogOut, Moon, Search, ShoppingBag, Sun, User, X, Menu,
 } from "lucide-react";
@@ -71,8 +70,8 @@ export function HeroHeader() {
       <CartDrawer />
       <MobileNav />
 
-      <header className="sticky top-0 z-40 w-full border-b bg-background/90 backdrop-blur-xl">
-        <div className="container flex h-16 items-center justify-between gap-4">
+      <header className="hero-header sticky top-0 z-40 w-full border-b bg-background/90 backdrop-blur-xl">
+        <div className="hero-header__inner container flex items-center justify-between">
 
           {/* Left: Hamburger + Logo + Desktop Nav */}
           <div className="flex items-center gap-3 min-w-0">
@@ -89,13 +88,13 @@ export function HeroHeader() {
               onClick={() => setCategory("All")}
               className="min-h-11 font-display text-2xl font-bold tracking-tighter hover:opacity-80 transition-opacity shrink-0"
             >
-              <StoreBrandName />
+              {t("brand.name")}
             </button>
 
             <nav
               aria-label={t("common.shopCategories")}
               data-testid="desktop-category-nav"
-              className="hidden min-w-0 max-w-[360px] flex-1 items-center gap-0.5 overflow-x-auto scrollbar-none xl:flex 2xl:max-w-[480px]"
+              className="hidden min-w-0 max-w-[22.5rem] flex-1 items-center gap-0.5 overflow-x-auto scrollbar-none xl:flex 2xl:max-w-[30rem]"
             >
               {NAV_KEYS.slice(0, PRIMARY_NAV_COUNT).map((key, idx) => (
                 <button
