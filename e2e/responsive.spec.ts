@@ -43,7 +43,7 @@ test("landing header matches production geometry and remains stable at 200 perce
 
     expect(layout.overflow, `landing header overflows at ${width}px`).toBe(false);
     if (width === 1440) {
-      expect(layout.navHeight).toBeCloseTo(80, 0);
+      expect(layout.navHeight).toBeCloseTo(81, 0);
       expect(layout.innerWidth).toBeCloseTo(1280, 0);
       expect(layout.paddingLeft).toBeCloseTo(24, 0);
       expect(layout.brandFontSize).toBeCloseTo(24, 0);

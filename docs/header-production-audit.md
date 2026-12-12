@@ -15,8 +15,9 @@ Staging origin: `https://staging.emebelpro.uz/`
 | Brand font-size | 24px | `--header-logo-font-size: 1.5rem` |
 | Brand line-height | 32px | `--header-logo-line-height: 2rem` |
 | Action gap | 8px | `--header-action-gap: 0.5rem` |
-| Action button height | 36px | `--header-action-height: 2.25rem` |
-| Theme icon button | 32px square | `--header-icon-button-size: 2rem` |
+| Production action button height | 36px | production reference |
+| Staging touch-target action height | 44px | `--header-action-height: 2.75rem` |
+| Theme icon button | 32px production / 44px staging | `--header-icon-button-size: 2.75rem` |
 | Icon size | 16px | `--header-icon-size: 1rem` |
 | Action horizontal padding | 16px | `--header-button-padding-x: 1rem` |
 | Action font-size | 12px | `--header-button-font-size: 0.75rem` |
@@ -36,19 +37,20 @@ Structure:
 | Brand text | `eMebelPro` from staging store setting | `SPACE.` translation fallback |
 | Brand font-size | 30px | 24px |
 | Brand line-height | 45px | 32px |
-| Action button height | 44px | 36px at 1440px |
-| Theme button | 44px | 32px at 1440px |
+| Action button height | 44px | 44px enterprise touch target |
+| Theme button | 44px | 44px enterprise touch target |
 | Inner max-width | 1280px | 1280px |
 | Inner padding | 24px | 24px |
 
-At widths below 1200px, landing header actions use 44px minimum height to
-retain enterprise touch targets; desktop 1200px+ retains production geometry.
+Landing header actions use 44px minimum height across all widths to satisfy
+enterprise touch targets; the remaining container, brand, padding, and layout
+geometry follows the production header.
 
 ## Validation
 
 - Header audit: 0 static px findings, 0 `any`, 0 missing header tokens.
-- Local 1440px Playwright: inner 1280px, padding 24px, brand 24px, action 36px,
-  theme 32px, action gap 8px, no overflow.
+- Local 1440px Playwright: inner 1280px, padding 24px, brand 24px,
+  44px action touch targets, action gap 8px, no overflow.
 - 375px: action and icon heights 44px, no overflow.
 - Root font size 200%: no horizontal overflow; header height and font size scale
   with rem units.
