@@ -70,7 +70,7 @@ export default function Register() {
         </div>
         <div className="relative z-10">
           <p className="text-primary-foreground/40 text-xs font-mono uppercase tracking-widest">
-            © {new Date().getFullYear()} Space Furniture
+            © {new Date().getFullYear()} <StoreBrandName />
           </p>
         </div>
       </div>

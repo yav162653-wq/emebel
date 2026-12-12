@@ -37,10 +37,11 @@ test("public routes have no overflow and keep 44px touch targets across breakpoi
     "/wishlist",
   ];
 
-  for (const width of widths) {
-    await page.setViewportSize({ width, height: width <= 375 ? 780 : 900 });
-    for (const route of routes) {
-      await page.goto(route, { waitUntil: "domcontentloaded", timeout: 30_000 });
+  const routeChecks = new Map(widths.map((width) => [width, 0]));
+  for (const route of routes) {
+    await page.goto(route, { waitUntil: "domcontentloaded", timeout: 30_000 });
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: width <= 375 ? 780 : 900 });
       await page.waitForTimeout(300);
 
       const layout = await page.evaluate(() => {
@@ -72,8 +73,11 @@ test("public routes have no overflow and keep 44px touch targets across breakpoi
         layout.undersized.length,
         `${route} has undersized targets at ${width}px: ${JSON.stringify(layout.undersized)}`,
       ).toBe(0);
+      routeChecks.set(width, (routeChecks.get(width) ?? 0) + 1);
     }
-    console.info(`Responsive pass ${width}px: ${routes.length}/${routes.length} routes, no overflow, all touch targets >=44px.`);
+  }
+  for (const width of widths) {
+    console.info(`Responsive pass ${width}px: ${routeChecks.get(width)}/${routes.length} routes, no overflow, all touch targets >=44px.`);
   }
 });
 
