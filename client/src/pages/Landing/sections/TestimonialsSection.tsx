@@ -16,7 +16,7 @@ export function TestimonialsSection() {
   });
 
   return (
-    <section className="py-24 px-6 bg-background">
+    <section className="py-24 px-[var(--container-padding-x)] bg-background">
       <div className="max-w-7xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}

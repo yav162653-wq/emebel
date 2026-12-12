@@ -81,6 +81,41 @@ test("public routes have no overflow and keep 44px touch targets across breakpoi
   }
 });
 
+test("shared containers match the configured max width and responsive horizontal padding", async ({ page }) => {
+  const widths = [320, 375, 600, 768, 1024, 1200, 1440];
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 });
+    const layout = await page.locator(".container").first().evaluate((element) => {
+      const style = window.getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      const navbarContainer = document.querySelector("nav.fixed > div");
+      return {
+        maxWidth: style.maxWidth,
+        width: rect.width,
+        left: rect.left,
+        paddingLeft: Number.parseFloat(style.paddingLeft),
+        paddingRight: Number.parseFloat(style.paddingRight),
+        navbarPaddingLeft: navbarContainer
+          ? Number.parseFloat(window.getComputedStyle(navbarContainer).paddingLeft)
+          : null,
+      };
+    });
+    const expectedPadding = Math.max(16, Math.min(width * 0.02, 24));
+    const expectedContainerWidth = Math.min(width, 1280);
+
+    expect(layout.width, `container width at ${width}px`).toBeCloseTo(expectedContainerWidth, 0);
+    expect(layout.left, `container left edge at ${width}px`).toBeCloseTo((width - expectedContainerWidth) / 2, 0);
+    expect(layout.paddingLeft, `container left padding at ${width}px`).toBeCloseTo(expectedPadding, 0);
+    expect(layout.paddingRight, `container right padding at ${width}px`).toBeCloseTo(expectedPadding, 0);
+    expect(layout.navbarPaddingLeft, `header padding at ${width}px`).toBeCloseTo(expectedPadding, 0);
+    if (width >= 1280) {
+      expect(layout.maxWidth, `container max-width at ${width}px`).toBe("1280px");
+    }
+  }
+});
+
 test("product cards use a two-column square-image grid at 320px and clamp titles", async ({ page }) => {
   test.setTimeout(30_000);
   const suffix = `${Date.now()}${Math.floor(Math.random() * 1000)}`;

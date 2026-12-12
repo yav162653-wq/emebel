@@ -8,7 +8,7 @@ export function StoryBanner() {
   const { t } = useTranslation();
 
   return (
-    <section className="py-20 px-6">
+    <section className="py-20 px-[var(--container-padding-x)]">
       <div className="max-w-7xl mx-auto overflow-hidden rounded-3xl relative">
         <div className="aspect-[21/8] relative overflow-hidden">
           <motion.img

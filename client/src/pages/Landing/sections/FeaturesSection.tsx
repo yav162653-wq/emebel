@@ -9,7 +9,7 @@ export function FeaturesSection() {
   const featuresInView = useInView(featuresRef, { once: true, margin: "-100px" });
 
   return (
-    <section ref={featuresRef} className="py-24 px-6 bg-secondary/20">
+    <section ref={featuresRef} className="py-24 px-[var(--container-padding-x)] bg-secondary/20">
       <div className="max-w-7xl mx-auto">
         <div className="text-center mb-16">
           <motion.div

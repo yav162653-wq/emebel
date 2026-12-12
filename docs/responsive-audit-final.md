@@ -90,6 +90,36 @@ change separately.
 
 Production was not touched.
 
+## Container spacing parity follow-up
+
+Measured before this follow-up at a 1440px viewport:
+
+| Environment | Container max-width | Container horizontal padding | Container box edges | Content edges |
+| --- | ---: | ---: | ---: | ---: |
+| Production | 1280px (`80rem`) | 24px (`1.5rem`) | x=80..1360 | x=104..1336 |
+| Staging, before fix | 1200px | 80px (`5rem`) | x=120..1320 | x=200..1240 |
+
+This follow-up sets `--container-max-width: 80rem` and
+`--container-padding-x: clamp(1rem, 2vw, 1.5rem)`. Tailwind `.container` and
+landing-page horizontal gutters use those shared tokens. The build output
+contains `.container { max-width: 80rem; }`, `.max-w-7xl {
+max-width: var(--container-max-width); }`, and the custom-property padding.
+The expected geometry at 1440px is therefore a 1280px-wide container, 24px
+inner padding, and 104px content inset from each viewport edge.
+
+The E2E suite now checks the container and landing header padding at 320, 375,
+600, 768, 1024, 1200, and 1440px. At widths through 1200px, padding is clamped
+to at least 16px and scales to 24px; at 1440px the container is capped at
+1280px. Local typecheck, lint, production build, responsive CSS audit, and
+`git diff --check` passed. The new Playwright regression test has not yet run
+in CI or against staging.
+
+Authenticated `/admin/products` responsive verification remains incomplete:
+the current browser session has no authorized staging login. No credentials
+were requested or handled. The container change is not yet merged or deployed,
+so staging-after-fix measurements and the final 1440px parity confirmation are
+pending. Production remains unchanged.
+
 ## Follow-up package: header, footer, pages, and optional products
 
 The localized header regression was caused by rendering the full category list

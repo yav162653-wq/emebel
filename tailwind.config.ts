@@ -15,6 +15,7 @@ const responsiveFontSizes = {
   "8xl": "var(--type-8xl)",
   "9xl": "var(--type-9xl)",
 };
+const containerMaxWidthBreakpoint = "80rem";
 
 export default {
   darkMode: ["class"],
@@ -29,15 +30,16 @@ export default {
     },
     container: {
       center: true,
-      padding: {
-        DEFAULT: "1.5rem",
-        sm: "2rem",
-        lg: "4rem",
-        xl: "5rem",
-        "2xl": "6rem",
+      padding: "var(--container-padding-x)",
+      screens: {
+        xl: containerMaxWidthBreakpoint,
+        "2xl": containerMaxWidthBreakpoint,
       },
     },
     extend: {
+      maxWidth: {
+        "7xl": "var(--container-max-width)",
+      },
       fontSize: responsiveFontSizes,
       borderRadius: {
         lg: ".5625rem",
