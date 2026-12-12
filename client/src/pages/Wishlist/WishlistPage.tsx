@@ -50,14 +50,14 @@ function WishlistCard({ product, index }: { product: Product; index: number }) {
       className="group relative flex flex-col"
     >
       <Link href={`/product/${product.id}`}>
-        <div className="relative aspect-[4/5] overflow-hidden rounded-sm bg-secondary/20 mb-4 cursor-pointer">
+        <div className="product-card__image relative aspect-square overflow-hidden rounded-sm bg-secondary/20 mb-4 cursor-pointer">
           <img
             src={product.image}
             alt={product.name}
             className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-700"
           />
           <div className="absolute top-3 left-3">
-            <span className="px-2 py-0.5 rounded-full bg-background/80 backdrop-blur-sm text-[10px] font-semibold uppercase tracking-wider border border-border/40">
+            <span className="px-2 py-0.5 rounded-full bg-background/80 backdrop-blur-sm text-[length:var(--type-10)] font-semibold uppercase tracking-wider border border-border/40">
               {product.category}
             </span>
           </div>
@@ -78,11 +78,11 @@ function WishlistCard({ product, index }: { product: Product; index: number }) {
 
       <div className="flex-1 flex flex-col gap-1.5">
         <Link href={`/product/${product.id}`}>
-          <h3 className="font-display text-base font-medium leading-snug hover:text-accent transition-colors cursor-pointer line-clamp-2">
+          <h3 className="product-card__title font-display text-base font-medium leading-snug hover:text-accent transition-colors cursor-pointer line-clamp-2 break-words overflow-hidden text-ellipsis">
             {product.name}
           </h3>
         </Link>
-        <p className="font-mono text-sm font-bold text-foreground">{formattedPrice}</p>
+        <p className="font-mono text-sm font-bold text-foreground whitespace-nowrap">{formattedPrice}</p>
       </div>
 
       <div className="mt-4 flex gap-2">
@@ -188,7 +188,7 @@ export default function WishlistPage() {
         </div>
 
         {isLoading && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-12">
+          <div className="product-grid grid grid-cols-2 gap-x-2 gap-y-6 md:gap-x-4 md:gap-y-8 xl:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="space-y-3">
                 <Skeleton className="aspect-[4/5] w-full rounded-sm" />
@@ -232,7 +232,7 @@ export default function WishlistPage() {
         )}
 
         {!isLoading && !isError && wishlisted.length > 0 && (
-          <motion.div layout className="grid grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-12">
+          <motion.div layout className="product-grid grid grid-cols-2 gap-x-2 gap-y-6 md:gap-x-4 md:gap-y-8 xl:grid-cols-4">
             <AnimatePresence mode="popLayout">
               {wishlisted.map((product, i) => (
                 <WishlistCard key={product.id} product={product} index={i} />

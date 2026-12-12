@@ -104,14 +104,14 @@ export function HeroProducts() {
                 <SlidersHorizontal className="h-4 w-4" />
                  <span>{t("shop.price")}</span>
                 {priceRange !== "all" && (
-                  <span className="ml-0.5 inline-flex items-center justify-center h-4 w-4 rounded-full bg-accent text-[9px] font-bold text-accent-foreground">
+                  <span className="ml-0.5 inline-flex items-center justify-center h-4 w-4 rounded-full bg-accent text-[length:var(--type-9)] font-bold text-accent-foreground">
                     1
                   </span>
                 )}
               </button>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-52 p-2 space-y-1">
-              <p className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground px-2 py-1">
+              <p className="text-[length:var(--type-10)] font-mono uppercase tracking-widest text-muted-foreground px-2 py-1">
                  {t("shop.priceRange")}
               </p>
               {PRICE_RANGES.map(range => (
@@ -196,7 +196,7 @@ export function HeroProducts() {
 
       {/* Grid */}
       {isLoading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-8 gap-y-12">
+        <div className="product-grid grid grid-cols-2 gap-x-2 gap-y-6 md:gap-x-4 md:gap-y-8 xl:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
             <motion.div
               key={i}
@@ -246,7 +246,7 @@ export function HeroProducts() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2 }}
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-8 gap-y-12"
+            className="product-grid grid grid-cols-2 gap-x-2 gap-y-6 md:gap-x-4 md:gap-y-8 xl:grid-cols-4"
           >
             {filtered.map((product, index) => (
               <FurnitureCard key={product.id} product={product} index={index} />

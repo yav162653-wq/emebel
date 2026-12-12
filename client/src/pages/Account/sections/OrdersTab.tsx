@@ -74,7 +74,7 @@ export function OrdersTab({ orders, isLoading }: OrdersTabProps) {
                 <p className="font-mono text-sm font-semibold">
                   SP-{String(order.id).padStart(5, "0")}
                 </p>
-                <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider", STATUS_COLORS[order.status] ?? STATUS_COLORS.Processing)}>
+                <span className={cn("px-2 py-0.5 rounded-full text-[length:var(--type-10)] font-bold uppercase tracking-wider", STATUS_COLORS[order.status] ?? STATUS_COLORS.Processing)}>
                   {getStatusLabel(order.status, t)}
                 </span>
               </div>
@@ -88,7 +88,7 @@ export function OrdersTab({ orders, isLoading }: OrdersTabProps) {
                   </div>
                 ))}
                 {order.items.length > 4 && (
-                  <div className="h-8 w-8 rounded-sm bg-secondary/50 flex items-center justify-center text-[10px] font-bold text-muted-foreground">
+                  <div className="h-8 w-8 rounded-sm bg-secondary/50 flex items-center justify-center text-[length:var(--type-10)] font-bold text-muted-foreground">
                     +{order.items.length - 4}
                   </div>
                 )}

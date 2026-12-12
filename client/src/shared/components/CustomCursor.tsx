@@ -87,7 +87,7 @@ export function CustomCursor() {
       >
         <div className={`rounded-full border border-foreground/60 -translate-x-1/2 -translate-y-1/2 w-full h-full flex items-center justify-center mix-blend-difference ${label ? "bg-foreground" : "bg-transparent"}`}>
           {label && (
-            <span className="text-background text-[9px] font-bold uppercase tracking-widest whitespace-nowrap">
+            <span className="text-background text-[length:var(--type-9)] font-bold uppercase tracking-widest whitespace-nowrap">
               {label}
             </span>
           )}

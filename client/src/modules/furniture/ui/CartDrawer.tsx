@@ -58,7 +58,7 @@ export function CartDrawer() {
               <ShoppingBag className="h-5 w-5" />
               {t("cart.yourBag")}
               {cartCount > 0 && (
-                <span className="ml-1 inline-flex items-center justify-center h-5 w-5 rounded-full bg-accent text-accent-foreground text-[10px] font-bold">
+                <span className="ml-1 inline-flex items-center justify-center h-5 w-5 rounded-full bg-accent text-accent-foreground text-[length:var(--type-10)] font-bold">
                   {cartCount}
                 </span>
               )}

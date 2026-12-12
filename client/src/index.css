@@ -8,6 +8,31 @@
   --font-sans: 'Manrope', sans-serif;
   --font-display: 'Playfair Display', serif;
   --font-mono: 'JetBrains Mono', monospace;
+  --bp-compact: 0;
+  --bp-medium: 600px;
+  --bp-expanded: 840px;
+  --bp-large: 1200px;
+  --bp-xl: 1600px;
+
+  --type-9: clamp(0.5625rem, calc(0.54rem + 0.12vw), 0.625rem);
+  --type-10: clamp(0.625rem, calc(0.58rem + 0.25vw), 0.6875rem);
+  --type-11: clamp(0.6875rem, calc(0.64rem + 0.25vw), 0.75rem);
+  --type-12: clamp(0.75rem, calc(0.7rem + 0.3vw), 0.8125rem);
+  --type-13: clamp(0.8125rem, calc(0.76rem + 0.3vw), 0.875rem);
+  --type-14: clamp(0.875rem, calc(0.8rem + 0.35vw), 0.9375rem);
+  --type-compact: clamp(0.75rem, calc(0.7rem + 0.3vw), 0.8125rem);
+  --type-small: clamp(0.875rem, calc(0.8rem + 0.35vw), 0.9375rem);
+  --type-body: clamp(1rem, calc(0.92rem + 0.4vw), 1.125rem);
+  --type-large: clamp(1.125rem, calc(1rem + 0.6vw), 1.25rem);
+  --type-xl: clamp(1.25rem, calc(1.1rem + 0.7vw), 1.5rem);
+  --type-2xl: clamp(1.5rem, calc(1.3rem + 1vw), 1.875rem);
+  --type-3xl: clamp(1.875rem, calc(1.6rem + 1.2vw), 2.25rem);
+  --type-4xl: clamp(2.25rem, calc(1.9rem + 1.8vw), 3rem);
+  --type-5xl: clamp(3rem, calc(2.5rem + 2.5vw), 3.75rem);
+  --type-6xl: clamp(3.75rem, calc(3rem + 3.75vw), 4.5rem);
+  --type-7xl: clamp(4.5rem, calc(3.5rem + 5vw), 6rem);
+  --type-8xl: clamp(6rem, calc(4.5rem + 7.5vw), 8rem);
+  --type-9xl: clamp(8rem, calc(6rem + 10vw), 10rem);
 
   /* Core Palette */
   --background: 30 20% 98%;
@@ -119,24 +144,75 @@
   }
   button,
   [role="button"],
+  a,
   input,
   select,
   textarea {
     min-width: 44px;
-    min-width: 44px;
+  }
+  a,
+  [role="button"] {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
   html {
     scroll-behavior: smooth;
   }
   body {
     @apply bg-background text-foreground antialiased selection:bg-accent/20 selection:text-accent font-sans;
+    font-size: clamp(14px, calc(10px + 2vw), 16px);
   }
   h1, h2, h3, h4, h5, h6 {
     @apply font-display tracking-tight text-foreground;
   }
 }
 
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  padding: 10px 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.btn__content {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.btn__content > svg {
+  flex-shrink: 0;
+}
+
 @layer utilities {
+  .line-clamp-1,
+  .line-clamp-2,
+  .line-clamp-3 {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+  }
+  .line-clamp-1 {
+    -webkit-line-clamp: 1;
+  }
+  .line-clamp-2 {
+    -webkit-line-clamp: 2;
+  }
+  .line-clamp-3 {
+    -webkit-line-clamp: 3;
+  }
   .text-balance {
     text-wrap: balance;
   }

@@ -57,12 +57,12 @@ function TabContent({
   return null;
 }
 
-export default function AdminDashboard() {
+export default function AdminDashboard({ initialTab = "overview" }: { initialTab?: AdminTab }) {
   const { t } = useTranslation();
   const { user, isLoading } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<AdminTab>("overview");
+  const [activeTab, setActiveTab] = useState<AdminTab>(initialTab);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [name, setName] = useState(user?.name || "");
   const [authEmail, setAuthEmail] = useState(user?.email || "");

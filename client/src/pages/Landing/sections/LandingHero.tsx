@@ -96,7 +96,7 @@ export function LandingHero() {
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 2 }}
         className="absolute bottom-10 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2"
       >
-        <span className="text-white/30 text-[10px] font-mono uppercase tracking-widest">{t("landing.scroll")}</span>
+        <span className="text-white/30 text-[length:var(--type-10)] font-mono uppercase tracking-widest">{t("landing.scroll")}</span>
         <motion.div
           animate={{ y: [0, 10, 0] }}
           transition={{ repeat: Infinity, duration: 1.8, ease: "easeInOut" }}

@@ -177,7 +177,7 @@ export function OverviewTab() {
                         SP-{String(order.id).padStart(5, "0")}
                       </p>
                       <span className={cn(
-                        "px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider",
+                        "px-1.5 py-0.5 rounded-full text-[length:var(--type-9)] font-bold uppercase tracking-wider",
                         STATUS_COLORS[order.status] ?? STATUS_COLORS.Processing
                       )}>
                         {order.status}
@@ -238,7 +238,7 @@ export function OverviewTab() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-medium truncate">{product.name}</p>
-                      <p className="text-[10px] text-muted-foreground">{product.category}</p>
+                      <p className="text-[length:var(--type-10)] text-muted-foreground">{product.category}</p>
                     </div>
                     <div className="text-right shrink-0">
                       <p className={cn("text-xs font-bold",
@@ -248,7 +248,7 @@ export function OverviewTab() {
                       )}>
                         {product.stock === 0 ? t("admin.out") : `${product.stock}`}
                       </p>
-                      <p className="text-[10px] text-muted-foreground font-mono">
+                      <p className="text-[length:var(--type-10)] text-muted-foreground font-mono">
                         {formatMoney(product.price, product.currency)}
                       </p>
                     </div>

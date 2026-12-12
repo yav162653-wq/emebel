@@ -50,7 +50,7 @@ export function FeaturedProductsSection() {
           </motion.div>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 md:gap-8">
+        <div className="product-grid grid grid-cols-2 gap-2 md:gap-4 xl:grid-cols-4">
           {productsLoading
             ? Array.from({ length: 4 }).map((_, i) => (
                 <div key={i} className="space-y-3">
@@ -71,7 +71,7 @@ export function FeaturedProductsSection() {
                   className="group cursor-pointer"
                 >
                   <Link href="/register">
-                    <div className="relative aspect-[3/4] overflow-hidden rounded-sm bg-secondary/20 mb-4">
+                    <div className="product-card__image relative aspect-square overflow-hidden rounded-sm bg-secondary/20 mb-4">
                       <img
                         src={item.image}
                         alt={item.name}
@@ -79,7 +79,7 @@ export function FeaturedProductsSection() {
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
                       <div className="absolute top-3 left-3">
-                        <span className="inline-flex items-center rounded-full bg-background/90 backdrop-blur-sm px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider">
+                        <span className="inline-flex items-center rounded-full bg-background/90 backdrop-blur-sm px-2.5 py-0.5 text-[length:var(--type-10)] font-bold uppercase tracking-wider">
                           {[
                             t("landing.tagBestSeller"),
                             t("landing.tagLimited"),
@@ -91,10 +91,10 @@ export function FeaturedProductsSection() {
                     </div>
                     <div className="flex justify-between items-start gap-2">
                       <div className="min-w-0">
-                        <h3 className="font-display text-base font-medium group-hover:text-accent transition-colors">{item.name}</h3>
+                        <h3 className="product-card__title line-clamp-2 break-words overflow-hidden text-ellipsis font-display text-base font-medium group-hover:text-accent transition-colors">{item.name}</h3>
                         <p className="text-xs text-muted-foreground mt-0.5">{item.category}</p>
                       </div>
-                      <span className="font-mono text-sm font-bold shrink-0">
+                      <span className="font-mono text-sm font-bold shrink-0 whitespace-nowrap">
                         {formatMoney(item.price, item.currency)}
                       </span>
                     </div>

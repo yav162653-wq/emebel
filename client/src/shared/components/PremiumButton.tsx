@@ -19,10 +19,10 @@ export const PremiumButton = React.forwardRef<HTMLButtonElement, PremiumButtonPr
     };
 
     const sizes = {
-      sm: "min-h-11 h-11 px-4 text-xs tracking-wider uppercase",
-      md: "h-11 px-8 text-sm tracking-wide uppercase font-medium",
-      lg: "h-14 px-10 text-base tracking-wide uppercase font-semibold",
-      icon: "h-11 w-11 p-0",
+      sm: "text-xs tracking-wider uppercase",
+      md: "text-sm tracking-wide uppercase font-medium",
+      lg: "text-base tracking-wide uppercase font-semibold",
+      icon: "",
     };
 
     return (
@@ -30,7 +30,7 @@ export const PremiumButton = React.forwardRef<HTMLButtonElement, PremiumButtonPr
         ref={ref}
         disabled={isLoading || props.disabled}
         className={cn(
-          "relative inline-flex items-center justify-center rounded-sm transition-all duration-300 ease-out",
+          "btn relative inline-flex items-center justify-center rounded-sm transition-all duration-300 ease-out",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none",
           "active:scale-[0.98]",
           variants[variant],
@@ -40,7 +40,7 @@ export const PremiumButton = React.forwardRef<HTMLButtonElement, PremiumButtonPr
         {...props}
       >
         {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-        {children}
+        <span className="btn__content">{children}</span>
       </button>
     );
   }

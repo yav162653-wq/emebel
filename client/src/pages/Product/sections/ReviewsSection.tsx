@@ -67,7 +67,7 @@ function ReviewCard({ review }: { review: Review }) {
           </div>
           <div>
             <p className="text-sm font-semibold">{review.user.name}</p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[length:var(--type-11)] text-muted-foreground">
               {formatDate(review.createdAt)}
             </p>
           </div>

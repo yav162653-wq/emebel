@@ -92,7 +92,7 @@ export function UsersTab() {
                     </td>
                     <td className="px-5 py-4 text-right">
                       <span className={cn(
-                        "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider",
+                        "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[length:var(--type-10)] font-bold uppercase tracking-wider",
                         user.role !== "user"
                           ? "bg-accent/15 text-accent"
                           : "bg-secondary text-muted-foreground"

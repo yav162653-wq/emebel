@@ -143,11 +143,14 @@ export function HeroHeader() {
             </PremiumButton>
 
             {/* Language Switcher */}
-            <LanguageSwitcher compact />
+            <div className="hidden md:block">
+              <LanguageSwitcher compact />
+            </div>
 
             {/* Theme Toggle */}
             <PremiumButton
               variant="ghost" size="icon"
+              className="hidden md:inline-flex"
               data-testid="button-theme-toggle"
               onClick={toggleTheme}
               aria-label={theme === "dark" ? t("common.switchToLightTheme") : t("common.switchToDarkTheme")}
@@ -174,27 +177,29 @@ export function HeroHeader() {
             </PremiumButton>
 
             {/* Wishlist */}
-            <Link href="/wishlist">
-              <PremiumButton
-                variant="ghost"
-                size="icon"
-                className="relative"
-                data-testid="button-wishlist-nav"
-                aria-label={t("nav.wishlist")}
-              >
-                <Heart className="h-5 w-5" />
-                <AnimatePresence>
-                  {wishlist.count > 0 && (
-                    <motion.span key="wb"
-                      initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}
-                      transition={{ type: "spring", stiffness: 400, damping: 20 }}
-                      className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-[10px] font-bold text-accent-foreground">
-                      {wishlist.count}
-                    </motion.span>
-                  )}
-                </AnimatePresence>
-              </PremiumButton>
-            </Link>
+            <div className="hidden md:block">
+              <Link href="/wishlist">
+                <PremiumButton
+                  variant="ghost"
+                  size="icon"
+                  className="relative"
+                  data-testid="button-wishlist-nav"
+                  aria-label={t("nav.wishlist")}
+                >
+                  <Heart className="h-5 w-5" />
+                  <AnimatePresence>
+                    {wishlist.count > 0 && (
+                      <motion.span key="wb"
+                        initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}
+                        transition={{ type: "spring", stiffness: 400, damping: 20 }}
+                        className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-[length:var(--type-10)] font-bold text-accent-foreground">
+                        {wishlist.count}
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
+                </PremiumButton>
+              </Link>
+            </div>
 
             {/* Cart */}
             <PremiumButton
@@ -209,7 +214,7 @@ export function HeroHeader() {
                   <motion.span key="cb"
                     initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}
                     transition={{ type: "spring", stiffness: 400, damping: 20 }}
-                    className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-[10px] font-bold text-accent-foreground">
+                    className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-[length:var(--type-10)] font-bold text-accent-foreground">
                     {cartCount}
                   </motion.span>
                 )}
@@ -217,61 +222,63 @@ export function HeroHeader() {
             </PremiumButton>
 
             {/* User Menu */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <PremiumButton
-                  variant="ghost"
-                  size="icon"
-                  data-testid="button-user-menu"
-                  aria-label={t("common.openUserMenu")}
-                >
-                  <User className="h-5 w-5" />
-                </PremiumButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-52">
-                <DropdownMenuLabel>
-                  <p className="text-xs font-normal text-muted-foreground">{t("nav.signedInAs")}</p>
-                  <p className="font-semibold text-sm truncate">{user?.name || user?.username}</p>
-                  {(user?.permissions.length ?? 0) > 0 && (
-                    <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-accent/15 text-accent text-[10px] font-bold uppercase tracking-wider">
-                      {t("common.admin")}
-                    </span>
-                  )}
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <Link href="/account">
-                  <DropdownMenuItem className="cursor-pointer">
-                    <User className="mr-2 h-4 w-4" /> {t("nav.myAccount")}
-                  </DropdownMenuItem>
-                </Link>
-                <Link href="/wishlist">
-                  <DropdownMenuItem className="cursor-pointer">
-                    <Heart className="mr-2 h-4 w-4" /> {t("nav.wishlist")}
-                    {wishlist.count > 0 && (
-                      <span className="ml-auto text-xs text-muted-foreground">{wishlist.count}</span>
+            <div className="hidden md:block">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <PremiumButton
+                    variant="ghost"
+                    size="icon"
+                    data-testid="button-user-menu"
+                    aria-label={t("common.openUserMenu")}
+                  >
+                    <User className="h-5 w-5" />
+                  </PremiumButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52">
+                  <DropdownMenuLabel>
+                    <p className="text-xs font-normal text-muted-foreground">{t("nav.signedInAs")}</p>
+                    <p className="font-semibold text-sm truncate">{user?.name || user?.username}</p>
+                    {(user?.permissions.length ?? 0) > 0 && (
+                      <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-accent/15 text-accent text-[length:var(--type-10)] font-bold uppercase tracking-wider">
+                        {t("common.admin")}
+                      </span>
                     )}
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <Link href="/account">
+                    <DropdownMenuItem className="cursor-pointer">
+                      <User className="mr-2 h-4 w-4" /> {t("nav.myAccount")}
+                    </DropdownMenuItem>
+                  </Link>
+                  <Link href="/wishlist">
+                    <DropdownMenuItem className="cursor-pointer">
+                      <Heart className="mr-2 h-4 w-4" /> {t("nav.wishlist")}
+                      {wishlist.count > 0 && (
+                        <span className="ml-auto text-xs text-muted-foreground">{wishlist.count}</span>
+                      )}
+                    </DropdownMenuItem>
+                  </Link>
+                  {(user?.permissions.length ?? 0) > 0 && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <Link href="/admin">
+                        <DropdownMenuItem className="cursor-pointer text-accent focus:text-accent">
+                          <LayoutDashboard className="mr-2 h-4 w-4" /> {t("nav.adminDashboard")}
+                        </DropdownMenuItem>
+                      </Link>
+                    </>
+                  )}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    data-testid="button-logout"
+                    onClick={() => logout()}
+                    className="text-destructive focus:text-destructive cursor-pointer"
+                  >
+                    <LogOut className="mr-2 h-4 w-4" /> {t("nav.logout")}
                   </DropdownMenuItem>
-                </Link>
-                {(user?.permissions.length ?? 0) > 0 && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <Link href="/admin">
-                      <DropdownMenuItem className="cursor-pointer text-accent focus:text-accent">
-                        <LayoutDashboard className="mr-2 h-4 w-4" /> {t("nav.adminDashboard")}
-                      </DropdownMenuItem>
-                    </Link>
-                  </>
-                )}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  data-testid="button-logout"
-                  onClick={() => logout()}
-                  className="text-destructive focus:text-destructive cursor-pointer"
-                >
-                  <LogOut className="mr-2 h-4 w-4" /> {t("nav.logout")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
         </div>
 

@@ -228,8 +228,8 @@ export function ProductInformation({
         ].map(({ icon: Icon, label, sub }) => (
           <div key={label} className="flex flex-col items-center text-center gap-1.5 p-3 rounded-sm bg-secondary/30 hover:bg-secondary/50 transition-colors">
             <Icon className="h-4 w-4 text-accent" />
-            <p className="text-[11px] font-semibold text-foreground">{label}</p>
-            <p className="text-[10px] text-muted-foreground">{sub}</p>
+            <p className="text-[length:var(--type-11)] font-semibold text-foreground">{label}</p>
+            <p className="text-[length:var(--type-10)] text-muted-foreground">{sub}</p>
           </div>
         ))}
       </div>

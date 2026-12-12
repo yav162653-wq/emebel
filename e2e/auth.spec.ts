@@ -6,6 +6,11 @@ test("redirects protected pages to login", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
 });
 
+test("protects the admin products route", async ({ page }) => {
+  await page.goto("/admin/products");
+  await expect(page).toHaveURL(/\/login$/);
+});
+
 test("registers a unique local account and redirects to shop", async ({ page }) => {
   const suffix = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
   const credentials = {

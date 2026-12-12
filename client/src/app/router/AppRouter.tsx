@@ -62,6 +62,10 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
   );
 }
 
+function AdminProductsDashboard() {
+  return <AdminDashboard initialTab="products" />;
+}
+
 export function AppRouter() {
   const [location] = useLocation();
 
@@ -100,6 +104,9 @@ export function AppRouter() {
             </Route>
             <Route path="/settings/security">
               {() => <ProtectedRoute component={SecuritySettingsPage} />}
+            </Route>
+            <Route path="/admin/products">
+              {() => <ProtectedRoute component={AdminProductsDashboard} />}
             </Route>
             <Route path="/admin">
               {() => <ProtectedRoute component={AdminDashboard} />}

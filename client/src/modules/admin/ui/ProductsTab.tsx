@@ -249,7 +249,7 @@ export function ProductsTab() {
                           </div>
                           <div className="min-w-0">
                             <span className="font-medium text-sm truncate block max-w-[180px]" data-testid={`text-admin-product-name-${product.id}`}>{product.name}</span>
-                            <span className="text-[11px] text-muted-foreground font-mono">{t("admin.productWarranty", { warranty: product.warranty })}</span>
+                            <span className="text-[length:var(--type-11)] text-muted-foreground font-mono">{t("admin.productWarranty", { warranty: product.warranty })}</span>
                           </div>
                         </div>
                       </td>

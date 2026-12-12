@@ -44,6 +44,7 @@ jobs:
       - run: npm run check
       - run: npm run test:i18n
       - run: npm run test:i18n-hardcode
+      - run: npm run test:responsive-css
       - run: npm test
       - run: npm run test:product-archive
       - run: npm run test:bootstrap
