@@ -20,6 +20,54 @@ test("public and auth pages pass automated accessibility checks", async ({ page 
   }
 });
 
+test("landing header matches production geometry and remains stable at 200 percent font size", async ({ page }) => {
+  for (const width of [320, 375, 600, 768, 1024, 1200, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    const layout = await page.evaluate(() => {
+      const nav = document.querySelector("nav.landing-header");
+      const inner = document.querySelector(".landing-header__inner");
+      const brand = document.querySelector(".landing-header__brand");
+      const actions = document.querySelector(".landing-header__actions");
+      const rect = (element: Element | null) => element?.getBoundingClientRect();
+      return {
+        overflow: document.body.scrollWidth > window.innerWidth,
+        navHeight: rect(nav)?.height ?? null,
+        innerWidth: rect(inner)?.width ?? null,
+        paddingLeft: inner ? Number.parseFloat(getComputedStyle(inner).paddingLeft) : null,
+        brandFontSize: brand ? Number.parseFloat(getComputedStyle(brand).fontSize) : null,
+        actionGap: actions ? Number.parseFloat(getComputedStyle(actions).gap) : null,
+      };
+    });
+
+    expect(layout.overflow, `landing header overflows at ${width}px`).toBe(false);
+    if (width === 1440) {
+      expect(layout.navHeight).toBeCloseTo(80, 0);
+      expect(layout.innerWidth).toBeCloseTo(1280, 0);
+      expect(layout.paddingLeft).toBeCloseTo(24, 0);
+      expect(layout.brandFontSize).toBeCloseTo(24, 0);
+      expect(layout.actionGap).toBeCloseTo(8, 0);
+    }
+  }
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  const scaled = await page.evaluate(() => {
+    const nav = document.querySelector("nav.landing-header");
+    const inner = document.querySelector(".landing-header__inner");
+    return {
+      overflow: document.body.scrollWidth > window.innerWidth,
+      navHeight: nav?.getBoundingClientRect().height ?? null,
+      innerHeight: inner?.getBoundingClientRect().height ?? null,
+    };
+  });
+  expect(scaled.overflow).toBe(false);
+  expect(scaled.navHeight).toBeGreaterThanOrEqual(scaled.innerHeight ?? 0);
+});
+
 test("public routes have no overflow and keep 44px touch targets across breakpoints", async ({ page }) => {
   test.setTimeout(120_000);
   const widths = [320, 375, 600, 768, 1024, 1200, 1440];
