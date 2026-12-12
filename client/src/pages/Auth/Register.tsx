@@ -94,7 +94,7 @@ export default function Register() {
             </button>
             <span className="text-sm text-muted-foreground">
               {t("auth.haveAccount")}{" "}
-              <Link href="/login" className="font-semibold text-foreground hover:text-accent transition-colors">
+              <Link href="/login" className="inline-flex min-h-11 min-w-11 items-center font-semibold text-foreground hover:text-accent transition-colors">
                 {t("auth.signIn")}
               </Link>
             </span>
@@ -238,11 +238,11 @@ export default function Register() {
 
                 <p className="text-center text-xs text-muted-foreground">
                   {t("auth.termsText")}{" "}
-                  <a href="#" className="underline underline-offset-2 hover:text-foreground transition-colors">
+                  <a href="#" className="inline-flex min-h-11 min-w-11 items-center underline underline-offset-2 hover:text-foreground transition-colors">
                     {t("auth.termsOfService")}
                   </a>{" "}
                   {t("auth.and")}{" "}
-                  <a href="#" className="underline underline-offset-2 hover:text-foreground transition-colors">
+                  <a href="#" className="inline-flex min-h-11 min-w-11 items-center underline underline-offset-2 hover:text-foreground transition-colors">
                     {t("auth.privacyPolicy")}
                   </a>.
                 </p>
