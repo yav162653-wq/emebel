@@ -201,7 +201,7 @@ test("runtime role can read catalog images and manage product media with least p
             ('site_pages'),
             ('site_page_translations')
           ) AS cms(table_name)
-          ORDER BY cms.table_name
+          ORDER BY cms.table_name COLLATE "C"
         `;
 
         assert.deepEqual(privileges, [
