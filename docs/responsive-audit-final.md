@@ -61,10 +61,13 @@ On the current staging deployment, a read-only Playwright sweep checked 11
 routes at 320, 375, 600, 768, 1024, 1200, and 1440px in English, Uzbek, and
 Russian (231 route/width combinations). No horizontal overflow or undersized
 interactive targets were found. Unauthenticated `/shop` redirects to `/login`,
-so this sweep does not certify authenticated shop or admin content. The
-authenticated header regression and 320px two-column product grid tests passed
-in the post-merge CI E2E suite, but were not exercised in an authenticated
-browser against staging.
+so this sweep does not certify authenticated shop or admin content. A shared
+browser briefly displayed the authenticated Uzbek `/shop` view and its
+products, but a reload redirected to
+`/login`; the authenticated `/admin/products` layout was not verified. The
+header regression and 320px two-column product grid tests passed in the
+post-merge CI E2E suite, but were not exercised in an authenticated browser
+against staging.
 
 ## Deployment status
 
@@ -148,7 +151,7 @@ defaults (4 tests). Prisma generation and schema validation passed without
 connecting to a database.
 
 The local Docker engine is unavailable. The disposable-database E2E and
-runtime-role integration suites passed in GitHub CI, not locally. Authenticated
-admin responsive verification remains pending because no authenticated browser
-session was available. All other listed PR, CI, staging deployment, live-SHA,
-and smoke-check requirements are complete. Production remains untouched.
+runtime-role integration suites passed in GitHub CI, not locally.
+Authenticated admin responsive verification remains pending. All other listed
+PR, CI, staging deployment, live-SHA, and smoke-check requirements are
+complete. Production remains untouched.
