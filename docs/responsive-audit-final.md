@@ -130,14 +130,29 @@ immutable staging tags with no container references. Production and staging
 containers were observed healthy; no production resources or data were
 changed.
 
-The staging image cache cleanup is pending in a follow-up PR. It is scoped to
-the exact staging ECR repository, protects the previous live image and target
-release tags, and skips images referenced by any container. It does not prune
-production tags, containers, or volumes. Until that follow-up passes CI and
-the guarded staging deployment succeeds, the expected 1440px geometry is
-verified only by the production build and CI, not by the live staging site.
-Authenticated admin and post-deploy responsive measurements remain pending.
-Production remains unchanged.
+PR #69 merged as `3fe2c38afacb17e5d0e7051f6348f8dde27d4bb3`. Its cleanup is
+scoped to the exact staging ECR repository, protects the previous live image
+and target release tags, and skips images referenced by any container. It does
+not prune production tags, containers, or volumes.
+
+Guarded staging deployment run `49024720266` passed both ECR image scans
+(0 Critical, 0 High findings), removed 48 unused tags, deployed live SHA
+`3fe2c38afacb17e5d0e7051f6348f8dde27d4bb3`, and passed health, readiness,
+catalog, login, session, and logout smoke checks. `/api/health`,
+`/api/ready`, and `/api/products?limit=1` independently returned HTTP 200.
+Live disk usage changed from 76G/77G (99%) to 16G/77G (20%) and Docker
+reported 12 images totaling 12.02GB after cleanup.
+
+At 1440px against live staging, Playwright measured a 1280px container,
+24px left/right padding, and 1280px `max-width`. The body had no horizontal
+overflow. With a 15px browser vertical scrollbar in the test viewport,
+the measured container left edge was 72.4px and content edge was 96.4px;
+the CSS geometry is the production target. Production remains unchanged.
+
+Authenticated `/admin/products` verification remains pending because no
+authenticated staging admin browser session was shared. Public routes and
+container geometry are live-verified; admin authenticated responsive
+verification should be completed in the shared browser before the next release.
 
 ## Follow-up package: header, footer, pages, and optional products
 
