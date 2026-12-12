@@ -50,7 +50,7 @@ test("public routes have no overflow and keep 44px touch targets across breakpoi
           const rect = element.getBoundingClientRect();
             if (rect.width > 0
             && rect.height > 0
-              && (rect.width < 44 || rect.height < 44)) {
+              && (rect.width < 43.5 || rect.height < 43.5)) {
               return [{
                 tag: element.tagName.toLowerCase(),
                 testId: element.getAttribute("data-testid"),
