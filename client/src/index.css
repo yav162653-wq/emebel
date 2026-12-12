@@ -111,10 +111,19 @@
   }
   button,
   [role="button"],
+  a,
   input,
   select,
   textarea {
     min-height: 44px;
+  }
+  button,
+  [role="button"],
+  input,
+  select,
+  textarea {
+    min-width: 44px;
+    min-width: 44px;
   }
   html {
     scroll-behavior: smooth;
@@ -172,4 +181,15 @@
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+/* Shared interaction hit areas: keep controls usable with no locale-specific layout. */
+button,
+a,
+input,
+select,
+textarea,
+[role="button"] {
+  min-height: 44px !important;
+  min-width: 44px !important;
 }

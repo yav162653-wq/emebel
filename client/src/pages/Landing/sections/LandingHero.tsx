@@ -35,7 +35,7 @@ export function LandingHero() {
         />
         <img
           src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&q=80&w=2000"
-          alt="Minimalist Living Room"
+          alt={t("landing.heroImageAlt")}
           className="h-full w-full object-cover"
         />
       </motion.div>
@@ -50,7 +50,7 @@ export function LandingHero() {
           transition={{ duration: 1.2, delay: 0.2 }}
           className="text-xs font-mono uppercase text-white/50 mb-8 tracking-[0.3em]"
         >
-          Space Furniture — Est. 2025
+          {t("landing.brandSince")}
         </motion.p>
 
         <div className="font-display text-6xl md:text-8xl font-medium tracking-tight leading-[1.05] mb-8 overflow-hidden"

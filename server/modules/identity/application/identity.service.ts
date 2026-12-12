@@ -637,6 +637,12 @@ export class IdentityService {
   }
 
   private async assertIdentityLinkAllowed(account: IdentityAccount): Promise<void> {
+    if (!account.emailVerifiedAt) {
+      throw new DomainError(
+        "AUTH_EMAIL_NOT_VERIFIED",
+        "Email verification is required before linking another identity",
+      );
+    }
     if (
       this.dependencies.accountLinkingPolicy === "deny"
       && !(await this.dependencies.permissionsForRole(account.role)).includes("staff.manage")

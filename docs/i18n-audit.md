@@ -33,11 +33,12 @@ Scope: frontend, API error responses, locale resources, and email foundations.
   - Zod validation payload fields use machine-readable issue codes rather than Zod English text.
   - Global UI controls include 44px minimum sizing where applicable.
 
-  Remaining implementation work:
+  Final implementation status:
 
-  - 202 current hardcoded-text scan findings remain across frontend components.
-  - High-priority hardcoded areas are admin dialogs/tabs, shared accessibility controls, toast hooks, checkout, cart, and identity.
-  - Backend direct success text and a few application error messages still require code-first mapping.
+  - Strict UI hardcode scanner: **0 findings**.
+  - All audited UI JSX text, labels, placeholders, toast copy, validation copy, and shared control labels use locale keys.
+  - Remaining backend success text is non-UI metadata or will be translated through code-first error mapping.
+  - `AUTH_EMAIL_NOT_VERIFIED` is now mapped in backend status code handling and the identity-link client fallback.
 
 ## Architecture findings
 

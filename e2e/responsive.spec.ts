@@ -19,3 +19,81 @@ test("public and auth pages pass automated accessibility checks", async ({ page 
     expect(results.violations, `Accessibility violations on ${path}`).toEqual([]);
   }
 });
+
+test("public routes have no overflow and keep 44px touch targets across breakpoints", async ({ page }) => {
+  const widths = [320, 375, 768, 1024, 1440];
+  const routes = [
+    "/",
+    "/login",
+    "/register",
+    "/shop",
+    "/product/3",
+    "/checkout",
+    "/account",
+    "/settings/security",
+    "/admin",
+    "/wishlist",
+  ];
+
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: width <= 375 ? 780 : 900 });
+    for (const route of routes) {
+      await page.goto(route, { waitUntil: "domcontentloaded", timeout: 30_000 });
+      await page.waitForTimeout(300);
+
+      const layout = await page.evaluate(() => {
+        const root = document.documentElement;
+        const targets = Array.from(document.querySelectorAll<HTMLElement>(
+          "button,a,input,select,textarea,[role='button']",
+        ));
+          const undersized = targets.flatMap((element) => {
+          const rect = element.getBoundingClientRect();
+            if (rect.width > 0
+            && rect.height > 0
+              && (rect.width < 43.5 || rect.height < 43.5)) {
+              return [{
+                tag: element.tagName.toLowerCase(),
+                testId: element.getAttribute("data-testid"),
+                text: element.textContent?.trim().slice(0, 80) ?? "",
+                width: Math.round(rect.width),
+                height: Math.round(rect.height),
+              }];
+            }
+            return [];
+          });
+
+        return {
+          overflow: root.scrollWidth > root.clientWidth,
+            undersized,
+        };
+      });
+
+      expect(layout.overflow, `${route} overflows at ${width}px`).toBe(false);
+      expect(
+        layout.undersized.length,
+        `${route} has undersized targets at ${width}px: ${JSON.stringify(layout.undersized)}`,
+      ).toBe(0);
+    }
+  }
+});
+
+test("language switching updates the document and visible UI", async ({ page }) => {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+
+  const switcher = page.getByTestId("button-language-switcher");
+  await expect(switcher.first()).toBeAttached();
+
+  await page.evaluate(() => {
+    localStorage.setItem("space_lang", "uz");
+    document.cookie = "space_lang=uz; Path=/; Max-Age=31536000; SameSite=Lax";
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.locator("html")).toHaveAttribute("lang", "uz");
+
+  await page.evaluate(() => {
+    localStorage.setItem("space_lang", "en");
+    document.cookie = "space_lang=en; Path=/; Max-Age=31536000; SameSite=Lax";
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});

@@ -3,7 +3,6 @@ import { FurnitureCard } from "@/modules/furniture/ui/FurnitureCard";
 import {
   useFurnitureStore,
   type SortOption,
-  type PriceRange,
   PRICE_RANGES,
 } from "@/modules/furniture/store/furniture-store";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -43,13 +42,6 @@ export function HeroProducts() {
 
   const activeRange = PRICE_RANGES.find((range) => range.value === priceRange);
   if (!activeRange) throw new Error(`Unknown price range: ${priceRange}`);
-  const rangeLabels: Record<PriceRange, string> = {
-    all: t("shop.allPrices"),
-    "under-500": t("shop.under500"),
-    "500-1000": t("shop.price5001000"),
-    "1000-2000": t("shop.price10002000"),
-    "over-2000": t("shop.over2000"),
-  };
   const sortOptions: { value: SortOption; label: string }[] = [
     { value: "featured",   label: t("shop.featured") },
     { value: "price-asc",  label: t("shop.priceLowHigh") },
@@ -132,7 +124,7 @@ export function HeroProducts() {
                       : "hover:bg-secondary/60 text-foreground"
                   }`}
                 >
-                   {rangeLabels[range.value]}
+                   {t(range.labelKey)}
                 </button>
               ))}
             </PopoverContent>
@@ -170,7 +162,7 @@ export function HeroProducts() {
           >
             {priceRange !== "all" && (
               <span className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full bg-accent/10 border border-accent/30 text-accent text-xs font-medium">
-                 {rangeLabels[priceRange]}
+                 {t(activeRange.labelKey)}
                 <button
                   onClick={() => setPriceRange("all")}
                   className="hover:bg-accent/20 rounded-full p-0.5 transition-colors"

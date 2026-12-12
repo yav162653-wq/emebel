@@ -13,5 +13,13 @@ export default {
           freeShippingProgress: "Bepul yetkazib berish uchun yana <b>{{amount}}</b> qo'shing",
           items: "{{count}} ta mahsulot",
           items_plural: "{{count}} ta mahsulot",
+          addedToCart: "Savatga qo‘shildi",
+          itemAdded: "Mahsulot muvaffaqiyatli qo‘shildi.",
+          addItemFailed: "Mahsulotni qo‘shib bo‘lmadi. Hisobingizga kiring.",
+          updateQuantityFailed: "Miqdorni yangilab bo‘lmadi.",
+          itemRemoved: "Mahsulot savatdan olib tashlandi",
+          removeItem: "{{name}} mahsulotini savatdan olib tashlash",
+          increaseQuantity: "{{name}} mahsuloti miqdorini oshirish",
+          decreaseQuantity: "{{name}} mahsuloti miqdorini kamaytirish",
         }
 };

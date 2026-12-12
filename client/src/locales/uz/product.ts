@@ -68,5 +68,8 @@ export default {
       reviewCount_plural: "{{count}} ta sharh",
       productNotFound: "Mahsulot topilmadi",
       removedOrMissing: "Bu mahsulot o‘chirilgan yoki mavjud emas.",
+      reviewUpdated: "Sharh yangilandi",
+      reviewSubmitFailed: "Sharhni yuborib bo‘lmadi.",
+      price: "Narx",
     }
 };

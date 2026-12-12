@@ -6,8 +6,10 @@ import { useAdminCustomers } from "../hooks/use-admin";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
 import { ListPagination } from "@/shared/components/ListPagination";
 import { formatDate } from "@/lib/intl";
+import { useTranslation } from "react-i18next";
 
 export function CustomersTab() {
+  const { t } = useTranslation()
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const pageSize = 25;
@@ -17,7 +19,7 @@ export function CustomersTab() {
   if (isError) {
     return (
       <div className="space-y-6">
-        <h1 className="font-display text-3xl font-medium">Customers</h1>
+        <h1 className="font-display text-3xl font-medium">{t("admin.customers")}</h1>
         <QueryErrorState onRetry={refetch} className="py-16" />
       </div>
     );
@@ -26,10 +28,10 @@ export function CustomersTab() {
   return (
     <div className="space-y-6">
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-        <p className="text-xs font-mono uppercase tracking-widest text-accent mb-1">Community</p>
-        <h1 className="font-display text-3xl font-medium">Customers</h1>
+        <p className="text-xs font-mono uppercase tracking-widest text-accent mb-1">{t("admin.community")}</p>
+        <h1 className="font-display text-3xl font-medium">{t("admin.customers")}</h1>
         <p className="text-muted-foreground text-sm mt-1">
-          {isLoading ? "Loading…" : `${data?.total ?? 0} registered customers`}
+          {isLoading ? t("admin.loading") : t("admin.registeredCustomers", { count: data?.total ?? 0 })}
         </p>
       </motion.div>
 
@@ -41,7 +43,7 @@ export function CustomersTab() {
             setSearch(event.target.value);
             setPage(1);
           }}
-          placeholder="Search by name, email, or username..."
+          placeholder={t("admin.searchCustomers")}
           data-testid="input-customer-search"
           className="h-9 w-full rounded-sm border border-border bg-secondary/40 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring/30"
         />
@@ -55,10 +57,10 @@ export function CustomersTab() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-secondary/20">
-              <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Customer</th>
-              <th className="hidden px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground md:table-cell">Email</th>
-              <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">Orders</th>
-              <th className="hidden px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground sm:table-cell">Joined</th>
+              <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("admin.customer")}</th>
+              <th className="hidden px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground md:table-cell">{t("admin.email")}</th>
+              <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("admin.orders")}</th>
+              <th className="hidden px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground sm:table-cell">{t("admin.joined")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -81,7 +83,7 @@ export function CustomersTab() {
                         <div>
                           <p className="font-medium">{customer.name}</p>
                           <p className="text-xs text-muted-foreground">
-                            {customer.username ? `@${customer.username}` : `Customer #${customer.id}`}
+                            {customer.username ? `@${customer.username}` : t("admin.customerNumber", { count: customer.id })}
                           </p>
                         </div>
                       </div>
@@ -100,7 +102,7 @@ export function CustomersTab() {
         {!isLoading && customers.length === 0 && (
           <div className="py-16 text-center">
             <UserRound className="mx-auto mb-3 h-8 w-8 text-muted-foreground/30" />
-            <p className="text-sm text-muted-foreground">No customers found.</p>
+            <p className="text-sm text-muted-foreground">{t("admin.noCustomers")}</p>
           </div>
         )}
       </motion.div>

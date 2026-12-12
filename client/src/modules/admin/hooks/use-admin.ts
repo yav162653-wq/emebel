@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { useTranslation } from "react-i18next";
 import {
   createAdminProduct,
   archiveAdminProduct,
@@ -79,52 +80,56 @@ export function useRolePermissions(role: AdminRole) {
 
 export function useCreateAdminStaff() {
   const { toast } = useToast();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: AdminStaffCreate) => createAdminStaff(input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/staff"] });
-      toast({ title: "Staff account created" });
+      toast({ title: t("admin.staffAccountCreated") });
     },
     onError: (error: Error) => {
-      toast({ variant: "destructive", title: "Could not create staff account", description: error.message });
+      toast({ variant: "destructive", title: t("admin.createStaffFailed"), description: error.message });
     },
   });
 }
 
 export function useUpdateAdminStaffRole() {
   const { toast } = useToast();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, role }: { id: number; role: AdminRole }) =>
       updateAdminStaffRole(id, role),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/staff"] });
-      toast({ title: "Staff role updated" });
+      toast({ title: t("admin.staffRoleUpdated") });
     },
     onError: (error: Error) => {
-      toast({ variant: "destructive", title: "Could not update staff role", description: error.message });
+      toast({ variant: "destructive", title: t("admin.updateStaffRoleFailed"), description: error.message });
     },
   });
 }
 
 export function useDeactivateAdminStaff() {
   const { toast } = useToast();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => deactivateAdminStaff(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/staff"] });
-      toast({ title: "Staff account deactivated" });
+      toast({ title: t("admin.staffDeactivated") });
     },
     onError: (error: Error) => {
-      toast({ variant: "destructive", title: "Could not deactivate staff account", description: error.message });
+      toast({ variant: "destructive", title: t("admin.deactivateStaffFailed"), description: error.message });
     },
   });
 }
 
 export function useUpdateRolePermissions() {
   const { toast } = useToast();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ role, permissions }: { role: AdminRole; permissions: string[] }) =>
@@ -132,16 +137,17 @@ export function useUpdateRolePermissions() {
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["/api/rbac/roles", result.role, "permissions"] });
       queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
-      toast({ title: "Role permissions saved" });
+      toast({ title: t("admin.permissionsSaved") });
     },
     onError: (error: Error) => {
-      toast({ variant: "destructive", title: "Could not save permissions", description: error.message });
+      toast({ variant: "destructive", title: t("admin.savePermissionsFailed"), description: error.message });
     },
   });
 }
 
 export function useAdminProductUpdate() {
   const { toast } = useToast();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -153,16 +159,17 @@ export function useAdminProductUpdate() {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/inventory"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/inventory/low-stock"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/inventory/out-of-stock"] });
-      toast({ title: "Product updated", description: "Changes saved successfully." });
+      toast({ title: t("admin.productUpdated"), description: t("admin.changesSaved") });
     },
     onError: (error: Error) => {
-      toast({ variant: "destructive", title: "Could not update product", description: error.message });
+      toast({ variant: "destructive", title: t("admin.productUpdateFailed"), description: error.message });
     },
   });
 }
 
 export function useAdminProductCreate() {
   const { toast } = useToast();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -173,16 +180,17 @@ export function useAdminProductCreate() {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/inventory"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/inventory/low-stock"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/inventory/out-of-stock"] });
-      toast({ title: "Product created", description: "Product was added to the catalog." });
+      toast({ title: t("admin.productCreated"), description: t("admin.productAddedToCatalog") });
     },
     onError: () => {
-      toast({ variant: "destructive", title: "Error", description: "Could not create product." });
+      toast({ variant: "destructive", title: t("admin.error"), description: t("admin.createProductFailed") });
     },
   });
 }
 
 export function useAdminProductArchive() {
   const { toast } = useToast();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -193,12 +201,12 @@ export function useAdminProductArchive() {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/inventory"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/inventory/low-stock"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/inventory/out-of-stock"] });
-      toast({ title: "Product deleted", description: "The product was removed from the catalog." });
+      toast({ title: t("admin.productDeleted"), description: t("admin.productRemovedFromCatalog") });
     },
     onError: (error: Error) => {
       toast({
         variant: "destructive",
-        title: "Could not delete product",
+        title: t("admin.deleteProductFailed"),
         description: error.message,
       });
     },

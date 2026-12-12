@@ -113,5 +113,7 @@ export default {
               unlinkIdentityConfirmTitle: "Отключить способ входа?",
               unlinkIdentityConfirmDescription: "Удалить {{provider}} из аккаунта? Этот способ больше нельзя будет использовать для входа.",
               cancel: "Отмена",
+              emailPlaceholder: "you@example.com",
+              updatedField: "Поле «{{field}}» обновлено.",
             }
 };

@@ -52,7 +52,11 @@ export function QuickView({ product, onClose }: QuickViewProps) {
 
   const handleWishlist = () => {
     toggle(product.id);
-    toast({ title: isWishlisted ? "Removed from wishlist" : "Saved to wishlist", description: product.name, duration: 2000 });
+    toast({
+      title: t(isWishlisted ? "product.removedFromWishlist" : "product.addedToWishlist"),
+      description: product.name,
+      duration: 2000,
+    });
   };
 
   const handleAddToCart = () => {
@@ -66,11 +70,12 @@ export function QuickView({ product, onClose }: QuickViewProps) {
       <DialogContent className="max-w-3xl p-0 overflow-hidden gap-0 border border-border/50 shadow-2xl">
         <DialogTitle className="sr-only">{product.name} — {t("product.quickView")}</DialogTitle>
         <DialogDescription className="sr-only">
-          {product.description}. Price: {formattedPrice}. Category: {product.category}.
+          {product.description}. {t("product.price")}: {formattedPrice}. {t("product.category")}: {t(`nav.${product.category.toLowerCase()}`)}.
         </DialogDescription>
 
         <button
           onClick={onClose}
+          aria-label={t("common.close")}
           className="absolute right-4 top-4 z-10 h-8 w-8 flex items-center justify-center rounded-full bg-background/80 backdrop-blur-sm border border-border hover:bg-secondary transition-colors"
         >
           <X className="h-4 w-4" />
@@ -92,7 +97,7 @@ export function QuickView({ product, onClose }: QuickViewProps) {
             {/* Badges */}
             <div className="absolute top-4 left-4">
               <span className="inline-flex items-center rounded-full bg-background/85 backdrop-blur-sm border border-border/30 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider">
-                {product.category}
+                {t(`nav.${product.category.toLowerCase()}`)}
               </span>
             </div>
             {isLowStock && (
@@ -120,8 +125,8 @@ export function QuickView({ product, onClose }: QuickViewProps) {
               ))}
               <span className="text-xs text-muted-foreground ml-1">
                 {reviewSummary?.count
-                  ? `${reviewSummary.count} review${reviewSummary.count !== 1 ? "s" : ""}`
-                  : "No reviews yet"}
+                  ? t("product.reviewCount", { count: reviewSummary.count })
+                  : t("product.noReviewsShort")}
               </span>
             </div>
 

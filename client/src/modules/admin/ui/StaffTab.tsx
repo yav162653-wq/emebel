@@ -22,6 +22,7 @@ import {
   useUpdateAdminStaffRole,
   useUpdateRolePermissions,
 } from "../hooks/use-admin";
+import { useTranslation } from "react-i18next";
 
 const EMPTY_FORM: AdminStaffCreate = {
   username: "",
@@ -31,15 +32,16 @@ const EMPTY_FORM: AdminStaffCreate = {
   role: "manager",
 };
 
-const ROLE_LABELS: Record<AdminRole, string> = {
-  admin: "Admin",
-  manager: "Manager",
-  operator: "Operator",
-  warehouse: "Warehouse",
-  accountant: "Accountant",
+const ROLE_LABEL_KEYS: Record<AdminRole, string> = {
+  admin: "admin.roleAdmin",
+  manager: "admin.roleManager",
+  operator: "admin.roleOperator",
+  warehouse: "admin.roleWarehouse",
+  accountant: "admin.roleAccountant",
 };
 
 function RolePermissionsEditor() {
+  const { t } = useTranslation()
   const { data: roles = [] } = useAdminRoles();
   const { data: permissions = [], isLoading, isError, refetch } = useAdminPermissions();
   const [role, setRole] = useState<AdminRole>("manager");
@@ -63,15 +65,15 @@ function RolePermissionsEditor() {
   return (
     <section className="space-y-5">
       <div>
-        <p className="text-xs font-mono uppercase tracking-widest text-accent mb-1">Authorization</p>
-        <h2 className="font-display text-2xl font-medium">Role permissions</h2>
+        <p className="text-xs font-mono uppercase tracking-widest text-accent mb-1">{t("admin.authorization")}</p>
+        <h2 className="font-display text-2xl font-medium">{t("admin.rolePermissions")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Permission assignments are stored in the database and cached for up to five minutes.
+          {t("admin.permissionDescription")}
         </p>
       </div>
 
       <label className="block max-w-xs space-y-2 text-sm">
-        <span className="font-medium">Role</span>
+        <span className="font-medium">{t("admin.role")}</span>
         <select
           value={role}
           onChange={(event) => setRole(event.target.value as AdminRole)}
@@ -79,13 +81,13 @@ function RolePermissionsEditor() {
           data-testid="select-permission-role"
         >
           {roles.map((item) => (
-            <option key={item} value={item}>{ROLE_LABELS[item]}</option>
+            <option key={item} value={item}>{t(ROLE_LABEL_KEYS[item])}</option>
           ))}
         </select>
       </label>
 
       {isLoading || rolePermissionsQuery.isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading permissions…</p>
+        <p className="text-sm text-muted-foreground">{t("admin.loadingPermissions")}</p>
       ) : rolePermissionsQuery.isError ? (
         <QueryErrorState onRetry={rolePermissionsQuery.refetch} className="py-8" />
       ) : (
@@ -126,7 +128,7 @@ function RolePermissionsEditor() {
           onClick={() => updatePermissions.mutate({ role, permissions: draftPermissions })}
           disabled={updatePermissions.isPending}
         >
-          {updatePermissions.isPending ? "Saving…" : "Save permissions"}
+          {updatePermissions.isPending ? t("admin.savingPermissions") : t("admin.savePermissions")}
         </Button>
       )}
     </section>
@@ -134,6 +136,7 @@ function RolePermissionsEditor() {
 }
 
 export function StaffTab() {
+  const { t } = useTranslation()
   const { user } = useAuth();
   const [formOpen, setFormOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<"staff" | "permissions">("staff");
@@ -159,7 +162,7 @@ export function StaffTab() {
   if (isError) {
     return (
       <div className="space-y-6">
-        <h1 className="font-display text-3xl font-medium">Staff</h1>
+        <h1 className="font-display text-3xl font-medium">{t("admin.staff")}</h1>
         <QueryErrorState onRetry={refetch} className="py-16" />
       </div>
     );
@@ -169,10 +172,10 @@ export function StaffTab() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-mono uppercase tracking-widest text-accent mb-1">Access control</p>
-          <h1 className="font-display text-3xl font-medium">Staff</h1>
+          <p className="text-xs font-mono uppercase tracking-widest text-accent mb-1">{t("admin.accessControl")}</p>
+          <h1 className="font-display text-3xl font-medium">{t("admin.staff")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {isLoading ? "Loading…" : `${staff.length} staff accounts`}
+            {isLoading ? t("admin.loading") : t("admin.staffAccounts", { count: staff.length })}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -183,13 +186,13 @@ export function StaffTab() {
               data-testid="button-toggle-role-permissions"
             >
               <Shield className="h-4 w-4" />
-              {activeSection === "permissions" ? "Staff list" : "Role permissions"}
+              {activeSection === "permissions" ? t("admin.staffList") : t("admin.rolePermissions")}
             </Button>
           )}
           {canManageStaff && canManageRoles && activeSection === "staff" && (
             <Button onClick={() => setFormOpen(true)} data-testid="button-add-staff">
               <Plus className="h-4 w-4" />
-              Add staff
+              {t("admin.addStaff")}
             </Button>
           )}
         </div>
@@ -202,11 +205,11 @@ export function StaffTab() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-secondary/20">
-                <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Staff member</th>
-                <th className="hidden px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground md:table-cell">Email</th>
-                <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Role</th>
-                <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</th>
-                <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">Actions</th>
+                <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("admin.staffMember")}</th>
+                <th className="hidden px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground md:table-cell">{t("admin.email")}</th>
+                <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("admin.role")}</th>
+                <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("admin.status")}</th>
+                <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("admin.actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -220,7 +223,7 @@ export function StaffTab() {
                       <div>
                         <p className="font-medium">{member.name}</p>
                         <p className="text-xs text-muted-foreground">
-                          {member.username ? `@${member.username}` : `Staff #${member.id}`}
+                          {member.username ? `@${member.username}` : t("admin.staffNumber", { count: member.id })}
                         </p>
                       </div>
                     </div>
@@ -235,10 +238,10 @@ export function StaffTab() {
                       })}
                       disabled={!canManageRoles || !member.isActive || member.id === user?.id || updateRole.isPending}
                       className="h-8 rounded-sm border border-border bg-background px-2 text-xs"
-                      aria-label={`Role for ${member.name}`}
+                      aria-label={t("admin.roleForMember", { name: member.name })}
                     >
                       {roles.map((role) => (
-                        <option key={role} value={role}>{ROLE_LABELS[role]}</option>
+                        <option key={role} value={role}>{t(ROLE_LABEL_KEYS[role])}</option>
                       ))}
                     </select>
                   </td>
@@ -247,7 +250,7 @@ export function StaffTab() {
                       ? "rounded-full bg-emerald-500/10 px-2 py-1 text-xs text-emerald-700"
                       : "rounded-full bg-secondary px-2 py-1 text-xs text-muted-foreground"}
                     >
-                      {member.isActive ? "Active" : "Inactive"}
+                      {member.isActive ? t("admin.active") : t("admin.inactive")}
                     </span>
                   </td>
                   <td className="px-5 py-4 text-right">
@@ -256,12 +259,12 @@ export function StaffTab() {
                       size="sm"
                       disabled={!member.isActive || member.id === user?.id || deactivateStaff.isPending}
                       onClick={() => {
-                        if (window.confirm(`Deactivate ${member.name}?`)) {
+                        if (window.confirm(t("admin.deactivateNamedStaff", { name: member.name }))) {
                           deactivateStaff.mutate(member.id);
                         }
                       }}
                     >
-                      Deactivate
+                      {t("admin.deactivate")}
                     </Button>
                   </td>
                 </tr>
@@ -269,7 +272,7 @@ export function StaffTab() {
             </tbody>
           </table>
           {!isLoading && staff.length === 0 && (
-            <div className="py-12 text-center text-sm text-muted-foreground">No staff accounts found.</div>
+            <div className="py-12 text-center text-sm text-muted-foreground">{t("admin.noStaff")}</div>
           )}
         </div>
       )}
@@ -277,14 +280,14 @@ export function StaffTab() {
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add staff account</DialogTitle>
+            <DialogTitle>{t("admin.addStaffAccount")}</DialogTitle>
             <DialogDescription>
-              A password is stored as a hash in the local identity credential record.
+              {t("admin.staffPasswordDescription")}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={submitCreate} className="space-y-4">
             <label className="block space-y-1 text-sm">
-              <span>Name</span>
+              <span>{t("admin.name")}</span>
               <input
                 required
                 maxLength={100}
@@ -294,7 +297,7 @@ export function StaffTab() {
               />
             </label>
             <label className="block space-y-1 text-sm">
-              <span>Username</span>
+              <span>{t("admin.username")}</span>
               <input
                 required
                 minLength={3}
@@ -306,7 +309,7 @@ export function StaffTab() {
               />
             </label>
             <label className="block space-y-1 text-sm">
-              <span>Email</span>
+              <span>{t("admin.email")}</span>
               <input
                 required
                 type="email"
@@ -316,7 +319,7 @@ export function StaffTab() {
               />
             </label>
             <label className="block space-y-1 text-sm">
-              <span>Temporary password</span>
+              <span>{t("admin.temporaryPassword")}</span>
               <input
                 required
                 type="password"
@@ -329,23 +332,23 @@ export function StaffTab() {
               />
             </label>
             <label className="block space-y-1 text-sm">
-              <span>Role</span>
+              <span>{t("admin.role")}</span>
               <select
                 value={form.role}
                 onChange={(event) => setForm({ ...form, role: event.target.value as AdminRole })}
                 className="h-9 w-full rounded-sm border border-border bg-background px-3"
               >
                 {roles.map((role) => (
-                  <option key={role} value={role}>{ROLE_LABELS[role]}</option>
+                  <option key={role} value={role}>{t(ROLE_LABEL_KEYS[role])}</option>
                 ))}
               </select>
             </label>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>
-                Cancel
+                {t("common.cancel")}
               </Button>
               <Button type="submit" disabled={createStaff.isPending}>
-                {createStaff.isPending ? "Creating…" : "Create staff"}
+                {createStaff.isPending ? t("admin.creatingStaff") : t("admin.createStaff")}
               </Button>
             </DialogFooter>
           </form>

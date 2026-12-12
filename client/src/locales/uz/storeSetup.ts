@@ -11,6 +11,7 @@ export default {
     productTitle: "Birinchi mahsulot",
     productDescription: "Do‘konni mijozlarga tayyorlash uchun kamida bitta mahsulot qo‘shing.",
     storeName: "Do‘kon nomi",
+    currency: "Do‘kon valyutasi",
     phone: "Telefon raqami",
     email: "Elektron pochta",
     address: "Biznes manzili",

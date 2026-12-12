@@ -68,5 +68,8 @@ export default {
       reviewCount_plural: "{{count}} отзывов",
       productNotFound: "Товар не найден",
       removedOrMissing: "Этот товар был удалён или не существует.",
+      reviewUpdated: "Отзыв обновлён",
+      reviewSubmitFailed: "Не удалось отправить отзыв.",
+      price: "Цена",
     }
 };

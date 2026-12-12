@@ -49,11 +49,18 @@ export default {
                   newsletterWelcomeDesc: "You're on the list for early access and exclusive drops.",
                   newsletterAlreadyTitle: "Already subscribed",
                   newsletterAlreadyDesc: "This email is already on the list.",
+                  newsletterFailedTitle: "Subscription failed",
+                  newsletterFailedDesc: "Could not subscribe. Try again.",
                   designerClub: "Designer Club",
                   exclusiveAccess: "Exclusive Access Awaits",
                   exclusiveAccessDesc: "Early drops, limited editions, and personalized design consultation — reserved for members.",
                   join: "Join",
                   shipping: "Shipping",
                   returns: "Returns",
+                  heroImageAlt: "Minimalist living room",
+                  authImageAlt: "Interior design",
+                  brandSince: "Space Furniture — Est. 2025",
+                  craftsmanship: "Craftsmanship",
+                  copyright: "© {{year}} Space Furniture. All rights reserved.",
                 }
 };

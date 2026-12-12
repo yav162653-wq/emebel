@@ -13,7 +13,7 @@ export function StoryBanner() {
         <div className="aspect-[21/8] relative overflow-hidden">
           <motion.img
             src="https://images.unsplash.com/photo-1556228453-efd6c1ff04f6?auto=format&fit=crop&q=80&w=2000"
-            alt="Craftsmanship"
+            alt={t("landing.craftsmanship")}
             className="w-full h-full object-cover"
             whileInView={{ scale: 1 }}
             initial={{ scale: 1.1 }}
@@ -40,7 +40,7 @@ export function StoryBanner() {
                 initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }} transition={{ duration: 0.6, delay: 0.3 }}
               >
-                <Link href="/register">
+                <Link href="/register" className="inline-flex min-h-11 min-w-11 items-center">
                   <PremiumButton className="bg-white text-black hover:bg-white/90">
                     {t("landing.exploreCollection")} <ArrowRight className="ml-2 h-4 w-4" />
                   </PremiumButton>

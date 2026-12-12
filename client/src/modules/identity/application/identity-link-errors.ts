@@ -7,10 +7,12 @@ export type IdentityLinkErrorKey =
   | "identityLinkDenied"
   | "identityLinkInvalidOrExpired"
   | "identityLastMethod"
+  | "emailNotVerified"
   | "identityLinkError";
 
 export function getIdentityLinkErrorKey(error: unknown): IdentityLinkErrorKey {
   if (!(error instanceof ApiResponseError)) return "identityLinkError";
+  if (error.code === "AUTH_EMAIL_NOT_VERIFIED") return "emailNotVerified";
   if (error.status === 501 || error.code === "OTP_PROVIDER_NOT_IMPLEMENTED") {
     return "identityLinkDisabled";
   }

@@ -14,17 +14,29 @@ export type AdminTab =
   | "settings"
   | "storeSetup";
 
-const NAV_ITEMS: { id: AdminTab; label: string; icon: React.ElementType }[] = [
-  { id: "overview",  label: "Overview",  icon: BarChart3   },
-  { id: "products",  label: "Products",  icon: Package     },
-  { id: "inventory", label: "Inventory", icon: Boxes       },
-  { id: "customers", label: "Customers", icon: UserRound   },
-  { id: "orders",    label: "Orders",    icon: ShoppingBag },
-  { id: "staff",     label: "Staff",     icon: Shield      },
-  { id: "users",     label: "Users",     icon: Users       },
-  { id: "settings",  label: "Settings",  icon: Settings    },
-  { id: "storeSetup", label: "Store setup", icon: Store },
+const NAV_ITEMS: { id: AdminTab; icon: React.ElementType }[] = [
+  { id: "overview", icon: BarChart3 },
+  { id: "products", icon: Package },
+  { id: "inventory", icon: Boxes },
+  { id: "customers", icon: UserRound },
+  { id: "orders", icon: ShoppingBag },
+  { id: "staff", icon: Shield },
+  { id: "users", icon: Users },
+  { id: "settings", icon: Settings },
+  { id: "storeSetup", icon: Store },
 ];
+
+const NAV_LABEL_KEYS: Record<AdminTab, string> = {
+  overview: "admin.navOverview",
+  products: "admin.navProducts",
+  inventory: "admin.navInventory",
+  customers: "admin.navCustomers",
+  orders: "admin.navOrders",
+  staff: "admin.navStaff",
+  users: "admin.navUsers",
+  settings: "admin.navSettings",
+  storeSetup: "storeSetup.title",
+};
 
 const TAB_PERMISSIONS: Partial<Record<AdminTab, string>> = {
   overview: "stats.read",
@@ -63,13 +75,13 @@ export function AdminSidebar({ active, onSelect }: AdminSidebarProps) {
       <div className="flex items-center gap-2.5 px-5 h-16 border-b shrink-0">
         <span className="font-display text-xl font-bold tracking-tighter">SPACE.</span>
         <span className="px-1.5 py-0.5 rounded-full bg-accent/15 text-accent text-[9px] font-bold uppercase tracking-wider">
-          Admin
+          {t("common.admin")}
         </span>
       </div>
 
       {/* Navigation */}
       <nav className="flex-1 px-3 py-4 space-y-0.5">
-        {NAV_ITEMS.filter(({ id }) => visibleTabs.has(id)).map(({ id, label, icon: Icon }) => (
+        {NAV_ITEMS.filter(({ id }) => visibleTabs.has(id)).map(({ id, icon: Icon }) => (
           <button
             key={id}
             data-testid={`sidebar-nav-${id}`}
@@ -83,7 +95,7 @@ export function AdminSidebar({ active, onSelect }: AdminSidebarProps) {
           >
             <div className="flex items-center gap-2.5">
               <Icon className="h-4 w-4 shrink-0" />
-              {id === "storeSetup" ? t("storeSetup.title") : label}
+              {t(NAV_LABEL_KEYS[id])}
             </div>
             {active === id && <ChevronRight className="h-3.5 w-3.5 opacity-60" />}
           </button>
@@ -102,7 +114,7 @@ export function AdminSidebar({ active, onSelect }: AdminSidebarProps) {
           data-testid="button-admin-logout"
         >
           <LogOut className="h-4 w-4" />
-          Sign Out
+          {t("admin.signOut")}
         </button>
       </div>
     </aside>

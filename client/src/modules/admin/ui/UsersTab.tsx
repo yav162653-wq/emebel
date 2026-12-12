@@ -6,8 +6,10 @@ import { cn } from "@/lib/utils";
 import { Shield, User } from "lucide-react";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
 import { ListPagination } from "@/shared/components/ListPagination";
+import { useTranslation } from "react-i18next";
 
 export function UsersTab() {
+  const { t } = useTranslation()
   const [page, setPage] = useState(1);
   const pageSize = 25;
   const { data: userPage, isLoading, isError, refetch } = useAdminUsers(page, pageSize);
@@ -16,7 +18,7 @@ export function UsersTab() {
   if (isError) {
     return (
       <div className="space-y-6">
-        <h1 className="font-display text-3xl font-medium">Users</h1>
+        <h1 className="font-display text-3xl font-medium">{t("admin.users")}</h1>
         <QueryErrorState onRetry={refetch} className="py-16" />
       </div>
     );
@@ -25,10 +27,10 @@ export function UsersTab() {
     <div className="space-y-6">
       {/* Header */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-        <p className="text-xs font-mono uppercase tracking-widest text-accent mb-1">Access</p>
-        <h1 className="font-display text-3xl font-medium">Users</h1>
+        <p className="text-xs font-mono uppercase tracking-widest text-accent mb-1">{t("admin.access")}</p>
+        <h1 className="font-display text-3xl font-medium">{t("admin.users")}</h1>
         <p className="text-muted-foreground text-sm mt-1">
-          {isLoading ? "Loading…" : `${userPage?.total ?? 0} registered accounts`}
+          {isLoading ? t("admin.loading") : t("admin.registeredAccounts", { count: userPage?.total ?? 0 })}
         </p>
       </motion.div>
 
@@ -42,10 +44,10 @@ export function UsersTab() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-secondary/20">
-              <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider w-12">ID</th>
-              <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Name</th>
-              <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden sm:table-cell">Username</th>
-              <th className="text-right px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Role</th>
+              <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider w-12">{t("common.id")}</th>
+              <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">{t("admin.name")}</th>
+              <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden sm:table-cell">{t("admin.username")}</th>
+              <th className="text-right px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">{t("admin.role")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -96,8 +98,8 @@ export function UsersTab() {
                           : "bg-secondary text-muted-foreground"
                       )}>
                         {user.role !== "user"
-                          ? <><Shield className="h-2.5 w-2.5" /> {user.role}</>
-                          : <><User className="h-2.5 w-2.5" /> User</>
+                          ? <><Shield className="h-2.5 w-2.5" /> {user.role === "admin" ? t("admin.roleAdmin") : user.role}</>
+                          : <><User className="h-2.5 w-2.5" /> {t("admin.user")}</>
                         }
                       </span>
                     </td>
@@ -107,7 +109,7 @@ export function UsersTab() {
         </table>
 
         {!isLoading && users.length === 0 && (
-          <div className="py-16 text-center text-muted-foreground text-sm">No users found.</div>
+          <div className="py-16 text-center text-muted-foreground text-sm">{t("admin.noUsers")}</div>
         )}
       </motion.div>
       {!isLoading && userPage && (

@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import i18n from "@/lib/i18n";
 import {
   fetchAdminInventory,
   fetchAdminLowStock,
@@ -33,6 +34,7 @@ describe("InventoryTab", () => {
   });
 
   it("shows inventory totals and the three stock tables", async () => {
+    await i18n.changeLanguage("en");
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });

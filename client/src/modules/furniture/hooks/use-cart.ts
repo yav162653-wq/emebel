@@ -8,10 +8,12 @@ import {
   updateCartItem,
 } from "@/api/cart";
 import { useToast } from "@/hooks/use-toast";
+import { useTranslation } from "react-i18next";
 
 export function useCart() {
   const { isAuthenticated } = useAuth();
   const { toast } = useToast();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const queryKey = [api.cart.list.path];
 
@@ -25,10 +27,10 @@ export function useCart() {
     mutationFn: addCartItem,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey });
-      toast({ title: "Added to Cart", description: "Item successfully added." });
+      toast({ title: t("cart.addedToCart"), description: t("cart.itemAdded") });
     },
     onError: () => {
-      toast({ variant: "destructive", title: "Error", description: "Could not add item. Please log in." });
+      toast({ variant: "destructive", title: t("common.error"), description: t("cart.addItemFailed") });
     },
   });
 
@@ -38,7 +40,7 @@ export function useCart() {
       queryClient.invalidateQueries({ queryKey });
     },
     onError: () => {
-      toast({ variant: "destructive", title: "Error", description: "Could not update quantity." });
+      toast({ variant: "destructive", title: t("common.error"), description: t("cart.updateQuantityFailed") });
     },
   });
 
@@ -46,7 +48,7 @@ export function useCart() {
     mutationFn: removeCartItem,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey });
-      toast({ description: "Item removed from cart" });
+      toast({ description: t("cart.itemRemoved") });
     },
   });
 

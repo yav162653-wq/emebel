@@ -22,6 +22,7 @@ import { CreateProductDialog } from "./CreateProductDialog";
 import { EditProductDialog } from "./EditProductDialog";
 import { formatMoney } from "@shared/currency";
 import { PRODUCT_CATEGORIES } from "@shared/routes";
+import { useTranslation } from "react-i18next";
 
 function StockEditor({
   product,
@@ -32,6 +33,7 @@ function StockEditor({
   onSave: (id: number, stock: number) => void;
   isPending: boolean;
 }) {
+  const { t } = useTranslation()
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(String(product.stock));
 
@@ -50,6 +52,7 @@ function StockEditor({
           onClick={() => { setValue(String(product.stock)); setEditing(true); }}
           className="p-1 rounded-sm text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors opacity-0 group-hover:opacity-100"
           data-testid={`button-edit-stock-${product.id}`}
+          aria-label={t("admin.editStockFor", { name: product.name })}
         >
           <Pencil className="h-3 w-3" />
         </button>
@@ -77,12 +80,14 @@ function StockEditor({
         }}
         className="p-1 rounded-sm text-green-600 hover:bg-green-100 dark:hover:bg-green-900/30 transition-colors"
         data-testid={`button-save-stock-${product.id}`}
+        aria-label={t("common.save")}
       >
         <Check className="h-3.5 w-3.5" />
       </button>
       <button
         onClick={() => setEditing(false)}
         className="p-1 rounded-sm text-muted-foreground hover:bg-secondary/50 transition-colors"
+        aria-label={t("common.cancel")}
       >
         <X className="h-3.5 w-3.5" />
       </button>
@@ -93,6 +98,7 @@ function StockEditor({
 const CATEGORIES = ["All", ...PRODUCT_CATEGORIES];
 
 export function ProductsTab() {
+  const { t } = useTranslation()
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -119,7 +125,7 @@ export function ProductsTab() {
   if (isError) {
     return (
       <div className="space-y-6">
-        <h1 className="font-display text-3xl font-medium">Products</h1>
+        <h1 className="font-display text-3xl font-medium">{t("admin.products")}</h1>
         <QueryErrorState onRetry={refetch} className="py-16" />
       </div>
     );
@@ -134,15 +140,15 @@ export function ProductsTab() {
         className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
       >
         <div>
-          <p className="text-xs font-mono uppercase tracking-widest text-accent mb-1">Catalog</p>
-          <h1 className="font-display text-3xl font-medium">Products</h1>
+          <p className="text-xs font-mono uppercase tracking-widest text-accent mb-1">{t("admin.catalog")}</p>
+          <h1 className="font-display text-3xl font-medium">{t("admin.products")}</h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Manage {total ?? 0} matching products — edit complete product details.
+            {t("admin.manageProducts", { count: total ?? 0 })}
           </p>
         </div>
         <Button onClick={() => setCreateDialogOpen(true)} data-testid="button-add-product">
           <Plus className="h-4 w-4" />
-          Add Product
+          {t("admin.addProductButton")}
         </Button>
       </motion.div>
       <CreateProductDialog open={createDialogOpen} onOpenChange={setCreateDialogOpen} />
@@ -159,7 +165,7 @@ export function ProductsTab() {
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
           <Input
-            placeholder="Search products…"
+            placeholder={t("admin.searchProducts")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-9 h-9"
@@ -179,7 +185,7 @@ export function ProductsTab() {
                   : "bg-secondary/50 text-muted-foreground hover:bg-secondary hover:text-foreground"
               )}
             >
-              {cat}
+              {cat === "All" ? t("nav.all") : t(`nav.${cat.toLowerCase()}`)}
             </button>
           ))}
         </div>
@@ -197,14 +203,14 @@ export function ProductsTab() {
             <thead>
               <tr className="border-b border-border bg-secondary/20">
                 <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider w-12">#</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Product</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden md:table-cell">Category</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden xl:table-cell">Material</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden xl:table-cell">Origin</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden 2xl:table-cell">Colors</th>
-                <th className="text-right px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Price</th>
-                <th className="text-right px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Stock</th>
-                <th className="text-right px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Actions</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">{t("admin.product")}</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden md:table-cell">{t("admin.category")}</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden xl:table-cell">{t("admin.materialColumn")}</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden xl:table-cell">{t("admin.originColumn")}</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden 2xl:table-cell">{t("admin.colors")}</th>
+                <th className="text-right px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">{t("admin.price")}</th>
+                <th className="text-right px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">{t("admin.stock")}</th>
+                <th className="text-right px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">{t("admin.actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -243,7 +249,7 @@ export function ProductsTab() {
                           </div>
                           <div className="min-w-0">
                             <span className="font-medium text-sm truncate block max-w-[180px]" data-testid={`text-admin-product-name-${product.id}`}>{product.name}</span>
-                            <span className="text-[11px] text-muted-foreground font-mono">{product.warranty} warranty</span>
+                            <span className="text-[11px] text-muted-foreground font-mono">{t("admin.productWarranty", { warranty: product.warranty })}</span>
                           </div>
                         </div>
                       </td>
@@ -282,7 +288,7 @@ export function ProductsTab() {
                           type="button"
                           variant="ghost"
                           size="icon"
-                          aria-label={`Edit ${product.name}`}
+                          aria-label={t("admin.editNamedProduct", { name: product.name })}
                           data-testid={`button-edit-product-${product.id}`}
                           onClick={() => setProductToEdit(product)}
                         >
@@ -292,7 +298,7 @@ export function ProductsTab() {
                           type="button"
                           variant="ghost"
                           size="icon"
-                          aria-label={`Delete ${product.name}`}
+                          aria-label={t("admin.deleteNamedProduct", { name: product.name })}
                           data-testid={`button-delete-product-${product.id}`}
                           onClick={() => setProductToDelete(product)}
                         >
@@ -306,7 +312,7 @@ export function ProductsTab() {
 
           {!isLoading && productItems.length === 0 && (
             <div className="py-16 text-center text-muted-foreground text-sm">
-              No products match your filters.
+              {t("admin.noProductsMatch")}
             </div>
           )}
         </div>
@@ -319,7 +325,7 @@ export function ProductsTab() {
             disabled={isFetchingNextPage}
             data-testid="button-load-more-admin-products"
           >
-            {isFetchingNextPage ? "Loading…" : "Load more products"}
+            {isFetchingNextPage ? t("admin.loading") : t("admin.loadMoreProducts")}
           </Button>
         </div>
       )}
@@ -331,15 +337,15 @@ export function ProductsTab() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete product?</AlertDialogTitle>
+            <AlertDialogTitle>{t("admin.deleteProductConfirm")}</AlertDialogTitle>
             <AlertDialogDescription>
               {productToDelete
-                ? `${productToDelete.name} will be removed from the storefront and checkout. Existing orders and reviews will be kept.`
+                ? t("admin.deleteProductDescription", { name: productToDelete.name })
                 : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={archiveProduct.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={archiveProduct.isPending}>{t("common.cancel")}</AlertDialogCancel>
             <Button
               type="button"
               variant="destructive"
@@ -352,7 +358,7 @@ export function ProductsTab() {
                 });
               }}
             >
-              {archiveProduct.isPending ? "Deleting…" : "Delete product"}
+              {archiveProduct.isPending ? t("admin.deleting") : t("admin.deleteProduct")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

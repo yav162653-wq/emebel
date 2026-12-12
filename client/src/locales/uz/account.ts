@@ -113,5 +113,7 @@ export default {
               unlinkIdentityConfirmTitle: "Kirish usuli uzilsinmi?",
               unlinkIdentityConfirmDescription: "{{provider}} ushbu akkauntdan olib tashlanadi va u orqali kirish imkoni bo‘lmaydi.",
               cancel: "Bekor qilish",
+              emailPlaceholder: "you@example.com",
+              updatedField: "{{field}} yangilandi.",
             }
 };

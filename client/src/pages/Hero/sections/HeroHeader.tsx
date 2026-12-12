@@ -150,7 +150,7 @@ export function HeroHeader() {
               variant="ghost" size="icon"
               data-testid="button-theme-toggle"
               onClick={toggleTheme}
-              aria-label="Toggle theme"
+              aria-label={theme === "dark" ? t("common.switchToLightTheme") : t("common.switchToDarkTheme")}
             >
               <AnimatePresence mode="wait" initial={false}>
                 {theme === "dark" ? (
@@ -180,7 +180,7 @@ export function HeroHeader() {
                 size="icon"
                 className="relative"
                 data-testid="button-wishlist-nav"
-                aria-label="Wishlist"
+                aria-label={t("nav.wishlist")}
               >
                 <Heart className="h-5 w-5" />
                 <AnimatePresence>
@@ -200,7 +200,7 @@ export function HeroHeader() {
             <PremiumButton
               variant="ghost" size="icon" className="relative"
               data-testid="button-cart"
-              aria-label={`Cart with ${cartCount} items`}
+              aria-label={t("cart.items", { count: cartCount })}
               onClick={() => setCartDrawerOpen(true)}
             >
               <ShoppingBag className="h-5 w-5" />
@@ -223,7 +223,7 @@ export function HeroHeader() {
                   variant="ghost"
                   size="icon"
                   data-testid="button-user-menu"
-                  aria-label="Open user menu"
+                  aria-label={t("common.openUserMenu")}
                 >
                   <User className="h-5 w-5" />
                 </PremiumButton>

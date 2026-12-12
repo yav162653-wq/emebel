@@ -157,12 +157,13 @@ export function CartDrawer() {
                           {item.product.name}
                         </p>
                       </Link>
-                      <p className="text-xs text-muted-foreground">{item.product.category}</p>
+                      <p className="text-xs text-muted-foreground">{t(`nav.${item.product.category.toLowerCase()}`)}</p>
 
                       <div className="flex items-center justify-between mt-auto">
                         <div className="flex items-center border border-border rounded-sm">
                           <button
                             data-testid={`button-decrease-${item.id}`}
+                            aria-label={t("cart.decreaseQuantity", { name: item.product.name })}
                             disabled={isUpdating}
                             className="h-7 w-7 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors disabled:opacity-40"
                             onClick={() => {
@@ -180,6 +181,7 @@ export function CartDrawer() {
                           </span>
                           <button
                             data-testid={`button-increase-${item.id}`}
+                            aria-label={t("cart.increaseQuantity", { name: item.product.name })}
                             disabled={isUpdating}
                             className="h-7 w-7 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors disabled:opacity-40"
                             onClick={() => updateQuantity({ id: item.id, quantity: item.quantity + 1 })}
@@ -197,6 +199,7 @@ export function CartDrawer() {
                     <button
                       data-testid={`button-remove-${item.id}`}
                       onClick={() => removeFromCart(item.id)}
+                      aria-label={t("cart.removeItem", { name: item.product.name })}
                       className="shrink-0 self-start p-1 rounded-sm text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
                     >
                       <X className="h-4 w-4" />
@@ -213,12 +216,12 @@ export function CartDrawer() {
           <div className="shrink-0 border-t p-6 space-y-4">
             {hasMixedCurrencies && (
               <p role="alert" className="text-sm text-destructive">
-                Products in different currencies cannot be checked out together.
+                {t("checkout.currencyMismatch")}
               </p>
             )}
             {!hasMixedCurrencies && !canCheckout && (
               <p role="alert" className="text-sm text-destructive">
-                Checkout is currently available for USD products only.
+                {t("checkout.currencyUnavailable")}
               </p>
             )}
             <div className="space-y-2">

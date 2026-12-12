@@ -35,8 +35,8 @@ export default function Login() {
     && import.meta.env.VITE_ENABLE_DEMO_DATA === "true";
 
   const loginSchema = z.object({
-    username: z.string().min(1, t("auth.username") + " is required"),
-    password: z.string().min(1, t("auth.password") + " is required"),
+    username: z.string().min(1, t("common.usernameRequired")),
+    password: z.string().min(1, t("common.passwordRequired")),
   });
 
   const form = useForm<z.infer<typeof loginSchema>>({
@@ -55,13 +55,13 @@ export default function Login() {
         <div className="absolute inset-0">
           <img
             src="https://images.unsplash.com/photo-1618220179428-22790b461013?auto=format&fit=crop&q=80&w=1200"
-            alt="Interior"
+            alt={t("landing.authImageAlt")}
             className="w-full h-full object-cover opacity-20"
           />
           <div className="absolute inset-0 bg-gradient-to-br from-primary/90 to-primary/60" />
         </div>
         <div className="relative z-10">
-          <Link href="/">
+          <Link href="/" className="inline-flex min-h-11 min-w-11 items-center">
             <span className="font-display text-3xl font-bold tracking-tighter cursor-pointer">SPACE.</span>
           </Link>
         </div>
@@ -87,7 +87,7 @@ export default function Login() {
       <div className="flex flex-col min-h-screen bg-background">
         {/* Top Bar */}
         <div className="flex items-center justify-between gap-2 p-3 sm:p-6 flex-wrap">
-          <Link href="/" className="lg:hidden">
+          <Link href="/" className="lg:hidden inline-flex min-h-11 min-w-11 items-center">
             <span className="font-display text-xl font-bold tracking-tighter">SPACE.</span>
           </Link>
           <div className="lg:ml-auto flex items-center gap-2 ml-auto">
@@ -103,7 +103,7 @@ export default function Login() {
             </button>
             <span className="text-sm text-muted-foreground">
               {t("auth.noAccount")}{" "}
-              <Link href="/register" className="font-semibold text-foreground hover:text-accent transition-colors">
+              <Link href="/register" className="inline-flex min-h-11 min-w-11 items-center font-semibold text-foreground hover:text-accent transition-colors">
                 {t("auth.signUp")}
               </Link>
             </span>
@@ -145,7 +145,7 @@ export default function Login() {
                             <Input
                               data-testid="input-username"
                               className="h-12 bg-secondary/30 border-border focus:border-primary/50 focus:ring-0 rounded-sm"
-                              placeholder="johndoe"
+                              placeholder={t("auth.usernamePlaceholder")}
                               autoComplete="username"
                               {...field}
                             />
@@ -227,7 +227,7 @@ export default function Login() {
                       type="email"
                       value={magicEmail}
                       onChange={(event) => setMagicEmail(event.target.value)}
-                      placeholder="you@example.com"
+                      placeholder={t("auth.emailPlaceholder")}
                       autoComplete="email"
                       className="h-11 bg-background border-border rounded-sm"
                     />
@@ -250,7 +250,7 @@ export default function Login() {
 
             {demoModeEnabled && (
               <p className="text-center text-xs text-muted-foreground">
-                Development demo mode enabled
+                {t("auth.developmentDemoMode")}
               </p>
             )}
           </motion.div>

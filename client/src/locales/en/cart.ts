@@ -13,5 +13,13 @@ export default {
           freeShippingProgress: "Add <b>{{amount}}</b> more for free shipping",
           items: "{{count}} item",
           items_plural: "{{count}} items",
+          addedToCart: "Added to cart",
+          itemAdded: "Item successfully added.",
+          addItemFailed: "Could not add item. Please sign in.",
+          updateQuantityFailed: "Could not update quantity.",
+          itemRemoved: "Item removed from cart",
+          removeItem: "Remove {{name}} from cart",
+          increaseQuantity: "Increase quantity of {{name}}",
+          decreaseQuantity: "Decrease quantity of {{name}}",
         }
 };
