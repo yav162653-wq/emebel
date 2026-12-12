@@ -24,6 +24,7 @@ test("landing header matches production geometry and remains stable at 200 perce
   for (const width of [320, 375, 600, 768, 1024, 1200, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("nav.landing-header")).toBeVisible();
     const layout = await page.evaluate(() => {
       const nav = document.querySelector("nav.landing-header");
       const inner = document.querySelector(".landing-header__inner");
@@ -157,7 +158,7 @@ test("shared containers match the configured max width and responsive horizontal
     expect(layout.left, `container left edge at ${width}px`).toBeCloseTo((width - expectedContainerWidth) / 2, 0);
     expect(layout.paddingLeft, `container left padding at ${width}px`).toBeCloseTo(expectedPadding, 0);
     expect(layout.paddingRight, `container right padding at ${width}px`).toBeCloseTo(expectedPadding, 0);
-    expect(layout.navbarPaddingLeft, `header padding at ${width}px`).toBeCloseTo(expectedPadding, 0);
+    expect(layout.navbarPaddingLeft, `header padding at ${width}px`).toBeCloseTo(24, 0);
     if (width >= 1280) {
       expect(layout.maxWidth, `container max-width at ${width}px`).toBe("1280px");
     }

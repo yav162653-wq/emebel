@@ -264,8 +264,10 @@
 @media (max-width: 1199px) {
   .landing-header .btn,
   .landing-header__icon-button {
+    width: 2.75rem !important;
     height: 2.75rem !important;
     min-height: 2.75rem !important;
+    min-width: 2.75rem !important;
   }
 }
 
