@@ -35,7 +35,7 @@ export function NewsletterSection() {
   });
 
   return (
-    <section className="py-32 px-6 bg-background text-center">
+    <section className="py-32 px-[var(--container-padding-x)] bg-background text-center">
       <div className="max-w-2xl mx-auto space-y-8">
         <motion.div
           initial={{ opacity: 0, y: 30 }}

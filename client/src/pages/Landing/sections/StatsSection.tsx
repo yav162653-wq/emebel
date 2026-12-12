@@ -19,7 +19,7 @@ export function StatsSection() {
   ];
 
   return (
-    <section className="py-20 px-6 bg-primary text-primary-foreground">
+    <section className="py-20 px-[var(--container-padding-x)] bg-primary text-primary-foreground">
       <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
         {dynamicStats.map((stat, i) => (
           <motion.div

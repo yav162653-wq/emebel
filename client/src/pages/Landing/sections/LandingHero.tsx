@@ -41,7 +41,7 @@ export function LandingHero() {
       </motion.div>
 
       <motion.div
-        className="relative z-20 max-w-5xl mx-auto px-6 text-center text-white"
+        className="relative z-20 max-w-5xl mx-auto px-[var(--container-padding-x)] text-center text-white"
         style={{ y: heroY }}
       >
         <motion.p

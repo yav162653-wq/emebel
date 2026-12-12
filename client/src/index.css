@@ -13,6 +13,8 @@
   --bp-expanded: 840px;
   --bp-large: 1200px;
   --bp-xl: 1600px;
+  --container-max-width: 80rem;
+  --container-padding-x: clamp(1rem, 2vw, 1.5rem);
 
   --type-9: clamp(0.5625rem, calc(0.54rem + 0.12vw), 0.625rem);
   --type-10: clamp(0.625rem, calc(0.58rem + 0.25vw), 0.6875rem);
