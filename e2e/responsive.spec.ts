@@ -120,6 +120,20 @@ test("product cards use a two-column square-image grid at 320px and clamp titles
         };
       }),
       overflow: document.body.scrollWidth > window.innerWidth,
+      overflowElements: Array.from(document.querySelectorAll<HTMLElement>("body *"))
+        .filter((element) => {
+          const rect = element.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0
+            && (rect.left < -1 || rect.right > window.innerWidth + 1);
+        })
+        .slice(0, 10)
+        .map((element) => ({
+          tag: element.tagName.toLowerCase(),
+          className: typeof element.className === "string" ? element.className : "",
+          text: element.textContent?.trim().slice(0, 40) ?? "",
+          left: Math.round(element.getBoundingClientRect().left),
+          right: Math.round(element.getBoundingClientRect().right),
+        })),
     };
   });
 
@@ -127,7 +141,10 @@ test("product cards use a two-column square-image grid at 320px and clamp titles
   expect(productLayout?.columns).toBe(2);
   expect(productLayout?.imageRatio).toBe("1 / 1");
   expect(productLayout?.imageObjectFit).toBe("cover");
-  expect(productLayout?.overflow).toBe(false);
+  expect(
+    productLayout?.overflow,
+    `Product grid overflows at 320px: ${JSON.stringify(productLayout?.overflowElements)}`,
+  ).toBe(false);
   expect(
     productLayout?.titles.every((title) => title.lineClamp === "2" && title.clampIsEffective),
     `Product titles should be visibly clamped to two lines: ${JSON.stringify(productLayout?.titles)}`,

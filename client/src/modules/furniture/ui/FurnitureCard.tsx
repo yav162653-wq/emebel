@@ -182,10 +182,10 @@ export function FurnitureCardView({
         {/* Product Info */}
         <div className="flex flex-col gap-1.5">
           <div className="flex justify-between items-start gap-2">
-            <Link href={`/product/${product.id}`}>
+            <Link href={`/product/${product.id}`} className="min-w-0 flex-1">
               <h3
                 data-testid={`text-product-name-${product.id}`}
-                className="product-card__title line-clamp-2 break-words overflow-hidden text-ellipsis font-display text-base font-medium tracking-tight text-[#15100b] hover:text-[#100b07] dark:text-[#e8d5c7] dark:hover:text-[#f1e4dc] transition-colors cursor-pointer leading-snug"
+                className="product-card__title w-full min-w-0 line-clamp-2 break-words overflow-hidden text-ellipsis font-display text-base font-medium tracking-tight text-[#15100b] hover:text-[#100b07] dark:text-[#e8d5c7] dark:hover:text-[#f1e4dc] transition-colors cursor-pointer leading-snug"
               >
                 {product.name}
               </h3>
