@@ -61,7 +61,7 @@ export default function Login() {
           <div className="absolute inset-0 bg-gradient-to-br from-primary/90 to-primary/60" />
         </div>
         <div className="relative z-10">
-          <Link href="/">
+          <Link href="/" className="inline-flex min-h-11 min-w-11 items-center">
             <span className="font-display text-3xl font-bold tracking-tighter cursor-pointer">SPACE.</span>
           </Link>
         </div>
