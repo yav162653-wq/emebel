@@ -1,7 +1,8 @@
-import { BarChart3, Boxes, ChevronRight, LogOut, Package, Settings, ShoppingBag, Shield, Store, UserRound, Users } from "lucide-react";
+import { BarChart3, Boxes, ChevronRight, FileText, LogOut, Package, Settings, ShoppingBag, Shield, Store, UserRound, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
+import { StoreBrandName } from "@/shared/components/StoreBrandName";
 
 export type AdminTab =
   | "overview"
@@ -12,7 +13,8 @@ export type AdminTab =
   | "staff"
   | "orders"
   | "settings"
-  | "storeSetup";
+  | "storeSetup"
+  | "siteContent";
 
 const NAV_ITEMS: { id: AdminTab; icon: React.ElementType }[] = [
   { id: "overview", icon: BarChart3 },
@@ -24,6 +26,7 @@ const NAV_ITEMS: { id: AdminTab; icon: React.ElementType }[] = [
   { id: "users", icon: Users },
   { id: "settings", icon: Settings },
   { id: "storeSetup", icon: Store },
+  { id: "siteContent", icon: FileText },
 ];
 
 const NAV_LABEL_KEYS: Record<AdminTab, string> = {
@@ -36,6 +39,7 @@ const NAV_LABEL_KEYS: Record<AdminTab, string> = {
   users: "admin.navUsers",
   settings: "admin.navSettings",
   storeSetup: "storeSetup.title",
+  siteContent: "siteContent.heading",
 };
 
 const TAB_PERMISSIONS: Partial<Record<AdminTab, string>> = {
@@ -47,6 +51,7 @@ const TAB_PERMISSIONS: Partial<Record<AdminTab, string>> = {
   staff: "staff.manage",
   orders: "order.read",
   storeSetup: "store.settings.manage",
+  siteContent: "store.settings.manage",
 };
 
 export function getVisibleAdminTabs(permissions: string[]): AdminTab[] {
@@ -73,7 +78,7 @@ export function AdminSidebar({ active, onSelect }: AdminSidebarProps) {
     <aside className="w-60 shrink-0 flex flex-col border-r bg-card h-screen sticky top-0">
       {/* Logo */}
       <div className="flex items-center gap-2.5 px-5 h-16 border-b shrink-0">
-        <span className="font-display text-xl font-bold tracking-tighter">SPACE.</span>
+        <span className="font-display text-xl font-bold tracking-tighter"><StoreBrandName /></span>
         <span className="px-1.5 py-0.5 rounded-full bg-accent/15 text-accent text-[length:var(--type-9)] font-bold uppercase tracking-wider">
           {t("common.admin")}
         </span>
@@ -87,7 +92,7 @@ export function AdminSidebar({ active, onSelect }: AdminSidebarProps) {
             data-testid={`sidebar-nav-${id}`}
             onClick={() => onSelect(id)}
             className={cn(
-              "w-full flex items-center justify-between px-3 py-2.5 rounded-sm text-sm transition-all group",
+              "w-full min-h-11 flex items-center justify-between px-3 py-2.5 rounded-sm text-sm transition-all group",
               active === id
                 ? "bg-accent/10 text-accent font-medium"
                 : "text-muted-foreground hover:text-foreground hover:bg-secondary/50"
@@ -110,7 +115,7 @@ export function AdminSidebar({ active, onSelect }: AdminSidebarProps) {
         </div>
         <button
           onClick={() => logout()}
-          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-sm text-sm text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+          className="w-full min-h-11 flex items-center gap-2.5 px-3 py-2 rounded-sm text-sm text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
           data-testid="button-admin-logout"
         >
           <LogOut className="h-4 w-4" />

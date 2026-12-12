@@ -42,6 +42,7 @@ export interface AdminServiceDependencies {
   passwordHasher: PasswordHasher;
   audit: AdminAuditPort;
   productMedia?: ProductMediaStorage;
+  getBaseCurrency?: () => Promise<string>;
 }
 
 function prismaErrorCode(error: unknown): string | undefined {
@@ -68,6 +69,7 @@ export function createAdminService({
   passwordHasher,
   audit,
   productMedia,
+  getBaseCurrency = async () => "UZS",
 }: AdminServiceDependencies) {
   return {
     getStats() {
@@ -195,9 +197,11 @@ export function createAdminService({
       data: CreateAdminProduct,
       context: AdminMutationContext,
     ) {
-      const { price, ...productData } = data;
+      const { price, currency: requestedCurrency, ...productData } = data;
+      const currency = requestedCurrency ?? await getBaseCurrency();
       const product = await repository.createProduct({
         ...productData,
+        currency,
         price,
       });
       audit({

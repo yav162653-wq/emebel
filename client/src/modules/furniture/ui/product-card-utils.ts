@@ -27,6 +27,8 @@ export function getCategoryTranslationKey(category: string): string | undefined 
       return "nav.outdoor";
     case "Decor":
       return "nav.decor";
+    case "Other":
+      return "nav.other";
     default:
       return undefined;
   }

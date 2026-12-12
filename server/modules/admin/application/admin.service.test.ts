@@ -156,7 +156,7 @@ const defaultPasswordHasher: PasswordHasher = {
 
 function createAdminService(
   dependencies: Pick<AdminServiceDependencies, "repository" | "audit">
-    & Partial<Pick<AdminServiceDependencies, "staffRepository" | "passwordHasher">>,
+    & Partial<Pick<AdminServiceDependencies, "staffRepository" | "passwordHasher" | "getBaseCurrency">>,
 ) {
   return createAdminServiceImplementation({
     ...dependencies,
@@ -375,6 +375,33 @@ test("admin product creation maps price cents and audits the created product", a
     requestId: "req-create",
     productId: created.id,
   }]);
+});
+
+test("admin product creation uses the configured store currency when none is supplied", async () => {
+  const createInputs: ProductCreate[] = [];
+  const service = createAdminService({
+    repository: createRepository({
+      async createProduct(data) {
+        createInputs.push(data);
+        return { ...product, ...data };
+      },
+    }),
+    audit: () => undefined,
+    getBaseCurrency: async () => "RUB",
+  });
+
+  await service.createProduct({
+    name: "Configured chair",
+    description: "",
+    price: 12500,
+    category: "Other",
+    image: "",
+    stock: 0,
+  }, { actorId: 42 });
+
+  assert.equal(createInputs[0]?.currency, "RUB");
+  assert.equal(createInputs[0]?.category, "Other");
+  assert.equal(createInputs[0]?.stock, 0);
 });
 
 test("admin product image upload creates a short-lived policy and promotes verified uploads", async () => {

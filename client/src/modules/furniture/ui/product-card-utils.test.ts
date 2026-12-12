@@ -12,6 +12,7 @@ describe("product card utilities", () => {
 
   it("maps known categories to translation keys", () => {
     expect(getCategoryTranslationKey("Seating")).toBe("nav.seating");
+    expect(getCategoryTranslationKey("Other")).toBe("nav.other");
   });
 
   it("falls back to an undefined key for unknown categories", () => {

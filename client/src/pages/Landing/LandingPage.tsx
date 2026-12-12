@@ -7,7 +7,7 @@ import { TestimonialsSection } from "./sections/TestimonialsSection";
 import { StoryBanner } from "./sections/StoryBanner";
 import { StatsSection } from "./sections/StatsSection";
 import { NewsletterSection } from "./sections/NewsletterSection";
-import { LandingFooter } from "./sections/LandingFooter";
+import { Footer } from "@/shared/components/Footer";
 
 export default function LandingPage() {
   return (
@@ -21,7 +21,7 @@ export default function LandingPage() {
       <StoryBanner />
       <StatsSection />
       <NewsletterSection />
-      <LandingFooter />
+      <Footer />
     </div>
   );
 }

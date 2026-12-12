@@ -37,7 +37,7 @@ export function FurnitureCardView({
 }: FurnitureCardViewProps) {
   const { t } = useTranslation();
   const [imgLoaded, setImgLoaded] = useState(false);
-  const [imgFailed, setImgFailed] = useState(false);
+  const [imgFailed, setImgFailed] = useState(!product.image);
   const cardRef = useRef<HTMLDivElement>(null);
 
   const formattedPrice = formatProductPrice(product.price, product.currency);

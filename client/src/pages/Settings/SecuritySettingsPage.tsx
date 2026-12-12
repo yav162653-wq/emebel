@@ -4,6 +4,7 @@ import { usePageTitle } from "@/hooks/use-page-title";
 import { Button } from "@/components/ui/button";
 import { LinkedAccountsSection } from "@/modules/identity/ui/LinkedAccountsSection";
 import { IdentityRecoverySection } from "@/modules/identity/ui/IdentityRecoverySection";
+import { StoreBrandName } from "@/shared/components/StoreBrandName";
 
 export default function SecuritySettingsPage() {
   const { t } = useTranslation();
@@ -16,7 +17,7 @@ export default function SecuritySettingsPage() {
           <Link href="/account" className="text-sm text-muted-foreground hover:text-foreground">
             {t("account.backToAccount")}
           </Link>
-          <span className="font-display text-xl font-bold tracking-tighter">SPACE.</span>
+          <span className="font-display text-xl font-bold tracking-tighter"><StoreBrandName /></span>
           <span className="w-24" aria-hidden="true" />
         </div>
       </header>

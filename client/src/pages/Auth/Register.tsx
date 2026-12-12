@@ -13,6 +13,7 @@ import { insertUserSchema } from "@shared/schema";
 import { motion } from "framer-motion";
 import { Moon, Sun } from "lucide-react";
 import { ExternalAuthButtons } from "@/shared/components/ExternalAuthButtons";
+import { StoreBrandName } from "@/shared/components/StoreBrandName";
 
 export default function Register() {
   const { t } = useTranslation();
@@ -51,7 +52,7 @@ export default function Register() {
         </div>
         <div className="relative z-10">
           <Link href="/" className="inline-flex min-h-11 min-w-11 items-center">
-            <span className="font-display text-3xl font-bold tracking-tighter cursor-pointer">SPACE.</span>
+            <span className="font-display text-3xl font-bold tracking-tighter cursor-pointer"><StoreBrandName /></span>
           </Link>
         </div>
         <div className="relative z-10 space-y-6">
@@ -79,7 +80,7 @@ export default function Register() {
         {/* Top Bar */}
         <div className="flex items-center justify-between p-6">
           <Link href="/" className="lg:hidden">
-            <span className="font-display text-xl font-bold tracking-tighter">SPACE.</span>
+            <span className="font-display text-xl font-bold tracking-tighter"><StoreBrandName /></span>
           </Link>
           <div className="lg:ml-auto flex items-center gap-2">
             <LanguageSwitcher />

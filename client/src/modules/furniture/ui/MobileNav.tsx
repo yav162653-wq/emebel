@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/sheet";
 import { Separator } from "@/components/ui/separator";
 import { LanguageSwitcher } from "@/shared/components/LanguageSwitcher";
+import { StoreBrandName } from "@/shared/components/StoreBrandName";
 import { Link } from "wouter";
 import { Heart, LayoutDashboard, LogOut, Moon, Sun, User } from "lucide-react";
 
@@ -28,7 +29,7 @@ export function MobileNav() {
       <SheetContent side="left" className="w-72 flex flex-col p-0 gap-0">
         <SheetHeader className="px-6 py-5 border-b">
           <SheetTitle className="font-display text-xl font-bold tracking-tighter text-left">
-            SPACE.
+            <StoreBrandName />
           </SheetTitle>
           <SheetDescription className="sr-only">
             {t("common.mobileNavigationDescription")}
@@ -62,7 +63,7 @@ export function MobileNav() {
               <button
                 key={cat}
                 onClick={() => handleCategory(cat)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-sm text-sm font-medium transition-colors ${
+                className={`w-full min-h-11 flex items-center gap-3 px-3 py-2.5 rounded-sm text-sm font-medium transition-colors ${
                   activeCategory === cat
                     ? "bg-primary text-primary-foreground"
                     : "text-foreground hover:bg-secondary/60"
@@ -80,20 +81,20 @@ export function MobileNav() {
               {t("account.title")}
             </p>
             <Link href="/account" onClick={() => setMobileNavOpen(false)}>
-              <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-sm text-sm font-medium text-foreground hover:bg-secondary/60 transition-colors">
+              <button className="w-full min-h-11 flex items-center gap-3 px-3 py-2.5 rounded-sm text-sm font-medium text-foreground hover:bg-secondary/60 transition-colors">
                 <User className="h-4 w-4" />
                 {t("nav.myAccount")}
               </button>
             </Link>
             <Link href="/wishlist" onClick={() => setMobileNavOpen(false)}>
-              <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-sm text-sm font-medium text-foreground hover:bg-secondary/60 transition-colors">
+              <button className="w-full min-h-11 flex items-center gap-3 px-3 py-2.5 rounded-sm text-sm font-medium text-foreground hover:bg-secondary/60 transition-colors">
                 <Heart className="h-4 w-4" />
                 {t("nav.wishlist")}
               </button>
             </Link>
             {(user?.permissions.length ?? 0) > 0 && (
               <Link href="/admin" onClick={() => setMobileNavOpen(false)}>
-                <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-sm text-sm font-medium text-foreground hover:bg-secondary/60 transition-colors">
+                <button className="w-full min-h-11 flex items-center gap-3 px-3 py-2.5 rounded-sm text-sm font-medium text-foreground hover:bg-secondary/60 transition-colors">
                   <LayoutDashboard className="h-4 w-4" />
                   {t("nav.adminDashboard")}
                 </button>
@@ -109,14 +110,14 @@ export function MobileNav() {
           </div>
           <button
             onClick={toggleTheme}
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-sm text-sm font-medium text-foreground hover:bg-secondary/60 transition-colors"
+            className="w-full min-h-11 flex items-center gap-3 px-3 py-2.5 rounded-sm text-sm font-medium text-foreground hover:bg-secondary/60 transition-colors"
           >
             {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             {theme === "dark" ? t("common.lightMode") : t("common.darkMode")}
           </button>
           <button
             onClick={() => { logout(); setMobileNavOpen(false); }}
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-sm text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors"
+            className="w-full min-h-11 flex items-center gap-3 px-3 py-2.5 rounded-sm text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors"
           >
             <LogOut className="h-4 w-4" />
             {t("nav.logout")}

@@ -15,6 +15,7 @@ const EMPTY_SETTINGS: StoreSettings = {
   businessAddress: null,
   deliveryInstructions: null,
   paymentInstructions: null,
+  footerConfig: null,
   setupCompletedAt: null,
 };
 
@@ -27,6 +28,7 @@ function publicFields(settings: StoreSettings): PublicStoreSettings {
     businessAddress: settings.businessAddress,
     deliveryInstructions: settings.deliveryInstructions,
     paymentInstructions: settings.paymentInstructions,
+    footerConfig: settings.footerConfig,
   };
 }
 

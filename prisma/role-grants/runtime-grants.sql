@@ -11,6 +11,9 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.otp_challenges TO emebel_app;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.identity_recovery_requests TO emebel_app;
 GRANT SELECT, INSERT ON TABLE public.identity_audit_logs TO emebel_app;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.store_settings TO emebel_app;
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON TABLE public.site_pages, public.site_page_translations
+TO emebel_app;
 
 GRANT SELECT, INSERT, UPDATE, DELETE
 ON TABLE public.auth_tokens, public.external_auth_transactions, public.session
@@ -42,6 +45,8 @@ ON SEQUENCE public.users_id_seq,
             public.orders_id_seq,
             public.cart_items_id_seq,
             public.products_id_seq,
+            public.site_pages_id_seq,
+            public.site_page_translations_id_seq,
             public.reviews_id_seq,
             public.wishlists_id_seq,
             public.identity_audit_logs_id_seq,

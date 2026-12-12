@@ -126,11 +126,10 @@ export function CreateProductDialog({
               <select
                 id="admin-product-category"
                 name="category"
-                required
-                defaultValue=""
+                defaultValue="Other"
                 className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <option value="" disabled>{t("admin.selectCategory")}</option>
+                <option value="">{t("admin.selectCategory")}</option>
                 {PRODUCT_CATEGORIES.map((category) => (
                   <option key={category} value={category}>{t(`nav.${category.toLowerCase()}`)}</option>
                 ))}
@@ -142,7 +141,6 @@ export function CreateProductDialog({
             <Textarea
               id="admin-product-description"
               name="description"
-              required
               maxLength={2000}
               rows={3}
             />
@@ -185,13 +183,13 @@ export function CreateProductDialog({
                 type="number"
                 min={0}
                 step={1}
-                required
+                defaultValue={0}
               />
             </div>
           </div>
           <div className="space-y-2">
             <Label htmlFor="admin-product-image">{t("admin.imageUrl")}</Label>
-            <Input id="admin-product-image" name="image" type="url" required />
+            <Input id="admin-product-image" name="image" type="url" />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">

@@ -1,3 +1,16 @@
+export interface StoreFooterConfig {
+  sections: {
+    links: boolean;
+    contact: boolean;
+    social: boolean;
+  };
+  socialLinks: {
+    instagram: string;
+    telegram: string;
+    facebook: string;
+  };
+}
+
 export interface StoreSettings {
   baseCurrency: string;
   storeName: string | null;
@@ -6,6 +19,7 @@ export interface StoreSettings {
   businessAddress: string | null;
   deliveryInstructions: string | null;
   paymentInstructions: string | null;
+  footerConfig: StoreFooterConfig | null;
   setupCompletedAt: Date | null;
 }
 
@@ -17,6 +31,7 @@ export interface StoreSettingsFormData {
   businessAddress: string;
   deliveryInstructions: string;
   paymentInstructions: string;
+  footerConfig?: StoreFooterConfig;
 }
 
 export interface StoreSettingsUpdate {
@@ -27,6 +42,7 @@ export interface StoreSettingsUpdate {
   businessAddress: string | null;
   deliveryInstructions: string | null;
   paymentInstructions: string | null;
+  footerConfig?: StoreFooterConfig;
 }
 
 export interface PublicStoreSettings {
@@ -37,6 +53,7 @@ export interface PublicStoreSettings {
   businessAddress: string | null;
   deliveryInstructions: string | null;
   paymentInstructions: string | null;
+  footerConfig: StoreFooterConfig | null;
 }
 
 export interface AdminStoreSettings extends StoreSettings {

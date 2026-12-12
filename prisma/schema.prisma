@@ -268,11 +268,39 @@ model StoreSettings {
   businessAddress      String?
   deliveryInstructions String?
   paymentInstructions  String?
+  footerConfig         Json?
   setupCompletedAt     DateTime?
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
   @@map("store_settings")
+}
+
+model SitePage {
+  id            Int                    @id @default(autoincrement())
+  slug          String                 @unique @db.VarChar(96)
+  publishedAt   DateTime?
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+  translations  SitePageTranslation[]
+
+  @@map("site_pages")
+}
+
+model SitePageTranslation {
+  id              Int      @id @default(autoincrement())
+  pageId          Int
+  locale          String   @db.VarChar(2)
+  title           String   @default("") @db.VarChar(200)
+  content         String   @default("") @db.Text
+  imageUrl        String?
+  seoTitle        String?  @db.VarChar(200)
+  seoDescription  String?  @db.VarChar(300)
+  page            SitePage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@unique([pageId, locale])
+  @@index([locale])
+  @@map("site_page_translations")
 }
 
 model AuthToken {
@@ -329,11 +357,11 @@ model Product {
   image        String
   stock        Int                   @default(0)
   archivedAt   DateTime?
-  material     String                @default("Premium Grade")
+  material      String                @default("")
   materials    String[]              @default([])
-  warranty     String                @default("Lifetime")
-  origin       String                @default("Studio Crafted")
-  assembly     String                @default("White Glove")
+  warranty      String                @default("")
+  origin        String                @default("")
+  assembly      String                @default("")
   colors       String[]              @default([])
   images       ProductImage[]
   imageCleanup ProductImageCleanup[]

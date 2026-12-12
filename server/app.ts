@@ -37,6 +37,10 @@ import { healthRouter } from "./modules/health/health.composition";
 import { metricsRouter } from "./modules/metrics/metrics.composition";
 import { productMediaReadRouter } from "./modules/product-media/product-media.composition";
 import {
+  adminSitePagesRouter,
+  publicSitePagesRouter,
+} from "./modules/site-content/site-content.composition";
+import {
   externalAuthService,
   identitySessionService,
   identityAppOrigin,
@@ -113,7 +117,7 @@ export function createApp() {
   );
 
   // ── Body Parsing ──────────────────────────────────────────────────────
-  app.use(express.json({ limit: "10kb" }));
+  app.use(express.json({ limit: "64kb" }));
   app.use(express.urlencoded({ extended: false, limit: "10kb" }));
 
   // Liveness/readiness must remain reachable when the session store is down.
@@ -157,6 +161,7 @@ export function createApp() {
   // ── API Routes ────────────────────────────────────────────────────────
   app.use("/api/product-media", productMediaReadRouter);
   app.use("/api/store", createPublicStoreSettingsRouter(storeSettingsService));
+  app.use("/api/pages", publicSitePagesRouter);
   app.use(
     "/api/auth",
     createIdentityRouter({
@@ -169,6 +174,7 @@ export function createApp() {
   );
   app.use("/api/identity", createIdentityLinkRouter({ identityService, otpService }));
   app.use("/api/admin", createAdminStoreSettingsRouter(storeSettingsService));
+  app.use("/api/admin", adminSitePagesRouter);
   app.use(
     "/api/identity/recovery",
     createIdentityRecoveryRouter(identityRecoveryService),

@@ -72,11 +72,13 @@ export function FeaturedProductsSection() {
                 >
                   <Link href="/register">
                     <div className="product-card__image relative aspect-square overflow-hidden rounded-sm bg-secondary/20 mb-4">
-                      <img
-                        src={item.image}
-                        alt={item.name}
-                        className="w-full h-full object-cover group-hover:scale-[1.06] transition-transform duration-700 ease-out"
-                      />
+                      {item.image && (
+                        <img
+                          src={item.image}
+                          alt={item.name}
+                          className="w-full h-full object-cover group-hover:scale-[1.06] transition-transform duration-700 ease-out"
+                        />
+                      )}
                       <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
                       <div className="absolute top-3 left-3">
                         <span className="inline-flex items-center rounded-full bg-background/90 backdrop-blur-sm px-2.5 py-0.5 text-[length:var(--type-10)] font-bold uppercase tracking-wider">

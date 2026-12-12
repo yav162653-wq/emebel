@@ -13,6 +13,7 @@ import { createShopifyCheckout } from "@/api/commerce";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StorefrontStoreInfo } from "@/modules/store-settings/ui/StorefrontStoreInfo";
+import { StoreBrandName } from "@/shared/components/StoreBrandName";
 import { formatMoney, SHOPIFY_CHECKOUT_CURRENCY } from "@shared/currency";
 
 type Step = "cart" | "shipping" | "payment";
@@ -109,7 +110,7 @@ export default function CheckoutPage() {
               <ArrowLeft className="h-4 w-4" /> {t("checkout.backToShop")}
             </button>
           </Link>
-          <span className="font-display text-xl font-bold tracking-tighter">SPACE.</span>
+          <span className="font-display text-xl font-bold tracking-tighter"><StoreBrandName /></span>
           <div className="w-24" />
         </div>
       </header>
