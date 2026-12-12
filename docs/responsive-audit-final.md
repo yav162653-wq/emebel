@@ -1,8 +1,8 @@
 # Final responsive typography audit
 
 Audit date: 2026-12-12
-Audited PR revision: `842095e9ff9a5b19358eb1b223e76e7b8655890d`
-Merge/deploy revision: `2db73c9646e8500c3b740033b48272648c98f15c`
+Audited PR revision: `3e66c77be97e24f6c5b212b35cae4a1739b749be`
+Merge/deploy revision: `4a2bead17a7b437e0d3614261e920df9af49b3d9`
 
 ## Typography
 
@@ -57,25 +57,30 @@ interactive targets were at least 44 by 44 CSS pixels. The 320px product-grid
 test confirmed two columns, square cover imagery, and two-line card titles.
 The long-button-label truncation test also passed.
 
-On staging, `/`, `/login`, `/register`, and `/admin/products` returned HTTP 200
-and had no horizontal overflow at all seven widths. The protected admin page
-was checked unauthenticated, so this does not certify its authenticated
-dashboard layout. At 320px, switching among English, Uzbek, and Russian kept
-all four routes overflow-free (12 locale/route checks).
-
-The live 320px homepage featured-product grid computed to two columns
-(`124.4px 124.4px`) and displayed three product titles. The protected `/shop`
-grid was independently confirmed by the post-merge Playwright test against the
-same deployed revision.
+On the current staging deployment, a read-only Playwright sweep checked 11
+routes at 320, 375, 600, 768, 1024, 1200, and 1440px in English, Uzbek, and
+Russian (231 route/width combinations). No horizontal overflow or undersized
+interactive targets were found. Unauthenticated `/shop` redirects to `/login`,
+so this sweep does not certify authenticated shop or admin content. A shared
+browser briefly displayed the authenticated Uzbek `/shop` view and its
+products, but a reload redirected to
+`/login`; the authenticated `/admin/products` layout was not verified. The
+header regression and 320px two-column product grid tests passed in the
+post-merge CI E2E suite, but were not exercised in an authenticated browser
+against staging.
 
 ## Deployment status
 
 PR #63 was squash-merged as `2db73c9646e8500c3b740033b48272648c98f15c`.
-Post-merge CI passed, followed by guarded staging deployment run
-`48984942226`. Deployment reported `DEPLOYED_LIVE_SHA` equal to the merge SHA.
-The deployment workflow smoke passed health, readiness, catalog, login, session,
-and logout checks; independent requests to `/api/health`, `/api/ready`, and
-`/api/products?limit=1` each returned HTTP 200.
+The follow-up package was delivered in PR #64 and squash-merged as
+`4a2bead17a7b437e0d3614261e920df9af49b3d9`. Two approvals were recorded and
+all PR and post-merge CI checks passed, including the 16-test Playwright suite.
+Guarded staging deployment run `49005021992` succeeded and reported
+`DEPLOYED_LIVE_SHA` equal to the merge SHA. The workflow smoke passed health,
+readiness, catalog, login, session, and logout checks; independent requests to
+`/api/health`, `/api/ready`, and `/api/products?limit=1` each returned HTTP 200.
+The read-only browser sweep covered 231 locale/route/width combinations with no
+horizontal overflow or undersized targets.
 
 The browser reported two existing homepage product images from
 `sofmebel.uz` blocked by the staging Content Security Policy `img-src`; that
@@ -145,9 +150,8 @@ typography tokens and 0 static font-size declarations), and product category
 defaults (4 tests). Prisma generation and schema validation passed without
 connecting to a database.
 
-The local Docker engine is unavailable, so the disposable-database Playwright
-suite and runtime-role migration integration test could not run here. The
-Playwright header regression test is present but has not run locally.
-Authenticated admin responsive verification, staging deployment, live SHA
-confirmation, and post-deploy smoke checks remain pending until CI is green
-and the required PR approvals are present. Production remains untouched.
+The local Docker engine is unavailable. The disposable-database E2E and
+runtime-role integration suites passed in GitHub CI, not locally.
+Authenticated admin responsive verification remains pending. All other listed
+PR, CI, staging deployment, live-SHA, and smoke-check requirements are
+complete. Production remains untouched.
