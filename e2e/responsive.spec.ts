@@ -56,6 +56,7 @@ test("landing header matches production geometry and remains stable at 200 perce
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "200%";
   });
+  await expect(page.locator("nav.landing-header")).toBeVisible();
   const scaled = await page.evaluate(() => {
     const nav = document.querySelector("nav.landing-header");
     const inner = document.querySelector(".landing-header__inner");
