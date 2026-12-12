@@ -111,14 +111,33 @@ The E2E suite now checks the container and landing header padding at 320, 375,
 600, 768, 1024, 1200, and 1440px. At widths through 1200px, padding is clamped
 to at least 16px and scales to 24px; at 1440px the container is capped at
 1280px. Local typecheck, lint, production build, responsive CSS audit, and
-`git diff --check` passed. The new Playwright regression test has not yet run
-in CI or against staging.
+`git diff --check` passed. PR #67 and its post-merge CI passed, including the
+new Playwright regression test.
 
 Authenticated `/admin/products` responsive verification remains incomplete:
-the current browser session has no authorized staging login. No credentials
-were requested or handled. The container change is not yet merged or deployed,
-so staging-after-fix measurements and the final 1440px parity confirmation are
-pending. Production remains unchanged.
+the available browser session is an unauthenticated shop session and redirects
+away from `/admin/products`. No credentials were requested or handled.
+
+PR #67 merged as `627230e1bdf1334408a0c74ce0d95fe84d70f3f5`. Guarded staging
+deployment run `49013606574` failed while pulling the immutable application
+image; the deployment script automatically restored the prior live SHA
+`4a2bead17a7b437e0d3614261e920df9af49b3d9`. The SSM command output reported:
+`no space left on device` while extracting the containerd layer under
+`/var/lib/containerd`. A read-only post-rollback check reported `/dev/root`
+77G total, 76G used, 1.3G available (99%); Docker reported 56 images, 76.56GB
+total, and 72.27GB reclaimable. The image inventory contained numerous older
+immutable staging tags with no container references. Production and staging
+containers were observed healthy; no production resources or data were
+changed.
+
+The staging image cache cleanup is pending in a follow-up PR. It is scoped to
+the exact staging ECR repository, protects the previous live image and target
+release tags, and skips images referenced by any container. It does not prune
+production tags, containers, or volumes. Until that follow-up passes CI and
+the guarded staging deployment succeeds, the expected 1440px geometry is
+verified only by the production build and CI, not by the live staging site.
+Authenticated admin and post-deploy responsive measurements remain pending.
+Production remains unchanged.
 
 ## Follow-up package: header, footer, pages, and optional products
 

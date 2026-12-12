@@ -125,6 +125,10 @@ fi
 sudo bash "$release_dir/script/deployment/preserve-staging-image.sh" \
   "$app_container" "$PREVIOUS_SHA" "$PREVIOUS_IMAGE_ID"
 
+current_step="removing unused images from the staging repository"
+sudo bash "$release_dir/script/deployment/cleanup-stale-staging-images.sh" \
+  "$STAGING_ECR_REPOSITORY_URI" "$PREVIOUS_IMAGE_ID" "$APP_IMAGE_TAG" "$MIGRATION_IMAGE_TAG"
+
 current_step="authenticating to the immutable ECR repository"
 registry="${STAGING_ECR_REPOSITORY_URI%%/*}"
 aws ecr get-login-password --region "$AWS_REGION" |
