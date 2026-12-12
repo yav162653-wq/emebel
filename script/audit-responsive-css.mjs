@@ -16,9 +16,21 @@ function listSourceFiles(directory) {
   });
 }
 
-for (const match of stylesheet.matchAll(/font-size\s*:\s*([^;}]+)/gi)) {
-  if (!match[1].includes("clamp(")) {
-    issues.push(`Static CSS font-size: ${match[1].trim()}`);
+const headerFontTokens = new Map(
+  Array.from(stylesheet.matchAll(/(--header-[\w-]*font-size)\s*:\s*([^;]+);/g), (match) => [
+    match[1],
+    match[2].trim(),
+  ]),
+);
+for (const match of stylesheet.matchAll(/(?:^|[;{])\s*font-size\s*:\s*([^;}]+)/gim)) {
+  const value = match[1].trim();
+  const headerToken = value.match(/var\((--header-[\w-]*font-size)\)/);
+  if (headerToken) {
+    if (!headerFontTokens.get(headerToken[1])?.includes("clamp(")) {
+      issues.push(`Static CSS font-size: ${value}`);
+    }
+  } else if (!value.includes("clamp(")) {
+    issues.push(`Static CSS font-size: ${value}`);
   }
 }
 
