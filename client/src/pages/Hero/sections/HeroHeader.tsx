@@ -50,8 +50,8 @@ export function HeroHeader() {
       const tag = (e.target as HTMLElement).tagName;
       if (e.key === "/" && tag !== "INPUT" && tag !== "TEXTAREA") {
         e.preventDefault();
-        if (window.innerWidth >= 768) {
-          searchRef.current?.focus();
+        if (searchRef.current?.offsetParent) {
+          searchRef.current.focus();
         } else {
           setSearchOpen(true);
           setTimeout(() => mobileSearchRef.current?.focus(), 50);
@@ -140,7 +140,7 @@ export function HeroHeader() {
           </div>
 
           {/* Center: Search Bar */}
-          <div className="hidden min-w-0 max-w-sm flex-1 md:block xl:max-w-48 2xl:max-w-sm">
+          <div className="hidden min-w-0 max-w-sm flex-1 lg:block xl:max-w-48 2xl:max-w-sm">
             <div className="relative group">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
               <input
@@ -166,7 +166,7 @@ export function HeroHeader() {
           {/* Right: Actions */}
           <div className="flex items-center gap-1 shrink-0">
             <PremiumButton
-              variant="ghost" size="icon" className="md:hidden"
+              variant="ghost" size="icon" className="lg:hidden"
               onClick={() => setSearchOpen(!searchOpen)}
               data-testid="button-mobile-search"
             >
@@ -319,7 +319,7 @@ export function HeroHeader() {
             <motion.div
               initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              className="border-t overflow-hidden md:hidden"
+              className="border-t overflow-hidden lg:hidden"
             >
               <div className="container py-3 relative">
                 <Search className="absolute left-8 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
