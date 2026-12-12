@@ -27,9 +27,9 @@ for (const locale of locales) {
     await expect(page.getByRole("heading").first()).toBeVisible();
 
     await page.goto("/checkout", { waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("heading", { name: locale.emptyCart })).toBeVisible();
+    await expect(page).toHaveURL(/\/login$/);
 
     await page.goto("/admin", { waitUntil: "domcontentloaded" });
-    await expect(page.getByText(locale.accessDenied).first()).toBeVisible();
+    await expect(page).toHaveURL(/\/login$/);
   });
 }
