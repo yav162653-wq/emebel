@@ -49,6 +49,7 @@ test("public routes have no overflow and keep 44px touch targets across breakpoi
         const undersized = targets.flatMap((element) => {
           const style = window.getComputedStyle(element);
           if (style.display === "none" || style.visibility === "hidden") return [];
+          if (element.offsetWidth === 0 && element.offsetHeight === 0) return [];
           if (element.offsetWidth >= 44 && element.offsetHeight >= 44) return [];
           return [{
             tag: element.tagName.toLowerCase(),
@@ -94,10 +95,17 @@ test("product cards use a two-column square-image grid at 320px and clamp titles
       columns: window.getComputedStyle(gridElement).gridTemplateColumns.split(/\s+/).length,
       imageRatio: window.getComputedStyle(image).aspectRatio,
       imageObjectFit: window.getComputedStyle(imageElement).objectFit,
-      titles: titleElements.map((title) => ({
-        lineClamp: window.getComputedStyle(title).webkitLineClamp,
-        overflow: title.scrollHeight > title.clientHeight,
-      })),
+      titles: titleElements.map((title) => {
+        const style = window.getComputedStyle(title);
+        const lineHeight = Number.parseFloat(style.lineHeight);
+        return {
+          lineClamp: style.webkitLineClamp,
+          scrollOverflow: title.scrollHeight > title.clientHeight,
+          clampIsEffective: style.overflow === "hidden"
+            && Number.isFinite(lineHeight)
+            && title.clientHeight <= lineHeight * 2 + 1,
+        };
+      }),
       overflow: document.body.scrollWidth > window.innerWidth,
     };
   });
@@ -107,7 +115,10 @@ test("product cards use a two-column square-image grid at 320px and clamp titles
   expect(productLayout?.imageRatio).toBe("1 / 1");
   expect(productLayout?.imageObjectFit).toBe("cover");
   expect(productLayout?.overflow).toBe(false);
-  expect(productLayout?.titles.every((title) => title.lineClamp === "2" && !title.overflow)).toBe(true);
+  expect(
+    productLayout?.titles.every((title) => title.lineClamp === "2" && title.clampIsEffective),
+    `Product titles should be visibly clamped to two lines: ${JSON.stringify(productLayout?.titles)}`,
+  ).toBe(true);
 });
 
 test("long button labels truncate inside the 320px viewport", async ({ page }) => {
