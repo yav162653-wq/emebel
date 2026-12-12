@@ -23,7 +23,11 @@ function createRepository({
       find: async () => savedSettings,
       save: async (input: StoreSettingsUpdate) => {
         savedInput = input;
-        savedSettings = { ...input, setupCompletedAt: savedSettings?.setupCompletedAt ?? null };
+        savedSettings = {
+          ...input,
+          footerConfig: input.footerConfig ?? savedSettings?.footerConfig ?? null,
+          setupCompletedAt: savedSettings?.setupCompletedAt ?? null,
+        };
         return savedSettings;
       },
       countProducts: async () => productCount,
@@ -49,6 +53,7 @@ test("public settings return only public profile fields and safe empty defaults"
     businessAddress: null,
     deliveryInstructions: null,
     paymentInstructions: null,
+    footerConfig: null,
   });
 });
 
@@ -99,6 +104,7 @@ test("setup completion records a timestamp once required details and a product e
       businessAddress: null,
       deliveryInstructions: null,
       paymentInstructions: null,
+      footerConfig: null,
       setupCompletedAt: null,
     },
     productCount: 1,

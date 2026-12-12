@@ -37,10 +37,11 @@ test("public routes have no overflow and keep 44px touch targets across breakpoi
     "/wishlist",
   ];
 
-  for (const width of widths) {
-    await page.setViewportSize({ width, height: width <= 375 ? 780 : 900 });
-    for (const route of routes) {
-      await page.goto(route, { waitUntil: "domcontentloaded", timeout: 30_000 });
+  const routeChecks = new Map(widths.map((width) => [width, 0]));
+  for (const route of routes) {
+    await page.goto(route, { waitUntil: "domcontentloaded", timeout: 30_000 });
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: width <= 375 ? 780 : 900 });
       await page.waitForTimeout(300);
 
       const layout = await page.evaluate(() => {
@@ -72,8 +73,11 @@ test("public routes have no overflow and keep 44px touch targets across breakpoi
         layout.undersized.length,
         `${route} has undersized targets at ${width}px: ${JSON.stringify(layout.undersized)}`,
       ).toBe(0);
+      routeChecks.set(width, (routeChecks.get(width) ?? 0) + 1);
     }
-    console.info(`Responsive pass ${width}px: ${routes.length}/${routes.length} routes, no overflow, all touch targets >=44px.`);
+  }
+  for (const width of widths) {
+    console.info(`Responsive pass ${width}px: ${routeChecks.get(width)}/${routes.length} routes, no overflow, all touch targets >=44px.`);
   }
 });
 
@@ -149,6 +153,95 @@ test("product cards use a two-column square-image grid at 320px and clamp titles
     productLayout?.titles.every((title) => title.lineClamp === "2" && title.clampIsEffective),
     `Product titles should be visibly clamped to two lines: ${JSON.stringify(productLayout?.titles)}`,
   ).toBe(true);
+});
+
+test("shop header labels do not wrap or overlap in English, Uzbek, or Russian", async ({ page }) => {
+  test.setTimeout(120_000);
+  const suffix = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+  const password = "Enterprise!123";
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/register");
+  await page.getByTestId("input-name").fill(`Header User ${suffix}`);
+  await page.getByTestId("input-register-email").fill(`header-${suffix}@example.test`);
+  await page.getByTestId("input-username").fill(`header_${suffix}`);
+  await page.getByTestId("input-password").fill(password);
+  await page.getByTestId("input-confirm-password").fill(password);
+  await page.getByTestId("button-submit-register").click();
+  await expect(page).toHaveURL(/\/shop$/);
+
+  const widths = [320, 375, 600, 768, 1024, 1200, 1440];
+  for (const locale of ["en", "uz", "ru"] as const) {
+    await page.getByTestId("button-language-switcher").click();
+    await page.getByTestId(`lang-option-${locale}`).click();
+
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
+      const nav = page.getByTestId(width >= 1200 ? "desktop-category-nav" : "mobile-category-nav");
+      await expect(nav).toBeVisible();
+
+      const layout = await nav.evaluate((element) => {
+        const buttons = Array.from(element.querySelectorAll<HTMLButtonElement>("button"));
+        const rects = buttons.map((button) => {
+          const rect = button.getBoundingClientRect();
+          return {
+            text: button.textContent?.trim() ?? "",
+            left: rect.left,
+            right: rect.right,
+            top: rect.top,
+            bottom: rect.bottom,
+            scrollWidth: button.scrollWidth,
+            clientWidth: button.clientWidth,
+          };
+        });
+        const overlaps = rects.flatMap((first, index) =>
+          rects.slice(index + 1).filter((second) =>
+            first.left < second.right
+            && first.right > second.left
+            && first.top < second.bottom
+            && first.bottom > second.top,
+          ).map((second) => [first.text, second.text]),
+        );
+        const root = element.ownerDocument.documentElement;
+        return {
+          viewport: root.clientWidth,
+          documentWidth: root.scrollWidth,
+          overflowElements: Array.from(document.querySelectorAll<HTMLElement>("body *"))
+            .filter((element) => {
+              const rect = element.getBoundingClientRect();
+              return rect.width > 0 && rect.height > 0
+                && (rect.left < -1 || rect.right > root.clientWidth + 1);
+            })
+            .slice(0, 10)
+            .map((element) => ({
+              tag: element.tagName.toLowerCase(),
+              className: typeof element.className === "string" ? element.className : "",
+              text: element.textContent?.trim().slice(0, 40) ?? "",
+              left: Math.round(element.getBoundingClientRect().left),
+              right: Math.round(element.getBoundingClientRect().right),
+              parentOverflowX: window.getComputedStyle(element.parentElement!).overflowX,
+            })),
+          overlaps,
+          clippedLabels: rects
+            .filter((rect) => rect.scrollWidth > rect.clientWidth + 1)
+            .map((rect) => rect.text),
+        };
+      });
+
+      expect(
+        layout.documentWidth,
+        `${locale} header page overflow at ${width}px: ${JSON.stringify(layout.overflowElements)}`,
+      ).toBeLessThanOrEqual(layout.viewport);
+      expect(layout.overlaps, `${locale} header label overlap at ${width}px: ${JSON.stringify(layout.overlaps)}`).toEqual([]);
+      expect(layout.clippedLabels, `${locale} header labels clipped at ${width}px`).toEqual([]);
+    }
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByTestId("nav-more").click();
+    for (const category of ["storage", "bedroom", "outdoor", "decor"]) {
+      await expect(page.getByTestId(`nav-${category}`)).toBeVisible();
+    }
+    await page.keyboard.press("Escape");
+  }
 });
 
 test("long button labels truncate inside the 320px viewport", async ({ page }) => {

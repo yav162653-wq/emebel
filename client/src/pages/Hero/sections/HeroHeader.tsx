@@ -11,6 +11,7 @@ import { PremiumButton } from "@/shared/components/PremiumButton";
 import { CartDrawer } from "@/modules/furniture/ui/CartDrawer";
 import { MobileNav } from "@/modules/furniture/ui/MobileNav";
 import { LanguageSwitcher } from "@/shared/components/LanguageSwitcher";
+import { StoreBrandName } from "@/shared/components/StoreBrandName";
 import {
   Heart, LayoutDashboard, LogOut, Moon, Search, ShoppingBag, Sun, User, X, Menu,
 } from "lucide-react";
@@ -24,6 +25,7 @@ import { Link } from "wouter";
 
 const NAV_KEYS = ["all", "seating", "tables", "lighting", "storage", "bedroom", "outdoor", "decor"] as const;
 const NAV_VALUES: Category[] = ["All", "Seating", "Tables", "Lighting", "Storage", "Bedroom", "Outdoor", "Decor"];
+const PRIMARY_NAV_COUNT = 4;
 
 export function HeroHeader() {
   const { t } = useTranslation();
@@ -48,8 +50,8 @@ export function HeroHeader() {
       const tag = (e.target as HTMLElement).tagName;
       if (e.key === "/" && tag !== "INPUT" && tag !== "TEXTAREA") {
         e.preventDefault();
-        if (window.innerWidth >= 768) {
-          searchRef.current?.focus();
+        if (searchRef.current?.offsetParent) {
+          searchRef.current.focus();
         } else {
           setSearchOpen(true);
           setTimeout(() => mobileSearchRef.current?.focus(), 50);
@@ -77,7 +79,7 @@ export function HeroHeader() {
             <button
               data-testid="button-mobile-menu"
               onClick={() => setMobileNavOpen(true)}
-              className="lg:hidden p-2 -ml-2 rounded-sm text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors shrink-0"
+              className="xl:hidden min-h-11 min-w-11 p-2 -ml-2 rounded-sm text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors shrink-0"
             >
               <Menu className="h-5 w-5" />
             </button>
@@ -85,18 +87,22 @@ export function HeroHeader() {
             <button
               data-testid="nav-logo"
               onClick={() => setCategory("All")}
-              className="font-display text-2xl font-bold tracking-tighter hover:opacity-80 transition-opacity shrink-0"
+              className="min-h-11 font-display text-2xl font-bold tracking-tighter hover:opacity-80 transition-opacity shrink-0"
             >
-              SPACE.
+              <StoreBrandName />
             </button>
 
-            <nav className="hidden lg:flex items-center gap-0.5 ml-4 overflow-x-auto scrollbar-none max-w-[480px]">
-              {NAV_KEYS.map((key, idx) => (
+            <nav
+              aria-label={t("common.shopCategories")}
+              data-testid="desktop-category-nav"
+              className="hidden min-w-0 max-w-[360px] flex-1 items-center gap-0.5 overflow-x-auto scrollbar-none xl:flex 2xl:max-w-[480px]"
+            >
+              {NAV_KEYS.slice(0, PRIMARY_NAV_COUNT).map((key, idx) => (
                 <button
                   key={NAV_VALUES[idx]}
                   data-testid={`nav-${NAV_VALUES[idx].toLowerCase()}`}
                   onClick={() => setCategory(NAV_VALUES[idx])}
-                  className={`px-3 py-1.5 rounded-sm text-sm font-medium transition-all duration-200 whitespace-nowrap ${
+                  className={`min-h-11 shrink-0 whitespace-nowrap px-2.5 py-1.5 rounded-sm text-sm font-medium transition-all duration-200 ${
                     activeCategory === NAV_VALUES[idx]
                       ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
@@ -105,11 +111,36 @@ export function HeroHeader() {
                   {t(`nav.${key}`)}
                 </button>
               ))}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    data-testid="nav-more"
+                    className="min-h-11 shrink-0 whitespace-nowrap px-2.5 py-1.5 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-secondary/60"
+                  >
+                    {t("common.more")}
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  {NAV_KEYS.slice(PRIMARY_NAV_COUNT).map((key, idx) => {
+                    const categoryIndex = idx + PRIMARY_NAV_COUNT;
+                    return (
+                      <DropdownMenuItem
+                        key={NAV_VALUES[categoryIndex]}
+                        data-testid={`nav-${NAV_VALUES[categoryIndex].toLowerCase()}`}
+                        onSelect={() => setCategory(NAV_VALUES[categoryIndex])}
+                      >
+                        {t(`nav.${key}`)}
+                      </DropdownMenuItem>
+                    );
+                  })}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </nav>
           </div>
 
           {/* Center: Search Bar */}
-          <div className="flex-1 max-w-sm hidden md:block">
+          <div className="hidden min-w-0 max-w-sm flex-1 lg:block xl:max-w-48 2xl:max-w-sm">
             <div className="relative group">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
               <input
@@ -135,7 +166,7 @@ export function HeroHeader() {
           {/* Right: Actions */}
           <div className="flex items-center gap-1 shrink-0">
             <PremiumButton
-              variant="ghost" size="icon" className="md:hidden"
+              variant="ghost" size="icon" className="lg:hidden"
               onClick={() => setSearchOpen(!searchOpen)}
               data-testid="button-mobile-search"
             >
@@ -288,7 +319,7 @@ export function HeroHeader() {
             <motion.div
               initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              className="border-t overflow-hidden md:hidden"
+              className="border-t overflow-hidden lg:hidden"
             >
               <div className="container py-3 relative">
                 <Search className="absolute left-8 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
@@ -307,14 +338,18 @@ export function HeroHeader() {
         </AnimatePresence>
 
         {/* Mobile Category Scroll */}
-        <div className="lg:hidden border-t overflow-x-auto scrollbar-none">
-          <div className="container flex gap-2 py-2.5 w-max min-w-full">
+        <nav
+          aria-label={t("common.shopCategories")}
+          data-testid="mobile-category-nav"
+          className="xl:hidden border-t overflow-x-auto scrollbar-none"
+        >
+          <div className="container flex w-max min-w-full flex-nowrap gap-2 py-2.5">
             {NAV_KEYS.map((key, idx) => (
               <button
                 key={NAV_VALUES[idx]}
                 data-testid={`mobile-nav-${NAV_VALUES[idx].toLowerCase()}`}
                 onClick={() => setCategory(NAV_VALUES[idx])}
-                className={`px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider transition-all whitespace-nowrap ${
+                className={`shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider transition-all ${
                   activeCategory === NAV_VALUES[idx]
                     ? "bg-primary text-primary-foreground"
                     : "bg-secondary/60 text-muted-foreground hover:bg-secondary"
@@ -324,7 +359,7 @@ export function HeroHeader() {
               </button>
             ))}
           </div>
-        </div>
+        </nav>
       </header>
     </>
   );

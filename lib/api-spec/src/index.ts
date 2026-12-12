@@ -80,6 +80,13 @@ import {
   shopifyCheckoutResponseSchema,
   shopifyCheckoutSchema,
   storeSettingsUpdateSchema,
+  sitePageIdParamSchema,
+  sitePageListResponseSchema,
+  sitePageLocaleQuerySchema,
+  sitePageResponseSchema,
+  sitePageSlugParamSchema,
+  sitePageUpsertSchema,
+  publicSitePageResponseSchema,
   tokenSchema,
   staffIdParamSchema,
   wishlistSyncSchema,
@@ -399,6 +406,15 @@ export const apiSpec = {
       responses: { 200: orderResponseSchema, 400: apiErrorSchema, 401: apiErrorSchema, 404: apiErrorSchema },
     },
   },
+  pages: {
+    get: {
+      method: "GET" as const,
+      path: "/api/pages/:slug",
+      params: sitePageSlugParamSchema,
+      query: sitePageLocaleQuerySchema,
+      responses: { 200: publicSitePageResponseSchema, 400: apiErrorSchema, 404: apiErrorSchema },
+    },
+  },
   admin: {
     storeSettings: {
       method: "GET" as const,
@@ -415,6 +431,32 @@ export const apiSpec = {
       method: "POST" as const,
       path: "/api/admin/settings/complete",
       responses: { 200: adminStoreSettingsResponseSchema, 400: apiErrorSchema, 401: apiErrorSchema, 403: apiErrorSchema },
+    },
+    sitePages: {
+      list: {
+        method: "GET" as const,
+        path: "/api/admin/pages",
+        responses: { 200: sitePageListResponseSchema, 401: apiErrorSchema, 403: apiErrorSchema },
+      },
+      create: {
+        method: "POST" as const,
+        path: "/api/admin/pages",
+        input: sitePageUpsertSchema,
+        responses: { 201: sitePageResponseSchema, 400: apiErrorSchema, 401: apiErrorSchema, 403: apiErrorSchema, 409: apiErrorSchema },
+      },
+      update: {
+        method: "PUT" as const,
+        path: "/api/admin/pages/:id",
+        params: sitePageIdParamSchema,
+        input: sitePageUpsertSchema,
+        responses: { 200: sitePageResponseSchema, 400: apiErrorSchema, 401: apiErrorSchema, 403: apiErrorSchema, 404: apiErrorSchema, 409: apiErrorSchema },
+      },
+      delete: {
+        method: "DELETE" as const,
+        path: "/api/admin/pages/:id",
+        params: sitePageIdParamSchema,
+        responses: { 204: z.void(), 401: apiErrorSchema, 403: apiErrorSchema, 404: apiErrorSchema },
+      },
     },
     stats: {
       method: "GET" as const,

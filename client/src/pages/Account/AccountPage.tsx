@@ -15,6 +15,7 @@ import { OrdersTab } from "./sections/OrdersTab";
 import { WishlistTab } from "./sections/WishlistTab";
 import { AccountSettingsTab } from "./sections/AccountSettingsTab";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
+import { StoreBrandName } from "@/shared/components/StoreBrandName";
 import { formatMoney } from "@shared/currency";
 import { fetchMyOrders } from "@/api/commerce";
 import { changePassword, requestAccountLink, updateProfile } from "@/api/account";
@@ -131,7 +132,7 @@ export default function AccountPage() {
               <ArrowLeft className="h-4 w-4" /> {t("product.backToShop")}
             </button>
           </Link>
-          <span className="font-display text-xl font-bold tracking-tighter">SPACE.</span>
+          <span className="font-display text-xl font-bold tracking-tighter"><StoreBrandName /></span>
           <div className="w-24" />
         </div>
       </header>

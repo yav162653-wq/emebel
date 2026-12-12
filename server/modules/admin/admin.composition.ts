@@ -5,6 +5,7 @@ import { PrismaAdminStaffRepository } from "./infrastructure/prisma-admin-staff.
 import { createAdminRouter } from "./presentation/admin.router";
 import { BcryptPasswordHasher } from "../identity/infrastructure/bcrypt-password.hasher";
 import { productMediaStorage } from "../product-media/product-media.composition";
+import { storeSettingsService } from "../store-settings/composition";
 
 export const adminService = createAdminService({
   repository: new PrismaAdminRepository(),
@@ -12,6 +13,7 @@ export const adminService = createAdminService({
   passwordHasher: new BcryptPasswordHasher(),
   audit: recordAuditEvent,
   productMedia: productMediaStorage,
+  getBaseCurrency: async () => (await storeSettingsService.getPublic()).baseCurrency,
 });
 
 export const adminRouter = createAdminRouter(adminService);

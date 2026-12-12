@@ -19,6 +19,8 @@ import {
   csrfTokenResponseSchema,
   externalIdentitySchema,
   registerSchema,
+  sitePageUpsertSchema,
+  storeSettingsUpdateSchema,
 } from "./index";
 
 test("API error contract matches the server error handler payload", () => {
@@ -44,6 +46,10 @@ test("API spec includes the health check and clear-cart route", () => {
   assert.deepEqual(
     [apiSpec.csrf.token.method, apiSpec.csrf.token.path],
     ["GET", "/api/csrf-token"],
+  );
+  assert.deepEqual(
+    [apiSpec.pages.get.method, apiSpec.pages.get.path],
+    ["GET", "/api/pages/:slug"],
   );
   assert.equal(csrfTokenResponseSchema.safeParse({ token: "session-token" }).success, true);
 });
@@ -206,11 +212,81 @@ test("admin product creation contract validates supported product fields", () =>
   assert.equal(adminProductCreateSchema.safeParse({
     ...input,
     category: "Other",
-  }).success, false);
+  }).success, true);
+  assert.deepEqual(adminProductCreateSchema.parse({
+    name: input.name,
+    price: input.price,
+  }), {
+    name: input.name,
+    description: "",
+    price: input.price,
+    category: "Other",
+    image: "",
+    stock: 0,
+  });
+  assert.equal(adminProductCreateSchema.parse({
+    name: input.name,
+    price: input.price,
+    category: "",
+    image: "",
+  }).category, "Other");
   assert.deepEqual(
     [apiSpec.admin.createProduct.method, apiSpec.admin.createProduct.path],
     ["POST", "/api/admin/products"],
   );
+});
+
+test("store settings accept optional contact and footer values", () => {
+  const parsed = storeSettingsUpdateSchema.parse({
+    storeName: "",
+    baseCurrency: "UZS",
+    contactPhone: "",
+    contactEmail: "",
+    businessAddress: "",
+    deliveryInstructions: "",
+    paymentInstructions: "",
+    footerConfig: {
+      sections: { links: false, contact: false, social: true },
+      socialLinks: { instagram: "", telegram: "", facebook: "" },
+    },
+  });
+  assert.equal(parsed.storeName, "");
+  assert.equal(parsed.contactEmail, "");
+  assert.equal(storeSettingsUpdateSchema.safeParse({
+    ...parsed,
+    footerConfig: {
+      ...parsed.footerConfig,
+      socialLinks: { instagram: "javascript:alert(1)", telegram: "", facebook: "" },
+    },
+  }).success, false);
+});
+
+test("site page contract supports drafts and requires English content to publish", () => {
+  const draft = sitePageUpsertSchema.parse({
+    slug: "shipping",
+    translations: { uz: {}, ru: {}, en: {} },
+  });
+  assert.equal(draft.published, false);
+  assert.equal(draft.translations.en.content, "");
+  assert.equal(sitePageUpsertSchema.safeParse({
+    ...draft,
+    published: true,
+  }).success, false);
+  assert.equal(sitePageUpsertSchema.safeParse({
+    ...draft,
+    published: true,
+    translations: {
+      ...draft.translations,
+      en: { ...draft.translations.en, title: "Shipping", content: "Details" },
+    },
+  }).success, true);
+  assert.equal(sitePageUpsertSchema.safeParse({
+    ...draft,
+    translations: {
+      ...draft.translations,
+      en: { ...draft.translations.en, imageUrl: "http://media.example.test/image.jpg" },
+    },
+  }).success, false);
 });
 
 test("admin product update contract accepts full editable fields and ordered image references", () => {

@@ -1,12 +1,16 @@
 import { useEffect } from "react";
-
-const BASE = "SPACE.";
+import { useTranslation } from "react-i18next";
+import { usePublicStoreSettings } from "@/modules/store-settings/application/use-store-settings";
 
 export function usePageTitle(title?: string) {
+  const { t } = useTranslation();
+  const { data: settings } = usePublicStoreSettings();
+  const brand = settings?.storeName || t("brand.name");
+
   useEffect(() => {
-    document.title = title ? `${title} — ${BASE}` : BASE;
+    document.title = title ? `${title} — ${brand}` : brand;
     return () => {
-      document.title = BASE;
+      document.title = brand;
     };
-  }, [title]);
+  }, [brand, title]);
 }

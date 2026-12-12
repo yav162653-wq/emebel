@@ -184,22 +184,28 @@ export const identityRecoveryVerifyResponseSchema = z.object({
   recovered: z.literal(true),
 });
 
+export const footerConfigSchema = z.object({
+  sections: z.object({
+    links: z.boolean(),
+    contact: z.boolean(),
+    social: z.boolean(),
+  }).strict(),
+  socialLinks: z.object({
+    instagram: z.string().trim().url().refine((value) => value.toLowerCase().startsWith("https://")).or(z.literal("")),
+    telegram: z.string().trim().url().refine((value) => value.toLowerCase().startsWith("https://")).or(z.literal("")),
+    facebook: z.string().trim().url().refine((value) => value.toLowerCase().startsWith("https://")).or(z.literal("")),
+  }).strict(),
+}).strict();
+
 export const storeSettingsUpdateSchema = z.object({
-  storeName: z.string().trim().min(1).max(120),
+  storeName: z.string().trim().max(120),
   baseCurrency: currencySchema,
   contactPhone: z.string().trim().max(40),
   contactEmail: z.string().trim().max(254).email().or(z.literal("")),
   businessAddress: z.string().trim().max(300),
   deliveryInstructions: z.string().trim().max(1000),
   paymentInstructions: z.string().trim().max(1000),
-}).superRefine((settings, ctx) => {
-  if (!settings.contactPhone && !settings.contactEmail) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["contactPhone"],
-      message: "Provide a phone number or email address",
-    });
-  }
+  footerConfig: footerConfigSchema.optional(),
 });
 
 export const publicStoreSettingsResponseSchema = z.object({
@@ -210,12 +216,72 @@ export const publicStoreSettingsResponseSchema = z.object({
   businessAddress: z.string().nullable(),
   deliveryInstructions: z.string().nullable(),
   paymentInstructions: z.string().nullable(),
+  footerConfig: footerConfigSchema.nullable(),
 });
 
 export const adminStoreSettingsResponseSchema = publicStoreSettingsResponseSchema.extend({
   setupCompletedAt: z.string().datetime().nullable(),
   hasProducts: z.boolean(),
 });
+
+export const sitePageLocaleSchema = z.object({
+  title: z.string().trim().max(200).default(""),
+  content: z.string().max(10000).default(""),
+  imageUrl: z.string().trim().url().refine((value) => value.toLowerCase().startsWith("https://")).or(z.literal("")).default(""),
+  seoTitle: z.string().trim().max(200).default(""),
+  seoDescription: z.string().trim().max(300).default(""),
+}).strict();
+
+export const sitePageTranslationsSchema = z.object({
+  uz: sitePageLocaleSchema,
+  ru: sitePageLocaleSchema,
+  en: sitePageLocaleSchema,
+}).strict();
+
+export const sitePageUpsertSchema = z.object({
+  slug: z.string().trim().toLowerCase().min(1).max(96).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  translations: sitePageTranslationsSchema,
+  published: z.boolean().default(false),
+}).strict().superRefine((page, ctx) => {
+  if (page.published && (!page.translations.en.title || !page.translations.en.content)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["translations", "en"],
+      message: "English title and content are required before publishing",
+    });
+  }
+});
+
+export const sitePageResponseSchema = z.object({
+  id: z.number().int().positive(),
+  slug: z.string(),
+  publishedAt: z.string().datetime().nullable(),
+  translations: sitePageTranslationsSchema,
+});
+
+export const publicSitePageResponseSchema = z.object({
+  slug: z.string(),
+  locale: z.enum(["uz", "ru", "en"]),
+  title: z.string(),
+  content: z.string(),
+  imageUrl: z.string().url().refine((value) => value.toLowerCase().startsWith("https://")).nullable(),
+  seoTitle: z.string().nullable(),
+  seoDescription: z.string().nullable(),
+});
+
+export const sitePageIdParamSchema = z.object({
+  id: z.coerce.number().int().positive(),
+});
+
+export const sitePageSlugParamSchema = z.object({
+  slug: z.string().trim().toLowerCase().min(1).max(96).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+});
+
+export const sitePageLocaleQuerySchema = z.object({
+  locale: z.enum(["uz", "ru", "en"]).default("uz"),
+});
+
+export const sitePageListResponseSchema = z.array(sitePageResponseSchema);
 
 export const loginSchema = z.object({
   username: z.string().trim().min(1, "Username is required"),
@@ -272,6 +338,7 @@ export const PRODUCT_CATEGORIES = [
   "Bedroom",
   "Outdoor",
   "Decor",
+  "Other",
 ] as const;
 export const productCategorySchema = z.enum(PRODUCT_CATEGORIES);
 export const PRODUCT_IMAGE_CONTENT_TYPES = [
@@ -548,12 +615,15 @@ export const adminProductImageUploadResponseSchema = z.object({
 
 export const adminProductCreateSchema = z.object({
   name: z.string().trim().min(1).max(200),
-  description: z.string().trim().min(1).max(2000),
+  description: z.string().trim().max(2000).default(""),
   price: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-  currency: currencySchema,
-  category: productCategorySchema,
-  image: z.string().url(),
-  stock: z.number().int().min(0),
+  currency: currencySchema.optional(),
+  category: z.preprocess(
+    (value) => value === "" || value === undefined ? "Other" : value,
+    productCategorySchema,
+  ),
+  image: z.string().trim().url().or(z.literal("")).default(""),
+  stock: z.number().int().min(0).default(0),
   material: z.string().trim().min(1).max(200).optional(),
   warranty: z.string().trim().min(1).max(100).optional(),
   origin: z.string().trim().min(1).max(100).optional(),
@@ -567,6 +637,10 @@ export type AdminProductImageUpdate = z.infer<typeof adminProductImageUpdateSche
 export type AdminProductImageUpload = z.infer<typeof adminProductImageUploadSchema>;
 export type AdminProductImageUploadResponse = z.infer<typeof adminProductImageUploadResponseSchema>;
 export type StoreSettingsUpdate = z.input<typeof storeSettingsUpdateSchema>;
+export type FooterConfig = z.infer<typeof footerConfigSchema>;
+export type SitePageUpsert = z.infer<typeof sitePageUpsertSchema>;
+export type SitePageResponse = z.infer<typeof sitePageResponseSchema>;
+export type PublicSitePageResponse = z.infer<typeof publicSitePageResponseSchema>;
 
 export const idempotencyKeySchema = z.string()
   .trim()

@@ -70,7 +70,7 @@ export function HeroProducts() {
   return (
     <section className="space-y-8">
       {/* Section Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
           <p className="text-xs font-mono uppercase tracking-[0.25em] text-accent mb-2">
              {t("shop.collectionYear", { year: new Date().getFullYear() })}

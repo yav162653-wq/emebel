@@ -19,6 +19,7 @@ const publicSettings = {
   businessAddress: null,
   deliveryInstructions: "Delivery details are confirmed after checkout.",
   paymentInstructions: null,
+  footerConfig: null,
 };
 
 async function createHarness(t: TestContext, service: StoreSettingsService) {

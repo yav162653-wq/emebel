@@ -5,6 +5,7 @@ import { Moon, Sun } from "lucide-react";
 import { PremiumButton } from "@/shared/components/PremiumButton";
 import { useTheme } from "@/app/providers/ThemeProvider";
 import { LanguageSwitcher } from "@/shared/components/LanguageSwitcher";
+import { StoreBrandName } from "@/shared/components/StoreBrandName";
 
 export function LandingNavbar() {
   const { t } = useTranslation();
@@ -19,7 +20,7 @@ export function LandingNavbar() {
           transition={{ duration: 0.6 }}
           className="font-display text-2xl font-bold tracking-tighter"
         >
-          SPACE.
+          <StoreBrandName />
         </motion.span>
         <motion.div
           initial={{ opacity: 0, x: 20 }}

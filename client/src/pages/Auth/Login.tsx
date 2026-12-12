@@ -14,6 +14,7 @@ import { Moon, Sun, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { ExternalAuthButtons } from "@/shared/components/ExternalAuthButtons";
 import { OtpLoginForm } from "./OtpLoginForm";
+import { StoreBrandName } from "@/shared/components/StoreBrandName";
 
 export default function Login() {
   const { t } = useTranslation();
@@ -62,7 +63,7 @@ export default function Login() {
         </div>
         <div className="relative z-10">
           <Link href="/" className="inline-flex min-h-11 min-w-11 items-center">
-            <span className="font-display text-3xl font-bold tracking-tighter cursor-pointer">SPACE.</span>
+            <span className="font-display text-3xl font-bold tracking-tighter cursor-pointer"><StoreBrandName /></span>
           </Link>
         </div>
         <div className="relative z-10 space-y-4">
@@ -88,7 +89,7 @@ export default function Login() {
         {/* Top Bar */}
         <div className="flex items-center justify-between gap-2 p-3 sm:p-6 flex-wrap">
           <Link href="/" className="lg:hidden inline-flex min-h-11 min-w-11 items-center">
-            <span className="font-display text-xl font-bold tracking-tighter">SPACE.</span>
+            <span className="font-display text-xl font-bold tracking-tighter"><StoreBrandName /></span>
           </Link>
           <div className="lg:ml-auto flex items-center gap-2 ml-auto">
             <LanguageSwitcher />

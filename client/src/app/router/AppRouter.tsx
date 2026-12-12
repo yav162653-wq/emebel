@@ -16,6 +16,7 @@ const AccountPage = lazy(() => import("@/pages/Account/AccountPage"));
 const SecuritySettingsPage = lazy(() => import("@/pages/Settings/SecuritySettingsPage"));
 const AdminDashboard = lazy(() => import("@/pages/Admin/AdminDashboard"));
 const WishlistPage = lazy(() => import("@/pages/Wishlist/WishlistPage"));
+const SitePage = lazy(() => import("@/pages/SitePage/SitePage"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 const pageVariants = {
@@ -84,6 +85,7 @@ export function AppRouter() {
             <Route path="/" component={LandingPage} />
             <Route path="/login" component={Login} />
             <Route path="/register" component={Register} />
+            <Route path="/page/:slug" component={SitePage} />
             <Route path="/auth/magic-link">
               {() => <MagicLinkPage kind="magic" />}
             </Route>

@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { motion } from "framer-motion";
 import { Link } from "wouter";
-import { ArrowRight, Heart, RotateCcw, Shield, ShoppingBag, Star, Truck, X } from "lucide-react";
+import { ArrowRight, Eye, Heart, RotateCcw, Shield, ShoppingBag, Star, Truck, X } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ReviewSummary } from "@shared/schema";
@@ -84,16 +84,24 @@ export function QuickView({ product, onClose }: QuickViewProps) {
         <div className="grid grid-cols-1 md:grid-cols-2">
           {/* Image */}
           <div className="relative aspect-square md:aspect-auto md:h-full bg-secondary/20 overflow-hidden">
-            {!imgLoaded && <div className="absolute inset-0 animate-pulse bg-secondary/40" />}
-            <motion.img
-              src={product.image}
-              alt={product.name}
-              onLoad={() => setImgLoaded(true)}
-              initial={{ scale: 1.05, opacity: 0 }}
-              animate={{ scale: 1, opacity: imgLoaded ? 1 : 0 }}
-              transition={{ duration: 0.5 }}
-              className="w-full h-full object-cover"
-            />
+            {product.image ? (
+              <>
+                {!imgLoaded && <div className="absolute inset-0 animate-pulse bg-secondary/40" />}
+                <motion.img
+                  src={product.image}
+                  alt={product.name}
+                  onLoad={() => setImgLoaded(true)}
+                  initial={{ scale: 1.05, opacity: 0 }}
+                  animate={{ scale: 1, opacity: imgLoaded ? 1 : 0 }}
+                  transition={{ duration: 0.5 }}
+                  className="w-full h-full object-cover"
+                />
+              </>
+            ) : (
+              <div role="img" aria-label={product.name} className="flex h-full items-center justify-center">
+                <Eye className="h-10 w-10 text-muted-foreground/40" />
+              </div>
+            )}
             {/* Badges */}
             <div className="absolute top-4 left-4">
               <span className="inline-flex items-center rounded-full bg-background/85 backdrop-blur-sm border border-border/30 px-2.5 py-0.5 text-[length:var(--type-10)] font-semibold uppercase tracking-wider">

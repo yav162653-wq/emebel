@@ -6,6 +6,7 @@ import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "react-i18next";
+import { Footer } from "@/shared/components/Footer";
 
 export default function HeroPage() {
   const { t } = useTranslation();
@@ -77,19 +78,7 @@ export default function HeroPage() {
         </section>
       </main>
 
-      <footer className="border-t mt-20">
-        <div className="container py-10 flex flex-col sm:flex-row items-center justify-between gap-6">
-          <span className="font-display text-xl font-bold tracking-tighter">SPACE.</span>
-          <p className="font-mono text-xs text-muted-foreground uppercase tracking-widest text-center">
-            {t("landing.copyright", { year: new Date().getFullYear() })}
-          </p>
-          <div className="flex gap-6 text-xs text-muted-foreground">
-             <a href="mailto:hello@spacefurniture.com" className="hover:text-foreground transition-colors">{t("landing.contact")}</a>
-             <a href="https://spacefurniture.com/shipping" className="hover:text-foreground transition-colors">{t("landing.shipping")}</a>
-             <a href="https://spacefurniture.com/returns" className="hover:text-foreground transition-colors">{t("landing.returns")}</a>
-          </div>
-        </div>
-      </footer>
+      <Footer />
     </div>
   );
 }

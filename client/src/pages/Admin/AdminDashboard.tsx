@@ -17,6 +17,8 @@ import { OrdersTab } from "@/modules/admin/ui/OrdersTab";
 import { AccountSettingsTab, type AccountSettingsTabProps } from "@/pages/Account/sections/AccountSettingsTab";
 import { changePassword, requestAccountLink, updateProfile } from "@/api/account";
 import { StoreSetupWizard } from "@/modules/store-settings/ui/StoreSetupWizard";
+import { StoreBrandName } from "@/shared/components/StoreBrandName";
+import { SiteContentTab } from "@/modules/site-content/ui/SiteContentTab";
 
 const ADMIN_TAB_LABELS: Record<AdminTab, string> = {
   overview: "admin.navOverview",
@@ -28,6 +30,7 @@ const ADMIN_TAB_LABELS: Record<AdminTab, string> = {
   orders: "admin.navOrders",
   settings: "admin.navSettings",
   storeSetup: "storeSetup.title",
+  siteContent: "siteContent.heading",
 };
 
 function TabContent({
@@ -54,6 +57,7 @@ function TabContent({
     );
   }
   if (tab === "storeSetup") return <StoreSetupWizard onOpenProducts={onOpenProducts} />;
+  if (tab === "siteContent") return <SiteContentTab />;
   return null;
 }
 
@@ -183,14 +187,14 @@ export default function AdminDashboard({ initialTab = "overview" }: { initialTab
         <header className="lg:hidden flex items-center justify-between px-4 h-14 border-b bg-card shrink-0">
           <button
             onClick={() => setMobileSidebarOpen(true)}
-            className="p-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors"
+            className="min-h-11 min-w-11 p-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors"
             data-testid="button-mobile-menu"
           >
             <Menu className="h-5 w-5" />
           </button>
-          <span className="font-display text-lg font-bold tracking-tighter">SPACE. {t("common.admin")}</span>
+          <span className="font-display text-lg font-bold tracking-tighter"><StoreBrandName /> {t("common.admin")}</span>
           <Link href="/shop">
-            <button className="p-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors text-xs flex items-center gap-1">
+            <button className="min-h-11 min-w-11 p-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors text-xs flex items-center gap-1">
               <ArrowLeft className="h-4 w-4" />
               {t("common.shop")}
             </button>
@@ -200,12 +204,12 @@ export default function AdminDashboard({ initialTab = "overview" }: { initialTab
         {/* Desktop top breadcrumb */}
         <div className="hidden lg:flex items-center justify-between px-8 h-14 border-b shrink-0 bg-background/50">
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span className="font-display font-bold text-foreground">SPACE.</span>
+            <span className="font-display font-bold text-foreground"><StoreBrandName /></span>
             <span>/</span>
             <span>{t(ADMIN_TAB_LABELS[displayedTab])}</span>
           </div>
           <Link href="/shop">
-            <button className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
+            <button className="min-h-11 flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
               <ArrowLeft className="h-3.5 w-3.5" />
               {t("common.backToShop")}
             </button>
