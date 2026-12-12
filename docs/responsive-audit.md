@@ -66,6 +66,7 @@ Completed:
 
 Remaining:
 - Final responsive matrix is enforced for public routes at 320, 375, 768, 1024, and 1440px.
+- Public staging verification: **15/15** route/width combinations passed with no overflow and no undersized targets.
 - Protected/admin routes remain covered by the existing authenticated/staging E2E workflow.
 
 ## Mobile-first implementation requirements

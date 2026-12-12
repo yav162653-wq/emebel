@@ -36,6 +36,8 @@ Scope: frontend, API error responses, locale resources, and email foundations.
   Final implementation status:
 
   - Strict UI hardcode scanner: **0 findings**.
+  - Initial hardcoded finding count: **202**.
+  - Final hardcoded finding count: **0**.
   - All audited UI JSX text, labels, placeholders, toast copy, validation copy, and shared control labels use locale keys.
   - Remaining backend success text is non-UI metadata or will be translated through code-first error mapping.
   - `AUTH_EMAIL_NOT_VERIFIED` is now mapped in backend status code handling and the identity-link client fallback.
