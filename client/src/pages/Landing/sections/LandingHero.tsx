@@ -27,7 +27,7 @@ export function LandingHero() {
   const heroY = useTransform(scrollYProgress, [0, 1], ["0%", "20%"]);
 
   return (
-    <section ref={heroRef} className="relative h-screen flex items-center justify-center overflow-hidden">
+    <section ref={heroRef} className="landing-hero relative h-screen flex items-center justify-center overflow-hidden">
       <motion.div className="absolute inset-0 z-0" style={{ scale: heroScale }}>
         <motion.div
           className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/15 to-background z-10"
@@ -41,7 +41,7 @@ export function LandingHero() {
       </motion.div>
 
       <motion.div
-        className="relative z-20 max-w-5xl mx-auto px-[var(--container-padding-x)] text-center text-white"
+        className="relative z-20 max-w-5xl mx-auto px-6 text-center text-white"
         style={{ y: heroY }}
       >
         <motion.p
@@ -53,7 +53,7 @@ export function LandingHero() {
           {t("landing.brandSince")}
         </motion.p>
 
-        <div className="font-display text-6xl md:text-8xl font-medium tracking-tight leading-[1.05] mb-8 overflow-hidden"
+        <div className="font-display text-6xl min-[768px]:text-8xl font-medium tracking-tight leading-[1.05] min-[768px]:leading-none mb-8 overflow-hidden"
           style={{ perspective: "1000px" }}>
           {t("landing.heroTitle").split("\n").flatMap((line) => line.split(" ")).map((word, i) => (
             <AnimatedWord key={word} word={word} delay={0.3 + i * 0.12} />
@@ -64,7 +64,7 @@ export function LandingHero() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 0.9 }}
-          className="text-lg md:text-xl text-white/70 max-w-2xl mx-auto font-light leading-relaxed mb-10"
+          className="text-lg min-[768px]:text-xl text-white/70 max-w-2xl mx-auto font-light leading-relaxed min-[768px]:leading-[1.4] mb-10"
         >
           {t("landing.heroDesc")}
         </motion.p>
@@ -78,14 +78,14 @@ export function LandingHero() {
           <Link href="/register">
             <PremiumButton
               size="lg"
-              className="bg-white text-black hover:bg-white/90 shadow-2xl shadow-black/30"
+              className="bg-white text-black hover:bg-white/90 shadow-2xl shadow-black/30 !min-h-[56px] min-[600px]:!px-9"
               data-testid="button-hero-shop"
             >
               {t("landing.exploreCollection")} <ArrowRight className="ml-2 h-5 w-5" />
             </PremiumButton>
           </Link>
           <Link href="/login">
-            <PremiumButton size="lg" variant="ghost" className="text-white border-white/30 hover:bg-white/10">
+            <PremiumButton size="lg" variant="ghost" className="text-white border-white/30 hover:bg-white/10 !min-h-[56px] min-[600px]:!px-9">
               {t("landing.signIn")}
             </PremiumButton>
           </Link>
