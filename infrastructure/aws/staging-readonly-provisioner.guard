@@ -1,0 +1,64 @@
+let role = Resources.GitHubReadOnlyProvisionerRole
+let statements = %role.Properties.Policies[*].PolicyDocument.Statement[*]
+let trust_statements = %role.Properties.AssumeRolePolicyDocument.Statement[*]
+
+rule PROVISIONER_ROLE_NAME_IS_FIXED {
+  %role.Properties.RoleName == "emebel-github-readonly-provisioner"
+  <<
+    The provisioner role name must remain fixed.
+  >>
+}
+
+rule PROVISIONER_OIDC_TRUST_IS_EXACT when %trust_statements !empty {
+  let github_trust = %trust_statements[Sid == "GitHubStagingInfrastructureEnvironment"]
+  %github_trust.Effect == "Allow"
+  %github_trust.Principal.Federated.Ref == "GitHubOidcProviderArn"
+  %github_trust.Action == "sts:AssumeRoleWithWebIdentity"
+  %github_trust.Condition.StringEquals."token.actions.githubusercontent.com:aud" == "sts.amazonaws.com"
+  %github_trust.Condition.StringEquals."token.actions.githubusercontent.com:sub" == "repo:yav162653-wq@295563116/emebel@1464774997:environment:staging-infrastructure"
+  <<
+    The provisioner must trust only the repository's staging-infrastructure GitHub OIDC environment.
+  >>
+}
+
+rule PROVISIONER_ACTIONS_HAVE_NO_WILDCARDS when %statements !empty {
+  let violations = %statements[
+    some Action[*] in ["*", /.*\*/]
+  ]
+  %violations empty
+  <<
+    Provisioner actions must be explicit; service-wide and action wildcards are not allowed.
+  >>
+}
+
+rule PROVISIONER_RESOURCES_ARE_EXPLICIT when %statements !empty {
+  let stack_scope = %statements[Sid == "ManageOnlyStagingReadOnlyRoleStack"]
+  let role_scope = %statements[Sid == "ManageOnlyReadOnlyGitHubRole"]
+  let role_policy_scope = %statements[Sid == "ManageOnlyReadOnlyGitHubRoleInlinePolicy"]
+  let runtime_scope = %statements[Sid == "ManageOnlyStagingRuntimeInlinePolicy"]
+  let document_scope = %statements[Sid == "ManageOnlyReadOnlyCheckDocument"]
+  let log_group_scope = %statements[Sid == "ManageOnlyReadOnlyCheckLogGroup"]
+  let unknown_statements = %statements[
+    Sid != "ManageOnlyStagingReadOnlyRoleStack"
+    Sid != "ManageOnlyReadOnlyGitHubRole"
+    Sid != "ManageOnlyReadOnlyGitHubRoleInlinePolicy"
+    Sid != "ManageOnlyStagingRuntimeInlinePolicy"
+    Sid != "ManageOnlyReadOnlyCheckDocument"
+    Sid != "ManageOnlyReadOnlyCheckLogGroup"
+  ]
+  let invalid_wildcards = %statements[
+    Sid != "ManageOnlyStagingReadOnlyRoleStack"
+    some Resource[*] in [/.*\*/]
+  ]
+  %stack_scope.Resource == "arn:aws:cloudformation:ap-southeast-2:203376972075:stack/emebel-staging-readonly-role/*"
+  %role_scope.Resource == "arn:aws:iam::203376972075:role/emebel-github-readonly"
+  %role_policy_scope.Resource == "arn:aws:iam::203376972075:role/emebel-github-readonly"
+  %runtime_scope.Resource == "arn:aws:iam::203376972075:role/emebel-staging-runtime"
+  %document_scope.Resource == "arn:aws:ssm:ap-southeast-2:203376972075:document/emebel-staging-readonly-check"
+  %log_group_scope.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks"
+  %unknown_statements empty
+  %invalid_wildcards empty
+  <<
+    Resources must be explicit. The only approved wildcard is the generated stack-ID suffix on the exact staging read-only stack ARN.
+  >>
+}

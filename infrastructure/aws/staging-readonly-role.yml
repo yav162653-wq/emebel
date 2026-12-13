@@ -1,0 +1,405 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Creates a staging-only GitHub read-only check role — limits SSM commands to a
+  fixed document and returns output through a dedicated CloudWatch log group.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    arch: GitHub staging-readonly OIDC -> fixed SSM check document -> staging EC2 -> dedicated CloudWatch log group
+    must:
+      - Trust only yav162653-wq/emebel via the staging-readonly environment
+      - Never allow AWS-RunShellScript or arbitrary shell parameters
+      - Send commands only to the fixed staging document and staging instance
+      - Keep GitHub log reads limited to the staging read-only check log group
+      - Do not grant the GitHub role SSM command-invocation read access
+      - Do not create or modify production resources
+    ref:
+      - at: docs/deployment/STAGING_READONLY_CHECK.md
+        has: scope, prerequisites, output flow, and operational limits
+        scope: this stack
+      - at: infrastructure/aws/staging-readonly-role.guard
+        has: IAM action and resource scope checks
+        scope: this stack
+
+Parameters:
+  GitHubOidcProviderArn:
+    Type: String
+    Default: arn:aws:iam::203376972075:oidc-provider/token.actions.githubusercontent.com
+    AllowedPattern: "^arn:aws:iam::203376972075:oidc-provider/token\\.actions\\.githubusercontent\\.com$"
+    Description: Existing GitHub Actions OIDC provider ARN; this template does not create or manage the provider.
+  StagingRuntimeRoleName:
+    Type: String
+    Default: emebel-staging-runtime
+    AllowedPattern: "^emebel-staging-runtime$"
+    Description: Existing EC2 runtime role for the staging host.
+
+Resources:
+  StagingReadOnlyCheckLogGroup:
+    Type: AWS::Logs::LogGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Isolates SSM prerequisite-check output from application and deployment logs; short retention limits stored operational details.
+        must:
+          - Keep this log group staging-only
+          - Keep retention limited to seven days
+    Properties:
+      LogGroupName: /emebel/staging/readonly-checks
+      RetentionInDays: 7
+      Tags:
+        - Key: Environment
+          Value: staging
+        - Key: Purpose
+          Value: read-only-checks
+
+  StagingReadOnlyCheckDocument:
+    Type: AWS::SSM::Document
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Exposes only fixed, read-only host, database-connectivity, and S3-list checks; a bounded parameter enum prevents arbitrary command submission.
+        must:
+          - Keep Check restricted to the four enumerated check types
+          - Never add a write, backup, deployment, or arbitrary-command operation
+          - Never print database credentials or the full DATABASE_URL
+    Properties:
+      Name: emebel-staging-readonly-check
+      DocumentType: Command
+      TargetType: /AWS::EC2::Instance
+      Content:
+        schemaVersion: "2.2"
+        description: Fixed read-only prerequisite checks for the staging host.
+        parameters:
+          Check:
+            type: String
+            allowedValues:
+              - host_prereqs
+              - db_connectivity
+              - s3_access
+              - all
+          RunToken:
+            type: String
+            allowedPattern: "^[A-Za-z0-9-]{1,80}$"
+        mainSteps:
+          - action: aws:runShellScript
+            name: readOnlyChecks
+            inputs:
+              timeoutSeconds: "600"
+              runCommand:
+                - |
+                  set +e
+                  failed=0
+                  check_type="{{ Check }}"
+                  run_token="{{ RunToken }}"
+
+                  report_failure() {
+                    printf 'FAILED: %s\n' "$1"
+                    failed=1
+                  }
+
+                  check_tool() {
+                    tool_name="$1"
+                    if command_path="$(which "$tool_name" 2>/dev/null)"; then
+                      printf '%s path: %s\n' "$tool_name" "$command_path"
+                      "$tool_name" --version 2>&1 | head -n 1
+                    else
+                      report_failure "$tool_name is not installed."
+                    fi
+                  }
+
+                  parse_pg_release() {
+                    printf '%s\n' "$1" | sed -nE 's/.*\) ([0-9]+(\.[0-9]+)*).*/\1/p'
+                  }
+
+                  host_prereqs() {
+                    for tool_name in pg_dump pg_restore psql aws docker jq; do
+                      check_tool "$tool_name"
+                    done
+
+                    if command -v pg_dump >/dev/null 2>&1 &&
+                       command -v pg_restore >/dev/null 2>&1; then
+                      dump_release="$(parse_pg_release "$(pg_dump --version 2>&1)")"
+                      restore_release="$(parse_pg_release "$(pg_restore --version 2>&1)")"
+                      dump_major="${dump_release%%.*}"
+                      case "$dump_major" in
+                        ''|*[!0-9]*)
+                          report_failure "Could not determine the pg_dump major version."
+                          ;;
+                        *)
+                          if [ "$dump_major" -lt 12 ]; then
+                            report_failure "pg_dump must be version 12 or newer."
+                          fi
+                          ;;
+                      esac
+                      if [ -z "$dump_release" ] || [ "$dump_release" != "$restore_release" ]; then
+                        report_failure "pg_dump and pg_restore versions do not match."
+                      fi
+                    fi
+                  }
+
+                  db_connectivity() {
+                    for tool_name in docker jq psql pg_dump; do
+                      if ! command -v "$tool_name" >/dev/null 2>&1; then
+                        report_failure "$tool_name is required for database connectivity checks."
+                        return
+                      fi
+                    done
+
+                    app_containers="$(docker ps --quiet \
+                      --filter label=com.docker.compose.project=emebel-staging \
+                      --filter label=com.docker.compose.service=app)"
+                    if [ -z "$app_containers" ]; then
+                      report_failure "No running staging application container was found."
+                      return
+                    fi
+                    set -- $app_containers
+                    if [ "$#" -ne 1 ]; then
+                      report_failure "Expected exactly one running staging application container."
+                      return
+                    fi
+                    app_container="$1"
+
+                    database_connection="$(docker exec "$app_container" node -e '
+                      try {
+                        const url = new URL(process.env.DATABASE_URL || "");
+                        if (!["postgres:", "postgresql:"].includes(url.protocol)) {
+                          throw new Error("Unsupported database URL scheme");
+                        }
+                        process.stdout.write(JSON.stringify({
+                          database: decodeURIComponent(url.pathname.slice(1)),
+                          host: url.hostname.replace(/^\[|\]$/g, ""),
+                          password: decodeURIComponent(url.password),
+                          port: url.port || "5432",
+                          sslmode: url.searchParams.get("sslmode") || "prefer",
+                          username: decodeURIComponent(url.username),
+                        }));
+                      } catch {
+                        console.error("The staging database URL could not be parsed.");
+                        process.exit(1);
+                      }
+                    ')"
+                    if [ "$?" -ne 0 ] || [ -z "$database_connection" ]; then
+                      report_failure "Could not read the staging database connection fields from the application container."
+                      return
+                    fi
+
+                    database_name="$(printf '%s' "$database_connection" | jq -er '.database | strings | select(length > 0)')"
+                    db_host="$(printf '%s' "$database_connection" | jq -er '.host | strings | select(length > 0)')"
+                    db_port="$(printf '%s' "$database_connection" | jq -er '.port | strings | select(length > 0)')"
+                    db_user="$(printf '%s' "$database_connection" | jq -er '.username | strings | select(length > 0)')"
+                    db_password="$(printf '%s' "$database_connection" | jq -r '.password // ""')"
+                    db_sslmode="$(printf '%s' "$database_connection" | jq -er '.sslmode | strings | select(length > 0)')"
+
+                    if [ "$database_name" != "emebel_staging" ]; then
+                      report_failure "Refusing to connect to a database other than emebel_staging."
+                      return
+                    fi
+                    case "$db_port" in
+                      ''|*[!0-9]*)
+                        report_failure "The staging database port is invalid."
+                        return
+                        ;;
+                    esac
+                    case "$db_sslmode" in
+                      disable|allow|prefer|require|verify-ca|verify-full) ;;
+                      *)
+                        report_failure "The staging database SSL mode is invalid."
+                        return
+                        ;;
+                    esac
+
+                    if db_status="$(
+                      PGHOST="$db_host" \
+                      PGPORT="$db_port" \
+                      PGUSER="$db_user" \
+                      PGPASSWORD="$db_password" \
+                      PGDATABASE="$database_name" \
+                      PGSSLMODE="$db_sslmode" \
+                      psql --no-password --no-psqlrc --tuples-only --no-align \
+                        --field-separator '|' \
+                        --command 'SELECT current_database(), version()' 2>&1
+                    )"; then
+                      actual_database="$(printf '%s' "$db_status" | cut -d '|' -f 1 | tr -d '[:space:]')"
+                      database_version="$(printf '%s' "$db_status" | cut -d '|' -f 2-)"
+                      if [ "$actual_database" != "emebel_staging" ]; then
+                        report_failure "The connected database is not emebel_staging."
+                      else
+                        printf 'Database: %s\nPostgreSQL: %s\n' "$actual_database" "$database_version"
+                      fi
+                    else
+                      printf 'Database connectivity error: %s\n' "$db_status"
+                      report_failure "psql could not connect to emebel_staging."
+                      return
+                    fi
+
+                    if PGHOST="$db_host" \
+                      PGPORT="$db_port" \
+                      PGUSER="$db_user" \
+                      PGPASSWORD="$db_password" \
+                      PGDATABASE="$database_name" \
+                      PGSSLMODE="$db_sslmode" \
+                      pg_dump --no-password --format=custom --schema-only --no-owner --no-acl \
+                        --host "$db_host" \
+                        --port "$db_port" \
+                        --username "$db_user" \
+                        --dbname "$database_name" >/dev/null; then
+                      printf '%s\n' "pg_dump schema-only connectivity: OK"
+                    else
+                      report_failure "pg_dump could not read the staging schema."
+                    fi
+                  }
+
+                  s3_access() {
+                    if ! command -v aws >/dev/null 2>&1; then
+                      report_failure "aws CLI is required for the S3 access check."
+                      return
+                    fi
+
+                    if caller_arn="$(aws sts get-caller-identity --query Arn --output text)"; then
+                      printf 'Staging runtime role: %s\n' "$caller_arn"
+                      case "$caller_arn" in
+                        arn:aws:sts::203376972075:assumed-role/emebel-staging-runtime/*) ;;
+                        *)
+                          report_failure "The staging host is using an unexpected AWS role."
+                          return
+                          ;;
+                      esac
+                    else
+                      report_failure "Could not verify the staging host AWS identity."
+                      return
+                    fi
+
+                    if aws s3 ls s3://emebel-staging-backups/postgres/ --region ap-southeast-2; then
+                      printf '%s\n' "Staging backup prefix listing: OK"
+                    else
+                      report_failure "Could not list the staging postgres/ backup prefix."
+                    fi
+                  }
+
+                  case "$check_type" in
+                    host_prereqs)
+                      host_prereqs
+                      ;;
+                    db_connectivity)
+                      db_connectivity
+                      ;;
+                    s3_access)
+                      s3_access
+                      ;;
+                    all)
+                      host_prereqs
+                      db_connectivity
+                      s3_access
+                      ;;
+                    *)
+                      report_failure "Unsupported check type."
+                      ;;
+                  esac
+
+                  if [ "$failed" -eq 0 ]; then
+                    printf 'SSM_CHECK_RESULT:%s:SUCCESS\n' "$run_token"
+                    exit 0
+                  fi
+                  printf 'SSM_CHECK_RESULT:%s:FAILURE\n' "$run_token"
+                  exit 1
+
+  GitHubReadOnlyRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Gives only the protected staging-readonly GitHub environment access to submit the fixed check document and read that document's staging-only CloudWatch output.
+        must:
+          - Keep the repository and environment trust subject exact
+          - Never grant ssm:GetCommandInvocation or arbitrary SSM document execution
+          - Keep SendCommand resources limited to the fixed document and staging instance
+          - Keep log reads limited to the staging read-only check log group
+        mutable: review-required
+        mutability:
+          RoleName: must-never-change
+          AssumeRolePolicyDocument: must-never-change
+          Policies: review-required
+    Properties:
+      RoleName: emebel-github-readonly
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: GitHubStagingReadOnlyEnvironment
+            Effect: Allow
+            Principal:
+              Federated: !Ref GitHubOidcProviderArn
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:yav162653-wq@295563116/emebel@1464774997:environment:staging-readonly
+      Policies:
+        - PolicyName: emebel-staging-readonly-check
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: SendOnlyFixedStagingCheckDocument
+                Effect: Allow
+                Action: ssm:SendCommand
+                Resource: arn:aws:ssm:ap-southeast-2:203376972075:document/emebel-staging-readonly-check
+              - Sid: SendOnlyToStagingInstance
+                Effect: Allow
+                Action: ssm:SendCommand
+                Resource: arn:aws:ec2:ap-southeast-2:203376972075:instance/i-032f85b01a837622e
+              - Sid: ReadStagingReadOnlyCheckLogStreams
+                Effect: Allow
+                Action: logs:DescribeLogStreams
+                Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:*
+              - Sid: ReadStagingReadOnlyCheckLogEvents
+                Effect: Allow
+                Action: logs:GetLogEvents
+                Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:log-stream:*
+      Tags:
+        - Key: Environment
+          Value: staging
+        - Key: Purpose
+          Value: read-only-host-checks
+
+  StagingRuntimeReadOnlyCheckLogPolicy:
+    Type: AWS::IAM::Policy
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Lets the staging SSM agent stream check output to one pre-created log group; DescribeLogGroups requires Resource "*" in AWS authorization, but grants metadata discovery only.
+        must:
+          - Keep log writes limited to the staging read-only check log group
+          - Do not grant the staging host permission to read log events
+          - Do not grant log-group creation or deletion
+    Properties:
+      PolicyName: emebel-staging-readonly-check-logs
+      Roles:
+        - !Ref StagingRuntimeRoleName
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DescribeLogGroupsForSsmOutput
+            Effect: Allow
+            Action: logs:DescribeLogGroups
+            Resource: "*"
+          - Sid: CreateOnlyStagingReadOnlyCheckLogStreams
+            Effect: Allow
+            Action: logs:CreateLogStream
+            Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:log-stream:*
+          - Sid: WriteOnlyStagingReadOnlyCheckLogEvents
+            Effect: Allow
+            Action: logs:PutLogEvents
+            Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:log-stream:*
+          - Sid: DescribeOnlyStagingReadOnlyCheckLogStreams
+            Effect: Allow
+            Action: logs:DescribeLogStreams
+            Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:*
+
+Outputs:
+  GitHubReadOnlyRoleArn:
+    Description: Role ARN to configure for the staging-readonly GitHub environment.
+    Value: !GetAtt GitHubReadOnlyRole.Arn
+  StagingReadOnlyCheckDocumentName:
+    Description: Fixed SSM document name accepted by the staging-readonly role.
+    Value: !Ref StagingReadOnlyCheckDocument
+  StagingReadOnlyCheckLogGroupName:
+    Description: Dedicated CloudWatch log group used for read-only check output.
+    Value: !Ref StagingReadOnlyCheckLogGroup
