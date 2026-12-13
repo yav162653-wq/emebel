@@ -74,6 +74,12 @@ the bootstrap stack has been reviewed and applied by an authorized staging
 administrator, the variable is set to the verified role ARN, and the protected
 GitHub environment is configured.
 
+Pull-request CI validates the template with cfn-lint and cfn-guard. The
+provisioning workflow does not call `cloudformation:ValidateTemplate` because
+AWS does not support resource-level scope for that action; avoiding it keeps
+the OIDC role restricted to the named stack and bucket. CloudFormation errors
+during deployment are surfaced by the workflow.
+
 ## Observability and cost
 
 This template does not enable S3 server access logging, CloudTrail object-level
