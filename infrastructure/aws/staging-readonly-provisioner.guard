@@ -38,6 +38,8 @@ rule PROVISIONER_RESOURCES_ARE_EXPLICIT when %statements !empty {
   let runtime_scope = %statements[Sid == "ManageOnlyStagingRuntimeInlinePolicy"]
   let document_scope = %statements[Sid == "ManageOnlyReadOnlyCheckDocument"]
   let log_group_scope = %statements[Sid == "ManageOnlyReadOnlyCheckLogGroup"]
+  let log_group_tag_scope = %statements[Sid == "TagOnlyReadOnlyCheckLogGroup"]
+  let log_group_untag_scope = %statements[Sid == "UntagOnlyReadOnlyCheckLogGroup"]
   let unknown_statements = %statements[
     Sid != "ManageOnlyStagingReadOnlyRoleStack"
     Sid != "ManageOnlyReadOnlyGitHubRole"
@@ -45,9 +47,13 @@ rule PROVISIONER_RESOURCES_ARE_EXPLICIT when %statements !empty {
     Sid != "ManageOnlyStagingRuntimeInlinePolicy"
     Sid != "ManageOnlyReadOnlyCheckDocument"
     Sid != "ManageOnlyReadOnlyCheckLogGroup"
+    Sid != "TagOnlyReadOnlyCheckLogGroup"
+    Sid != "UntagOnlyReadOnlyCheckLogGroup"
   ]
   let invalid_wildcards = %statements[
     Sid != "ManageOnlyStagingReadOnlyRoleStack"
+    Sid != "TagOnlyReadOnlyCheckLogGroup"
+    Sid != "UntagOnlyReadOnlyCheckLogGroup"
     some Resource[*] in [/.*\*/]
   ]
   %stack_scope.Resource == "arn:aws:cloudformation:ap-southeast-2:203376972075:stack/emebel-staging-readonly-role/*"
@@ -56,9 +62,13 @@ rule PROVISIONER_RESOURCES_ARE_EXPLICIT when %statements !empty {
   %runtime_scope.Resource == "arn:aws:iam::203376972075:role/emebel-staging-runtime"
   %document_scope.Resource == "arn:aws:ssm:ap-southeast-2:203376972075:document/emebel-staging-readonly-check"
   %log_group_scope.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks"
+  %log_group_tag_scope.Action == "logs:TagResource"
+  %log_group_tag_scope.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:*"
+  %log_group_untag_scope.Action == "logs:UntagResource"
+  %log_group_untag_scope.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:*"
   %unknown_statements empty
   %invalid_wildcards empty
   <<
-    Resources must be explicit. The only approved wildcard is the generated stack-ID suffix on the exact staging read-only stack ARN.
+    Resources must be explicit. Approved ARN suffix patterns are limited to the exact read-only stack and dedicated log-group tagging actions.
   >>
 }

@@ -3,9 +3,13 @@
 ## Status and scope
 
 `infrastructure/aws/staging-readonly-role.yml` and
-`.github/workflows/staging-readonly-check.yml` are prepared locally only. They
-have not been deployed or dispatched, and no AWS account API calls were made.
-The existing `emebel-github-actions` role is unchanged.
+`.github/workflows/staging-readonly-check.yml` are merged to `main`. The
+provisioning workflow ran, but its stack creation rolled back to
+`ROLLBACK_COMPLETE` because the provisioner's CloudWatch Logs tagging permission
+did not match the required log-group ARN pattern. Rollback removed the read-only
+role, SSM document, log group, and runtime log-delivery policy. The read-only
+check workflow has not been dispatched. The existing
+`emebel-github-actions` role is unchanged.
 
 The workflow is manually dispatched from `main` and assumes
 `emebel-github-readonly` through the `staging-readonly` GitHub environment. Its

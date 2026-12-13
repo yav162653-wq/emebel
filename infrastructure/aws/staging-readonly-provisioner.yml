@@ -41,6 +41,7 @@ Resources:
           - Keep stack management limited to emebel-staging-readonly-role
           - Keep IAM management limited to the read-only GitHub role and staging runtime role
           - Never add wildcard actions or production resources
+          - Scope log-group tagging to the dedicated check log-group ARN pattern only
         mutable: review-required
         mutability:
           RoleName: must-never-change
@@ -126,9 +127,15 @@ Resources:
                   - logs:CreateLogGroup
                   - logs:PutRetentionPolicy
                   - logs:DeleteLogGroup
-                  - logs:TagResource
-                  - logs:UntagResource
                 Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks
+              - Sid: TagOnlyReadOnlyCheckLogGroup
+                Effect: Allow
+                Action: logs:TagResource
+                Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:*
+              - Sid: UntagOnlyReadOnlyCheckLogGroup
+                Effect: Allow
+                Action: logs:UntagResource
+                Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:*
       Tags:
         - Key: Environment
           Value: staging
