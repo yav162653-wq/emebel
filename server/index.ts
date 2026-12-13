@@ -11,6 +11,7 @@ import {
   closeRateLimitStore,
   connectRateLimitStore,
 } from "./config/rateLimitStore";
+import { closeSiteSettingsCache } from "./modules/site-settings/infrastructure/valkey-site-settings-cache";
 import { shutdownTelemetry } from "./config/telemetry";
 import { createGracefulShutdown } from "./graceful-shutdown";
 import { markShutdownStarted } from "./shutdown-state";
@@ -25,6 +26,7 @@ async function bootstrap() {
     server: httpServer,
     markNotReady: markShutdownStarted,
     closeRateLimitStore,
+    closeSiteSettingsCache,
     closeDatabase,
     closeSessionStore,
     shutdownTelemetry,

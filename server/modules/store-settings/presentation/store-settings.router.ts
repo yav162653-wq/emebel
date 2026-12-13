@@ -25,6 +25,7 @@ export function createPublicStoreSettingsRouter(service: StoreSettingsReadServic
     "/settings",
     asyncHandler(async (_req, res) => {
       res.setHeader("Cache-Control", "no-store");
+      res.setHeader("X-Deprecated", "use /api/site-settings");
       res.json(await service.getPublic());
     }),
   );

@@ -197,6 +197,81 @@ export const footerConfigSchema = z.object({
   }).strict(),
 }).strict();
 
+export const siteSettingsLocaleSchema = z.enum(["uz", "ru", "en"]);
+
+const siteSettingsColorSchema = z.string()
+  .trim()
+  .regex(/^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i);
+const siteSettingsLogoUrlSchema = z.string()
+  .trim()
+  .url()
+  .refine((value) => value.toLowerCase().startsWith("https://"))
+  .nullable();
+
+export const siteSettingsBrandSchema = z.object({
+  name: z.string().trim().max(120).nullable(),
+  logoUrl: siteSettingsLogoUrlSchema,
+}).strict();
+
+export const siteSettingsContactSchema = z.object({
+  phone: z.string().trim().max(40).nullable(),
+  email: z.string().trim().max(254).email().nullable(),
+  address: z.string().trim().max(300).nullable(),
+  deliveryInstructions: z.string().trim().max(1000).nullable(),
+  paymentInstructions: z.string().trim().max(1000).nullable(),
+}).strict();
+
+export const siteSettingsThemeSchema = z.object({
+  primaryColor: siteSettingsColorSchema.nullable(),
+  accentColor: siteSettingsColorSchema.nullable(),
+  backgroundColor: siteSettingsColorSchema.nullable(),
+  textColor: siteSettingsColorSchema.nullable(),
+}).strict();
+
+const siteSettingsFooterOverrideSchema = z.object({
+  sections: footerConfigSchema.shape.sections.partial().optional(),
+  socialLinks: footerConfigSchema.shape.socialLinks.partial().optional(),
+}).strict();
+
+const siteSettingsLocaleOverrideSchema = z.object({
+  brand: siteSettingsBrandSchema.partial().optional(),
+  contact: siteSettingsContactSchema.partial().optional(),
+  footer: siteSettingsFooterOverrideSchema.optional(),
+  theme: siteSettingsThemeSchema.partial().optional(),
+}).strict();
+
+export const siteSettingsLocaleOverridesSchema = z.object({
+  uz: siteSettingsLocaleOverrideSchema.optional(),
+  ru: siteSettingsLocaleOverrideSchema.optional(),
+  en: siteSettingsLocaleOverrideSchema.optional(),
+}).strict();
+
+export const siteSettingsStoredDataSchema = z.object({
+  brand: siteSettingsBrandSchema.partial().default({}),
+  contact: siteSettingsContactSchema.partial().default({}),
+  footer: footerConfigSchema.nullable().default(null),
+  theme: siteSettingsThemeSchema.partial().default({}),
+  localeOverrides: siteSettingsLocaleOverridesSchema.default({}),
+}).strict();
+
+export const siteSettingsLocaleQuerySchema = z.object({
+  locale: siteSettingsLocaleSchema.optional(),
+});
+
+export const siteSettingsResponseSchema = z.object({
+  locale: siteSettingsLocaleSchema,
+  baseLocale: siteSettingsLocaleSchema,
+  brand: siteSettingsBrandSchema,
+  contact: siteSettingsContactSchema,
+  footer: footerConfigSchema.nullable(),
+  theme: siteSettingsThemeSchema,
+  localeOverrides: siteSettingsLocaleOverridesSchema,
+}).strict();
+
+export type SiteSettingsLocale = z.infer<typeof siteSettingsLocaleSchema>;
+export type SiteSettingsResponse = z.infer<typeof siteSettingsResponseSchema>;
+export type SiteSettingsStoredData = z.infer<typeof siteSettingsStoredDataSchema>;
+
 export const storeSettingsUpdateSchema = z.object({
   storeName: z.string().trim().max(120),
   baseCurrency: currencySchema,

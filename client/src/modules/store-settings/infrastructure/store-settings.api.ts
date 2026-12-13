@@ -1,11 +1,71 @@
-import { api, type StoreSettingsUpdate } from "@shared/routes";
+import {
+  api,
+  type PublicStoreSettingsResponse,
+  type SiteSettingsLocale,
+  type SiteSettingsResponse,
+  type StoreSettingsUpdate,
+} from "@shared/routes";
 import { apiFetchJson, apiRequestJson } from "@/api/http";
+
+export type PublicSiteSettings = SiteSettingsResponse & {
+  source: "site-settings" | "legacy";
+};
 
 export function fetchPublicStoreSettings() {
   return apiFetchJson(
     api.products.store.settings.path,
     api.products.store.settings.responses[200],
   );
+}
+
+function fromLegacySettings(
+  settings: PublicStoreSettingsResponse,
+  locale: SiteSettingsLocale | undefined,
+): PublicSiteSettings {
+  const resolvedLocale = locale ?? "uz";
+  return {
+    source: "legacy",
+    locale: resolvedLocale,
+    baseLocale: resolvedLocale,
+    brand: { name: settings.storeName, logoUrl: null },
+    contact: {
+      phone: settings.contactPhone,
+      email: settings.contactEmail,
+      address: settings.businessAddress,
+      deliveryInstructions: settings.deliveryInstructions,
+      paymentInstructions: settings.paymentInstructions,
+    },
+    footer: settings.footerConfig,
+    theme: {
+      primaryColor: null,
+      accentColor: null,
+      backgroundColor: null,
+      textColor: null,
+    },
+    localeOverrides: {},
+  };
+}
+
+export async function fetchPublicSiteSettings(
+  locale: SiteSettingsLocale | undefined,
+): Promise<PublicSiteSettings> {
+  try {
+    const query = api.siteSettings.get.query.parse(locale ? { locale } : {});
+    const searchParams = new URLSearchParams();
+    if (query.locale) searchParams.set("locale", query.locale);
+    const queryString = searchParams.toString();
+    const url = queryString
+      ? `${api.siteSettings.get.path}?${queryString}`
+      : api.siteSettings.get.path;
+    const settings = await apiFetchJson(
+      url,
+      api.siteSettings.get.responses[200],
+    );
+    return { ...settings, source: "site-settings" };
+  } catch {
+    const legacySettings = await fetchPublicStoreSettings();
+    return fromLegacySettings(legacySettings, locale);
+  }
 }
 
 export function fetchAdminStoreSettings() {

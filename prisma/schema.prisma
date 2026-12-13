@@ -232,15 +232,32 @@ model StaffAuditLog {
 // ─── Identity / SaaS tenancy ──────────────────────────────────────────────────
 
 model Organization {
-  id          String       @id @default(cuid())
-  name        String
-  slug        String       @unique
-  plan        String       @default("free")
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  memberships Membership[]
+  id           String        @id @default(cuid())
+  name         String
+  slug         String        @unique
+  plan         String        @default("free")
+  domain       String?       @unique @db.VarChar(253)
+  baseLocale   String        @default("uz") @db.VarChar(2)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  memberships  Membership[]
+  siteSettings SiteSettings?
 
   @@map("organizations")
+}
+
+model SiteSettings {
+  organizationId  String       @id
+  brand           Json         @default("{}")
+  contact         Json         @default("{}")
+  footer          Json?
+  theme           Json         @default("{}")
+  localeOverrides Json         @default("{}")
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("site_settings")
 }
 
 model Membership {

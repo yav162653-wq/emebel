@@ -1,6 +1,6 @@
 import { Link } from "wouter";
 import { useTranslation } from "react-i18next";
-import { usePublicStoreSettings } from "@/modules/store-settings/application/use-store-settings";
+import { useSiteSettings } from "@/modules/store-settings/application/use-store-settings";
 import { StoreBrandName } from "./StoreBrandName";
 
 const DEFAULT_SECTIONS = { links: true, contact: true, social: false };
@@ -8,8 +8,9 @@ const EMPTY_SOCIAL_LINKS = { instagram: "", telegram: "", facebook: "" };
 
 export function Footer() {
   const { t } = useTranslation();
-  const { data: settings } = usePublicStoreSettings();
-  const config = settings?.footerConfig;
+  const { data: settings } = useSiteSettings();
+  const config = settings?.footer;
+  const contact = settings?.contact;
   const sections = config?.sections ?? DEFAULT_SECTIONS;
   const socialLinks = config?.socialLinks ?? EMPTY_SOCIAL_LINKS;
   const socials = [
@@ -40,13 +41,13 @@ export function Footer() {
           </nav>
         )}
 
-        {sections.contact && (settings?.contactPhone || settings?.contactEmail || settings?.businessAddress) && (
+        {sections.contact && contact && (contact.phone || contact.email || contact.address) && (
           <section aria-labelledby="footer-contact-title" className="space-y-3">
             <h2 id="footer-contact-title" className="font-medium">{t("footer.contact")}</h2>
             <address className="space-y-2 text-sm not-italic text-muted-foreground">
-              {settings.contactPhone && <a className="inline-flex min-h-11 items-center" href={`tel:${settings.contactPhone}`}>{settings.contactPhone}</a>}
-              {settings.contactEmail && <a className="inline-flex min-h-11 items-center" href={`mailto:${settings.contactEmail}`}>{settings.contactEmail}</a>}
-              {settings.businessAddress && <p>{settings.businessAddress}</p>}
+              {contact.phone && <a className="inline-flex min-h-11 items-center" href={`tel:${contact.phone}`}>{contact.phone}</a>}
+              {contact.email && <a className="inline-flex min-h-11 items-center" href={`mailto:${contact.email}`}>{contact.email}</a>}
+              {contact.address && <p>{contact.address}</p>}
             </address>
           </section>
         )}

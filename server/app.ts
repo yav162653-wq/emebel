@@ -40,6 +40,7 @@ import {
   adminSitePagesRouter,
   publicSitePagesRouter,
 } from "./modules/site-content/site-content.composition";
+import { publicSiteSettingsRouter } from "./modules/site-settings/site-settings.composition";
 import {
   externalAuthService,
   identitySessionService,
@@ -160,6 +161,7 @@ export function createApp() {
 
   // ── API Routes ────────────────────────────────────────────────────────
   app.use("/api/product-media", productMediaReadRouter);
+  app.use("/api/site-settings", publicSiteSettingsRouter);
   app.use("/api/store", createPublicStoreSettingsRouter(storeSettingsService));
   app.use("/api/pages", publicSitePagesRouter);
   app.use(

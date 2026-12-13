@@ -7,14 +7,26 @@ vi.mock("react-i18next", () => ({
 }));
 
 vi.mock("../application/use-store-settings", () => ({
-  usePublicStoreSettings: () => ({
+  useSiteSettings: () => ({
     data: {
-      storeName: "Sample Store",
-      contactPhone: "+998901234567",
-      contactEmail: "hello@example.com",
-      businessAddress: "Tashkent",
-      deliveryInstructions: "Delivery details are confirmed after checkout.",
-      paymentInstructions: "Payment is handled at checkout.",
+      locale: "en",
+      baseLocale: "uz",
+      brand: { name: "Sample Store", logoUrl: null },
+      contact: {
+        phone: "+998901234567",
+        email: "hello@example.com",
+        address: "Tashkent",
+        deliveryInstructions: "Delivery details are confirmed after checkout.",
+        paymentInstructions: "Payment is handled at checkout.",
+      },
+      footer: null,
+      theme: {
+        primaryColor: null,
+        accentColor: null,
+        backgroundColor: null,
+        textColor: null,
+      },
+      localeOverrides: {},
     },
     isLoading: false,
     isError: false,
