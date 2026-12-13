@@ -1,0 +1,166 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Creates the tightly scoped GitHub Actions staging backup provisioner and,
+  only when needed, the GitHub OIDC provider.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    arch: Protected GitHub staging-infrastructure environment -> OIDC -> provisioner role -> one backup stack, bucket, and runtime role
+    must:
+      - Trust only yav162653-wq/emebel via the staging-infrastructure environment
+      - Limit CloudFormation operations to emebel-staging-backup-infra
+      - Limit S3 operations to emebel-staging-backups
+      - Limit inline-policy management to emebel-staging-runtime
+      - Do not create or modify production resources
+    ref:
+      - at: docs/deployment/STAGING_BACKUP_BOOTSTRAP.md
+        has: admin bootstrap, verification, evidence, and rollback procedure
+        scope: this stack
+      - at: infrastructure/aws/provisioner-scope.guard
+        has: provisioner action and resource scope checks
+        scope: this stack
+
+Parameters:
+  ExistingGitHubOidcProviderArn:
+    Type: String
+    Default: ""
+    AllowedPattern: "^$|^arn:aws:iam::[0-9]{12}:oidc-provider/token\\.actions\\.githubusercontent\\.com$"
+    Description: >-
+      Exact ARN of an existing GitHub OIDC provider. Leave empty to create one.
+
+Conditions:
+  CreateGitHubOidcProvider: !Equals
+    - !Ref ExistingGitHubOidcProviderArn
+    - ""
+
+Resources:
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateGitHubOidcProvider
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Reuse an account-level GitHub identity provider when supplied; create only when absent, and retain it because other roles may depend on it.
+        must:
+          - Use only token.actions.githubusercontent.com with sts.amazonaws.com audience
+          - Do not remove the provider when this stack is deleted
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+      Tags:
+        - Key: Environment
+          Value: staging
+        - Key: ManagedBy
+          Value: cloudformation
+
+  GitHubInfraProvisionerRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Lets the protected GitHub environment manage only staging backup infrastructure; target-scoped iam:PutRolePolicy remains privilege-sensitive.
+        must:
+          - Keep the repository and environment trust conditions exact
+          - Keep CloudFormation, S3, and runtime-role permissions scoped to the named resources
+          - Use explicit actions; do not grant service-wide wildcard actions
+          - Require protected-branch and reviewer controls on the GitHub environment
+        mutable: review-required
+        mutability:
+          RoleName: must-never-change
+          AssumeRolePolicyDocument: must-never-change
+          Policies: review-required
+    Properties:
+      RoleName: emebel-github-infra-provisioner
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: GitHubStagingInfrastructureEnvironment
+            Effect: Allow
+            Principal:
+              Federated: !If
+                - CreateGitHubOidcProvider
+                - !GetAtt GitHubOidcProvider.Arn
+                - !Ref ExistingGitHubOidcProviderArn
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:yav162653-wq/emebel:environment:staging-infrastructure
+      Policies:
+        - PolicyName: emebel-staging-infra-provisioner
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ManageOnlyStagingBackupInfrastructureStack
+                Effect: Allow
+                Action:
+                  - cloudformation:CreateStack
+                  - cloudformation:UpdateStack
+                  - cloudformation:DeleteStack
+                  - cloudformation:DescribeStacks
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:DescribeStackResources
+                  - cloudformation:GetTemplate
+                  - cloudformation:CreateChangeSet
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:DeleteChangeSet
+                  - cloudformation:ListStackResources
+                  - cloudformation:GetTemplateSummary
+                Resource: arn:aws:cloudformation:ap-southeast-2:203376972075:stack/emebel-staging-backup-infra/*
+              - Sid: ManageOnlyStagingBackupBucket
+                Effect: Allow
+                Action:
+                  - s3:CreateBucket
+                  - s3:GetBucketPolicy
+                  - s3:PutBucketPolicy
+                  - s3:GetBucketOwnershipControls
+                  - s3:PutBucketOwnershipControls
+                  - s3:GetEncryptionConfiguration
+                  - s3:PutEncryptionConfiguration
+                  - s3:GetBucketPublicAccessBlock
+                  - s3:PutBucketPublicAccessBlock
+                  - s3:GetLifecycleConfiguration
+                  - s3:PutLifecycleConfiguration
+                  - s3:GetBucketVersioning
+                  - s3:PutBucketVersioning
+                  - s3:GetBucketTagging
+                  - s3:PutBucketTagging
+                  - s3:GetBucketLocation
+                Resource: arn:aws:s3:::emebel-staging-backups
+              - Sid: ManageOnlyStagingRuntimeInlinePolicy
+                Effect: Allow
+                Action:
+                  - iam:PutRolePolicy
+                  - iam:GetRolePolicy
+                  - iam:DeleteRolePolicy
+                Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/emebel-staging-runtime"
+      Tags:
+        - Key: Environment
+          Value: staging
+        - Key: ManagedBy
+          Value: cloudformation
+
+Outputs:
+  GitHubInfraProvisionerRoleArn:
+    Description: Role ARN to configure as the STAGING_INFRA_ROLE_ARN repository variable after review.
+    Value: !GetAtt GitHubInfraProvisionerRole.Arn
+  StagingBackupBucketArn:
+    Description: Intended staging backup bucket ARN; this template does not create or verify the bucket.
+    Value: arn:aws:s3:::emebel-staging-backups
+  GitHubOidcProviderArn:
+    Description: GitHub OIDC provider used by the provisioner role.
+    Value: !If
+      - CreateGitHubOidcProvider
+      - !GetAtt GitHubOidcProvider.Arn
+      - !Ref ExistingGitHubOidcProviderArn
+  GitHubOidcProviderOwnership:
+    Description: Indicates whether this stack created the retained OIDC provider.
+    Value: !If
+      - CreateGitHubOidcProvider
+      - CreatedByThisStack
+      - ExistingProvider

@@ -10,10 +10,14 @@ Metadata:
     arch: Protected GitHub staging-infrastructure environment -> dedicated OIDC provisioner -> read-only check stack only
     must:
       - Trust only yav162653-wq/emebel via the staging-infrastructure environment
-      - Do not grant access to the staging backup stack or production resources
+      - Do not grant staging backup access, production stack management, production log-event access, or production mutations
       - Limit stack operations to emebel-staging-readonly-role
       - Limit IAM changes to emebel-github-readonly and emebel-staging-runtime
-      - Keep CloudWatch and SSM document access limited to read-only check resources
+      - Keep CloudWatch mutations and SSM document operations limited to read-only check resources
+      - >-
+        Allow logs:DescribeLogGroups with Resource "*" only for account-wide
+        log-group metadata discovery; it does not permit log-event reads or
+        resource changes
       - Protect changes to the staging-infrastructure GitHub environment with reviewers
     ref:
       - at: docs/deployment/STAGING_READONLY_PROVISIONER.md
@@ -40,7 +44,10 @@ Resources:
           - Keep trust limited to the exact repository and staging-infrastructure environment
           - Keep stack management limited to emebel-staging-readonly-role
           - Keep IAM management limited to the read-only GitHub role and staging runtime role
-          - Never add wildcard actions or production resources
+          - >-
+            Never add wildcard actions or production data/mutation access;
+            logs:DescribeLogGroups is the only Resource "*" exception and is
+            metadata-only
           - Scope log-group tagging to the dedicated check log-group ARN pattern only
         mutable: review-required
         mutability:
@@ -117,7 +124,9 @@ Resources:
                 Effect: Allow
                 Action:
                   - ssm:CreateDocument
+                  - ssm:DescribeDocument
                   - ssm:GetDocument
+                  - ssm:ListTagsForResource
                   - ssm:UpdateDocument
                   - ssm:DeleteDocument
                 Resource: arn:aws:ssm:ap-southeast-2:203376972075:document/emebel-staging-readonly-check
@@ -128,6 +137,10 @@ Resources:
                   - logs:PutRetentionPolicy
                   - logs:DeleteLogGroup
                 Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-check
+              - Sid: DescribeLogGroupsForStaging
+                Effect: Allow
+                Action: logs:DescribeLogGroups
+                Resource: "*"
               - Sid: TagOnlyReadOnlyCheckLogGroup
                 Effect: Allow
                 Action: logs:TagResource

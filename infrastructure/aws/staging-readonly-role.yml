@@ -62,9 +62,13 @@ Resources:
           - Keep Check restricted to the four enumerated check types
           - Never add a write, backup, deployment, or arbitrary-command operation
           - Never print database credentials or the full DATABASE_URL
+          - Map host.docker.internal to 127.0.0.1 only in the host-side check; leave the app URL unchanged
+          - Use SELECT 1 only for database connectivity; never dump or query application tables
+          - Use NewVersion for content updates to retain the fixed document name
     Properties:
       Name: emebel-staging-readonly-check
       DocumentType: Command
+      UpdateMethod: NewVersion
       TargetType: /AWS::EC2::Instance
       Content:
         schemaVersion: "2.2"
@@ -138,7 +142,7 @@ Resources:
                   }
 
                   db_connectivity() {
-                    for tool_name in docker jq psql pg_dump; do
+                    for tool_name in docker jq psql; do
                       if ! command -v "$tool_name" >/dev/null 2>&1; then
                         report_failure "$tool_name is required for database connectivity checks."
                         return
@@ -185,6 +189,9 @@ Resources:
 
                     database_name="$(printf '%s' "$database_connection" | jq -er '.database | strings | select(length > 0)')"
                     db_host="$(printf '%s' "$database_connection" | jq -er '.host | strings | select(length > 0)')"
+                    case "$db_host" in
+                      host.docker.internal) db_host="127.0.0.1" ;;
+                    esac
                     db_port="$(printf '%s' "$database_connection" | jq -er '.port | strings | select(length > 0)')"
                     db_user="$(printf '%s' "$database_connection" | jq -er '.username | strings | select(length > 0)')"
                     db_password="$(printf '%s' "$database_connection" | jq -r '.password // ""')"
@@ -216,36 +223,19 @@ Resources:
                       PGDATABASE="$database_name" \
                       PGSSLMODE="$db_sslmode" \
                       psql --no-password --no-psqlrc --tuples-only --no-align \
-                        --field-separator '|' \
-                        --command 'SELECT current_database(), version()' 2>&1
+                        --command 'SELECT 1;' 2>&1
                     )"; then
-                      actual_database="$(printf '%s' "$db_status" | cut -d '|' -f 1 | tr -d '[:space:]')"
-                      database_version="$(printf '%s' "$db_status" | cut -d '|' -f 2-)"
-                      if [ "$actual_database" != "emebel_staging" ]; then
-                        report_failure "The connected database is not emebel_staging."
+                      query_result="$(printf '%s' "$db_status" | tr -d '[:space:]')"
+                      if [ "$query_result" != "1" ]; then
+                        printf 'Unexpected SELECT 1 result: %s\n' "$db_status"
+                        report_failure "psql did not return the expected SELECT 1 result."
                       else
-                        printf 'Database: %s\nPostgreSQL: %s\n' "$actual_database" "$database_version"
+                        printf 'Database connectivity: OK (%s)\n' "$database_name"
                       fi
                     else
                       printf 'Database connectivity error: %s\n' "$db_status"
                       report_failure "psql could not connect to emebel_staging."
                       return
-                    fi
-
-                    if PGHOST="$db_host" \
-                      PGPORT="$db_port" \
-                      PGUSER="$db_user" \
-                      PGPASSWORD="$db_password" \
-                      PGDATABASE="$database_name" \
-                      PGSSLMODE="$db_sslmode" \
-                      pg_dump --no-password --format=custom --schema-only --no-owner --no-acl \
-                        --host "$db_host" \
-                        --port "$db_port" \
-                        --username "$db_user" \
-                        --dbname "$database_name" >/dev/null; then
-                      printf '%s\n' "pg_dump schema-only connectivity: OK"
-                    else
-                      report_failure "pg_dump could not read the staging schema."
                     fi
                   }
 

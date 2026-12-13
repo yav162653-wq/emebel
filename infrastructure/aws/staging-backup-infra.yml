@@ -1,0 +1,194 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Isolated staging PostgreSQL backup storage — limits object access to the staging
+  runtime role and retains backups for 30 days.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    arch: Staging EC2 runtime -> S3 postgres/ prefix; CloudFormation owns bucket and scoped upload policy
+    must:
+      - Never use or grant access to the production backup bucket
+      - Only the staging runtime role may access backup objects
+      - Retain the bucket and its data when the stack is deleted or replaced
+      - Keep ACLs disabled and require TLS
+    ref:
+      - at: docs/deployment/STAGING_BACKUP_INFRA.md
+        has: provisioning prerequisites, retention and access boundaries
+        scope: this stack
+
+Parameters:
+  StagingRuntimeRoleName:
+    Type: String
+    Default: emebel-staging-runtime
+    MinLength: 1
+    MaxLength: 64
+    AllowedPattern: "^[A-Za-z0-9+=,.@_-]+$"
+    Description: Existing dedicated staging EC2 runtime role.
+Resources:
+  StagingBackupBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Isolated staging-only backup destination; SSE-S3, ACLs disabled, TLS-only object access, and 30-day expiry limit exposure and retention.
+        must:
+          - Keep the bucket isolated from production backup data
+          - Keep all four public-access blocks enabled
+          - Keep ACLs disabled and default SSE-S3 encryption enabled
+          - Expire current and noncurrent postgres/ objects after 30 days
+          - Retain the bucket and data on stack deletion or replacement
+        mutable: change-with-constraints
+        mutability:
+          BucketName: must-never-change
+          BucketEncryption: review-required
+          LifecycleConfiguration: review-required
+          OwnershipControls: must-never-change
+          PublicAccessBlockConfiguration: must-never-change
+    Properties:
+      BucketName: emebel-staging-backups
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpirePostgresBackupsAfter30Days
+            Status: Enabled
+            Prefix: postgres/
+            ExpirationInDays: 30
+          - Id: AbortIncompletePostgresUploads
+            Status: Enabled
+            Prefix: postgres/
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+
+  StagingBackupBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Allows backup uploads, reads, and prefix-limited listing for the staging runtime role; denies other principals object access, unrelated bucket actions, and non-TLS requests.
+        must:
+          - Keep data access limited to the staging runtime role and postgres/ prefix
+          - Keep runtime bucket operations limited to postgres/ listing
+          - Keep the aws:SecureTransport deny on bucket and objects
+          - Retain the policy with the bucket so stack deletion does not widen access
+    Properties:
+      Bucket: !Ref StagingBackupBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowStagingRuntimeBackupAccess
+            Effect: Allow
+            Principal:
+              AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${StagingRuntimeRoleName}"
+            Action:
+              - s3:PutObject
+              - s3:GetObject
+            Resource: !Sub "${StagingBackupBucket.Arn}/postgres/*"
+          - Sid: DenyOtherPrincipalsObjectAccess
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: !Sub "${StagingBackupBucket.Arn}/*"
+            Condition:
+              ArnNotEquals:
+                aws:PrincipalArn: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${StagingRuntimeRoleName}"
+          - Sid: DenyOtherPrincipalsBucketListing
+            Effect: Deny
+            Principal: "*"
+            Action:
+              - s3:ListBucket
+              - s3:ListBucketVersions
+            Resource: !GetAtt StagingBackupBucket.Arn
+            Condition:
+              ArnNotEquals:
+                aws:PrincipalArn: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${StagingRuntimeRoleName}"
+          - Sid: DenyStagingRuntimeOutsidePostgresPrefix
+            Effect: Deny
+            Principal:
+              AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${StagingRuntimeRoleName}"
+            Action: s3:*
+            NotResource:
+              - !GetAtt StagingBackupBucket.Arn
+              - !Sub "${StagingBackupBucket.Arn}/postgres/*"
+          - Sid: DenyStagingRuntimeBucketActionsExceptPostgresListing
+            Effect: Deny
+            Principal:
+              AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${StagingRuntimeRoleName}"
+            NotAction: s3:ListBucket
+            Resource: !GetAtt StagingBackupBucket.Arn
+          - Sid: DenyStagingRuntimeListingOutsidePostgresPrefix
+            Effect: Deny
+            Principal:
+              AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${StagingRuntimeRoleName}"
+            Action: s3:ListBucket
+            Resource: !GetAtt StagingBackupBucket.Arn
+            Condition:
+              "Null":
+                s3:prefix: "false"
+              StringNotLike:
+                s3:prefix: postgres/*
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource:
+              - !GetAtt StagingBackupBucket.Arn
+              - !Sub "${StagingBackupBucket.Arn}/*"
+            Condition:
+              Bool:
+                aws:SecureTransport: false
+
+  StagingRuntimeBackupUploadPolicy:
+    Type: AWS::IAM::Policy
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Grants the staging EC2 runtime role object upload/read on postgres/ and bucket listing only for postgres/ so backup objects can be enumerated.
+        must:
+          - Keep object access restricted to this bucket's postgres/ prefix
+          - Keep bucket listing restricted by s3:prefix to postgres/*
+          - Do not grant S3 delete, ACL, or production-bucket access
+    Properties:
+      PolicyName: !Sub "${AWS::StackName}-staging-backup-access"
+      Roles:
+        - !Ref StagingRuntimeRoleName
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AccessStagingPostgresBackups
+            Effect: Allow
+            Action:
+              - s3:PutObject
+              - s3:GetObject
+            Resource: !Sub "${StagingBackupBucket.Arn}/postgres/*"
+          - Sid: ListStagingPostgresBackups
+            Effect: Allow
+            Action: s3:ListBucket
+            Resource: !GetAtt StagingBackupBucket.Arn
+            Condition:
+              StringLike:
+                s3:prefix: postgres/*
+
+Outputs:
+  StagingBackupBucketName:
+    Description: Name of the staging-only PostgreSQL backup bucket.
+    Value: !Ref StagingBackupBucket
+  StagingBackupBucketArn:
+    Description: ARN of the staging-only PostgreSQL backup bucket.
+    Value: !GetAtt StagingBackupBucket.Arn
+  StagingRuntimeRoleArn:
+    Description: Existing staging EC2 runtime role receiving prefix-scoped backup upload, read, and listing permissions.
+    Value: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${StagingRuntimeRoleName}"

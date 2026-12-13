@@ -19,8 +19,10 @@ prefix matches the repository's configured OIDC subject customization. Its
 inline policy manages only
 the `emebel-staging-readonly-role` stack, the `emebel-github-readonly` role,
 the `emebel-staging-runtime` inline policy attachment, the fixed SSM document,
-and the dedicated read-only-check log group. It has no backup-stack or
-production access.
+and the dedicated read-only-check log group. It has no backup-stack access or
+production stack-management, log-event read, or mutation permissions. Its only
+account-wide read is `logs:DescribeLogGroups`, which exposes log-group metadata
+but not log events and cannot be resource-scoped by IAM.
 
 **Privilege warning:** permission to create and attach inline policies to
 `emebel-github-readonly` is security-sensitive. Keep the `staging-infrastructure`
@@ -146,7 +148,9 @@ Save as `policy.json`:
       "Effect": "Allow",
       "Action": [
         "ssm:CreateDocument",
+        "ssm:DescribeDocument",
         "ssm:GetDocument",
+        "ssm:ListTagsForResource",
         "ssm:UpdateDocument",
         "ssm:DeleteDocument"
       ],
@@ -161,6 +165,12 @@ Save as `policy.json`:
         "logs:DeleteLogGroup"
       ],
       "Resource": "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-check"
+    },
+    {
+      "Sid": "DescribeLogGroupsForStaging",
+      "Effect": "Allow",
+      "Action": "logs:DescribeLogGroups",
+      "Resource": "*"
     },
     {
       "Sid": "TagOnlyReadOnlyCheckLogGroup",
@@ -182,9 +192,12 @@ The CloudFormation stack ARN includes an AWS-generated stack-ID suffix, so
 `/*` is limited to that suffix on the one exact stack name. There are no
 wildcard actions. The `logs:TagResource` and `logs:UntagResource` permissions
 use the trailing `:*` form required for CloudWatch Logs log-group tagging;
-they are limited to the dedicated check log group. All other log-group
-management actions remain scoped to its exact ARN. See the [CloudWatch Logs
-service authorization reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_logs.html).
+they are limited to the dedicated check log group. `logs:DescribeLogGroups` is
+the only permission with `Resource: "*"`: AWS does not define a resource type
+for this list action, so it can expose log-group metadata account-wide but
+cannot read log events or modify groups. The guard allows only this exact
+action as a resource-wildcard exception. See the [CloudWatch Logs service
+authorization reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_logs.html).
 The role does not include `cloudformation:ValidateTemplate`; the deployment
 workflow does not call that API.
 
