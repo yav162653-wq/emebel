@@ -3,8 +3,13 @@
 ## Status and scope
 
 `infrastructure/aws/staging-readonly-provisioner.yml` and the dedicated
-workflow are prepared locally only. The role has not been created or deployed,
-no AWS APIs were called, and no GitHub variable was changed.
+workflow are maintained in the repository. The provisioner role has been
+bootstrapped and `STAGING_READONLY_PROVISIONER_ROLE_ARN` is configured. The
+first read-only stack deployment rolled back to `ROLLBACK_COMPLETE` because
+the provisioner's log-group tagging permission did not match the ARN used by
+CloudWatch Logs. Rollback removed the read-only role, SSM document, log group,
+and runtime log-delivery policy; none of those resources is currently present.
+The existing `emebel-github-actions` role remains unchanged.
 
 This one-time bootstrap creates
 `arn:aws:iam::203376972075:role/emebel-github-readonly-provisioner`. It trusts
@@ -153,11 +158,21 @@ Save as `policy.json`:
       "Action": [
         "logs:CreateLogGroup",
         "logs:PutRetentionPolicy",
-        "logs:DeleteLogGroup",
-        "logs:TagResource",
-        "logs:UntagResource"
+        "logs:DeleteLogGroup"
       ],
       "Resource": "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks"
+    },
+    {
+      "Sid": "TagOnlyReadOnlyCheckLogGroup",
+      "Effect": "Allow",
+      "Action": "logs:TagResource",
+      "Resource": "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:*"
+    },
+    {
+      "Sid": "UntagOnlyReadOnlyCheckLogGroup",
+      "Effect": "Allow",
+      "Action": "logs:UntagResource",
+      "Resource": "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:*"
     }
   ]
 }
@@ -165,9 +180,13 @@ Save as `policy.json`:
 
 The CloudFormation stack ARN includes an AWS-generated stack-ID suffix, so
 `/*` is limited to that suffix on the one exact stack name. There are no
-wildcard actions; this stack suffix is the only resource pattern. The role
-does not include `cloudformation:ValidateTemplate`; the deployment workflow
-does not call that API.
+wildcard actions. The `logs:TagResource` and `logs:UntagResource` permissions
+use the trailing `:*` form required for CloudWatch Logs log-group tagging;
+they are limited to the dedicated check log group. All other log-group
+management actions remain scoped to its exact ARN. See the [CloudWatch Logs
+service authorization reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_logs.html).
+The role does not include `cloudformation:ValidateTemplate`; the deployment
+workflow does not call that API.
 
 ## Create and verify the role
 
