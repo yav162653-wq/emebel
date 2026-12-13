@@ -39,8 +39,14 @@ const storedSettings: SiteSettingsRecord = {
 function createRepository(
   settings: SiteSettingsRecord | null = storedSettings,
   baseLocale: SiteSettingsLocale = "ru",
-): SiteSettingsRepository & { calls: { domain?: string; settings: number } } {
-  const calls: { domain?: string; settings: number } = { settings: 0 };
+): SiteSettingsRepository & {
+  calls: { domain?: string; adminUserId?: number; settings: number; upserts: number };
+} {
+  const calls: { domain?: string; adminUserId?: number; settings: number; upserts: number } = {
+    settings: 0,
+    upserts: 0,
+  };
+  let currentSettings = settings;
   return {
     calls,
     async findTenantByDomain(domain) {
@@ -49,10 +55,23 @@ function createRepository(
         ? { id: "org-1", baseLocale }
         : null;
     },
+    async findAdminTenantByDomain(domain, userId) {
+      calls.domain = domain;
+      calls.adminUserId = userId;
+      return domain === "shop.example.test" && userId === 42
+        ? { id: "org-1", baseLocale }
+        : null;
+    },
     async findSettings(organizationId) {
       assert.equal(organizationId, "org-1");
       calls.settings += 1;
-      return settings;
+      return currentSettings;
+    },
+    async upsertSettings(organizationId, nextSettings) {
+      assert.equal(organizationId, "org-1");
+      calls.upserts += 1;
+      currentSettings = nextSettings;
+      return nextSettings;
     },
   };
 }
@@ -65,6 +84,7 @@ test("resolves host and locale overrides, falling back to base values, and cache
     async set(key, value, ttlSeconds) {
       cacheWrites.push({ key, value, ttlSeconds });
     },
+    async delete() {},
   };
   const service = createSiteSettingsService({
     repository,
@@ -148,6 +168,7 @@ test("cache read failure is logged and falls through to the database", async () 
   const cache: SiteSettingsCache = {
     async get() { throw new Error("valkey offline"); },
     async set() { throw new Error("valkey offline"); },
+    async delete() { throw new Error("valkey offline"); },
   };
   const service = createSiteSettingsService({
     repository,
@@ -160,4 +181,82 @@ test("cache read failure is logged and falls through to the database", async () 
   assert.equal(response.brand.name, "Base brand");
   assert.deepEqual(failures, ["read", "write"]);
   assert.equal(repository.calls.settings, 1);
+});
+
+test("admin reads defaults for an empty tenant without changing public missing-settings behavior", async () => {
+  const repository = createRepository(null, "uz");
+  const service = createSiteSettingsService({
+    repository,
+    onCacheError: () => assert.fail("Cache is not configured"),
+  });
+
+  assert.deepEqual(await service.getAdmin("shop.example.test", 42), {
+    baseLocale: "uz",
+    settings: {
+      brand: {},
+      contact: {},
+      footer: null,
+      theme: {},
+      localeOverrides: {},
+    },
+  });
+  await assert.rejects(() => service.getPublic("shop.example.test"), {
+    statusCode: 404,
+    code: "SETTINGS_NOT_FOUND",
+  });
+});
+
+test("admin save upserts tenant settings and invalidates every locale cache key", async () => {
+  const repository = createRepository(null, "ru");
+  const deletedKeys: string[] = [];
+  const cache: SiteSettingsCache = {
+    async get() { return null; },
+    async set() {},
+    async delete(key) { deletedKeys.push(key); },
+  };
+  const service = createSiteSettingsService({
+    repository,
+    cache,
+    onCacheError: (operation, error) => {
+      throw new Error(`Unexpected cache ${operation} error`, { cause: error });
+    },
+  });
+
+  const response = await service.saveAdmin("SHOP.EXAMPLE.TEST.:8443", 42, {
+    brand: { name: "Updated" },
+    contact: {},
+    footer: null,
+    theme: {},
+    localeOverrides: {},
+  });
+
+  assert.equal(repository.calls.domain, "shop.example.test");
+  assert.equal(repository.calls.adminUserId, 42);
+  assert.equal(repository.calls.upserts, 1);
+  assert.deepEqual(response, {
+    baseLocale: "ru",
+    settings: {
+      brand: { name: "Updated" },
+      contact: {},
+      footer: null,
+      theme: {},
+      localeOverrides: {},
+    },
+  });
+  assert.deepEqual(deletedKeys, ["org-1:uz", "org-1:ru", "org-1:en"]);
+});
+
+test("admin access requires an active membership in the host-matched tenant", async () => {
+  const repository = createRepository();
+  const service = createSiteSettingsService({
+    repository,
+    onCacheError: () => assert.fail("Cache is not configured"),
+  });
+
+  await assert.rejects(
+    () => service.getAdmin("shop.example.test", 7),
+    NotFoundError,
+  );
+  assert.equal(repository.calls.adminUserId, 7);
+  assert.equal(repository.calls.settings, 0);
 });

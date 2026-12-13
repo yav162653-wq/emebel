@@ -19,6 +19,10 @@ import { changePassword, requestAccountLink, updateProfile } from "@/api/account
 import { StoreSetupWizard } from "@/modules/store-settings/ui/StoreSetupWizard";
 import { StoreBrandName } from "@/shared/components/StoreBrandName";
 import { SiteContentTab } from "@/modules/site-content/ui/SiteContentTab";
+import {
+  AdminSiteSettingsTab,
+  type SiteSettingsSection,
+} from "@/modules/store-settings/ui/AdminSiteSettingsTab";
 
 const ADMIN_TAB_LABELS: Record<AdminTab, string> = {
   overview: "admin.navOverview",
@@ -31,16 +35,19 @@ const ADMIN_TAB_LABELS: Record<AdminTab, string> = {
   settings: "admin.navSettings",
   storeSetup: "storeSetup.title",
   siteContent: "siteContent.heading",
+  siteSettings: "siteSettingsAdmin.title",
 };
 
 function TabContent({
   tab,
   settings,
   onOpenProducts,
+  siteSettingsSection,
 }: {
   tab: AdminTab;
   settings: AccountSettingsTabProps;
   onOpenProducts: () => void;
+  siteSettingsSection: SiteSettingsSection;
 }) {
   if (tab === "overview") return <OverviewTab />;
   if (tab === "products") return <ProductsTab />;
@@ -58,10 +65,17 @@ function TabContent({
   }
   if (tab === "storeSetup") return <StoreSetupWizard onOpenProducts={onOpenProducts} />;
   if (tab === "siteContent") return <SiteContentTab />;
+  if (tab === "siteSettings") return <AdminSiteSettingsTab section={siteSettingsSection} />;
   return null;
 }
 
-export default function AdminDashboard({ initialTab = "overview" }: { initialTab?: AdminTab }) {
+export default function AdminDashboard({
+  initialTab = "overview",
+  initialSiteSettingsSection = "brand",
+}: {
+  initialTab?: AdminTab;
+  initialSiteSettingsSection?: SiteSettingsSection;
+}) {
   const { t } = useTranslation();
   const { user, isLoading } = useAuth();
   const { toast } = useToast();
@@ -139,6 +153,26 @@ export default function AdminDashboard({ initialTab = "overview" }: { initialTab
 
   if (isLoading) {
     return <div className="min-h-screen flex items-center justify-center text-muted-foreground">{t("common.loading")}</div>;
+  }
+
+  if (
+    initialTab === "siteSettings"
+    && !user?.permissions.includes("store.settings.manage")
+  ) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center px-6">
+        <div className="text-center space-y-4">
+          <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mx-auto">
+            <Eye className="h-8 w-8 text-destructive" />
+          </div>
+          <h2 className="font-display text-3xl font-medium">{t("common.accessDenied")}</h2>
+          <p className="text-muted-foreground">{t("common.noPermission")}</p>
+          <Link href="/admin">
+            <PremiumButton>{t("common.admin")}</PremiumButton>
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   if (!displayedTab) {
@@ -222,6 +256,7 @@ export default function AdminDashboard({ initialTab = "overview" }: { initialTab
             tab={displayedTab}
             settings={settings}
             onOpenProducts={() => setActiveTab("products")}
+            siteSettingsSection={initialSiteSettingsSection}
           />
         </main>
       </div>

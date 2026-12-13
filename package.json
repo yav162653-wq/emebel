@@ -39,7 +39,7 @@
     "test:store-settings": "tsx --test server/modules/store-settings/application/store-settings.service.test.ts server/modules/store-settings/infrastructure/prisma-store-settings.repository.test.ts server/modules/store-settings/presentation/store-settings.router.test.ts",
     "test:product-media": "tsx --test server/modules/product-media/infrastructure/image-signature.test.ts server/modules/product-media/infrastructure/product-image-url.test.ts server/modules/product-media/infrastructure/s3-product-media.storage.test.ts server/modules/product-media/presentation/product-media.router.test.ts",
     "test:site-content": "tsx --test server/modules/site-content/application/site-content.service.test.ts server/modules/site-content/presentation/site-content.router.test.ts && npm run test:site-settings",
-    "test:site-settings": "tsx --test server/modules/site-settings/application/site-settings.service.test.ts server/modules/site-settings/presentation/site-settings.router.test.ts server/modules/site-settings/infrastructure/valkey-site-settings-cache.test.ts server/modules/store-settings/presentation/store-settings.router.test.ts"
+    "test:site-settings": "tsx --test server/modules/site-settings/application/site-settings.service.test.ts server/modules/site-settings/presentation/site-settings.router.test.ts server/modules/site-settings/infrastructure/prisma-site-settings.repository.test.ts server/modules/site-settings/infrastructure/valkey-site-settings-cache.test.ts server/modules/store-settings/presentation/store-settings.router.test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1189.0",
