@@ -1,16 +1,19 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { usePublicStoreSettings } from "@/modules/store-settings/application/use-store-settings";
+import { useSiteSettings } from "@/modules/store-settings/application/use-store-settings";
 
 export function usePageTitle(title?: string) {
   const { t } = useTranslation();
-  const { data: settings } = usePublicStoreSettings();
-  const brand = settings?.storeName || t("brand.name");
+  const { data: settings } = useSiteSettings();
+  const brand = settings?.source === "fallback"
+    ? ""
+    : settings?.brand.name || t("brand.name");
+  const pageTitle = [title, brand].filter(Boolean).join(" — ");
 
   useEffect(() => {
-    document.title = title ? `${title} — ${brand}` : brand;
+    document.title = pageTitle;
     return () => {
-      document.title = brand;
+      document.title = pageTitle;
     };
-  }, [brand, title]);
+  }, [pageTitle]);
 }

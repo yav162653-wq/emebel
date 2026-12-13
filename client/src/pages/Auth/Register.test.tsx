@@ -20,7 +20,7 @@ vi.mock("@/shared/components/LanguageSwitcher", () => ({
   LanguageSwitcher: () => null,
 }));
 vi.mock("@/modules/store-settings/application/use-store-settings", () => ({
-  usePublicStoreSettings: () => ({ data: undefined }),
+  useSiteSettings: () => ({ data: undefined }),
 }));
 vi.mock("wouter", () => ({ Link: "a" }));
 

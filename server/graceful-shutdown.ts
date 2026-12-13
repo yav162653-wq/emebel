@@ -10,6 +10,7 @@ interface GracefulShutdownOptions {
   server: Server;
   markNotReady: () => void;
   closeRateLimitStore: () => Promise<void>;
+  closeSiteSettingsCache: () => Promise<void>;
   closeDatabase: () => Promise<void>;
   closeSessionStore: () => Promise<void>;
   shutdownTelemetry: () => Promise<void>;
@@ -21,6 +22,7 @@ export function createGracefulShutdown({
   server,
   markNotReady,
   closeRateLimitStore,
+  closeSiteSettingsCache,
   closeDatabase,
   closeSessionStore,
   shutdownTelemetry,
@@ -113,6 +115,7 @@ export function createGracefulShutdown({
       ["database", closeDatabase],
       ["session store", closeSessionStore],
       ["rate limit store", closeRateLimitStore],
+      ["site settings cache", closeSiteSettingsCache],
       ["telemetry", shutdownTelemetry],
     ] as const) {
       try {

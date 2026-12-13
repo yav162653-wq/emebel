@@ -68,6 +68,8 @@ import {
   rolePermissionsUpdateSchema,
   publicStatsResponseSchema,
   publicStoreSettingsResponseSchema,
+  siteSettingsLocaleQuerySchema,
+  siteSettingsResponseSchema,
   publicUserSchema,
   readyResponseSchema,
   registerSchema,
@@ -301,6 +303,18 @@ export const apiSpec = {
         403: apiErrorSchema,
         409: apiErrorSchema,
         429: apiErrorSchema,
+      },
+    },
+  },
+  siteSettings: {
+    get: {
+      method: "GET" as const,
+      path: "/api/site-settings",
+      query: siteSettingsLocaleQuerySchema,
+      responses: {
+        200: siteSettingsResponseSchema,
+        400: apiErrorSchema,
+        404: apiErrorSchema,
       },
     },
   },

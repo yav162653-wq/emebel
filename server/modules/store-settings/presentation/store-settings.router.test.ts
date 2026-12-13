@@ -64,6 +64,7 @@ test("public store settings expose only storefront fields", async (t) => {
 
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(response.headers.get("x-deprecated"), "use /api/site-settings");
   assert.deepEqual(await response.json(), publicSettings);
 });
 

@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
-import { usePublicStoreSettings } from "../application/use-store-settings";
+import { useSiteSettings } from "../application/use-store-settings";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
 
 export function StorefrontStoreInfo() {
   const { t } = useTranslation();
-  const settingsQuery = usePublicStoreSettings();
+  const settingsQuery = useSiteSettings();
 
   if (settingsQuery.isLoading) return null;
   if (settingsQuery.isError) {
@@ -12,42 +12,50 @@ export function StorefrontStoreInfo() {
   }
 
   const settings = settingsQuery.data;
-  if (!settings || !Object.values(settings).some(Boolean)) return null;
+  const hasStoreInfo = Boolean(
+    settings?.brand.name
+    || settings?.contact.phone
+    || settings?.contact.email
+    || settings?.contact.address
+    || settings?.contact.deliveryInstructions
+    || settings?.contact.paymentInstructions,
+  );
+  if (!settings || !hasStoreInfo) return null;
 
   return (
     <section className="rounded-sm border border-border bg-card p-5" aria-labelledby="storefront-store-info">
       <h2 id="storefront-store-info" className="font-semibold">
-        {settings.storeName ?? t("storeSetup.storeDetails")}
+        {settings.brand.name ?? t("storeSetup.storeDetails")}
       </h2>
       <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-        {settings.contactPhone && (
+        {settings.contact.phone && (
           <div>
             <dt className="text-xs text-muted-foreground">{t("storeSetup.phone")}</dt>
-            <dd className="break-words">{settings.contactPhone}</dd>
+            <dd className="break-words">{settings.contact.phone}</dd>
           </div>
         )}
-        {settings.contactEmail && (
+        {settings.contact.email && (
           <div>
             <dt className="text-xs text-muted-foreground">{t("storeSetup.email")}</dt>
-            <dd className="break-words">{settings.contactEmail}</dd>
+            <dd className="break-words">{settings.contact.email}</dd>
           </div>
         )}
-        {settings.businessAddress && (
+        {settings.contact.address && (
           <div>
             <dt className="text-xs text-muted-foreground">{t("storeSetup.address")}</dt>
-            <dd className="break-words whitespace-pre-wrap">{settings.businessAddress}</dd>
+            <dd className="break-words whitespace-pre-wrap">{settings.contact.address}</dd>
           </div>
         )}
-        {settings.deliveryInstructions && (
+        {settings.contact.deliveryInstructions && (
           <div>
             <dt className="text-xs text-muted-foreground">{t("storeSetup.deliveryInstructions")}</dt>
-            <dd className="break-words whitespace-pre-wrap">{settings.deliveryInstructions}</dd>
+            <dd className="break-words whitespace-pre-wrap">{settings.contact.deliveryInstructions}</dd>
           </div>
         )}
-        {settings.paymentInstructions && (
+        {settings.contact.paymentInstructions && (
           <div>
             <dt className="text-xs text-muted-foreground">{t("storeSetup.paymentInstructions")}</dt>
-            <dd className="break-words whitespace-pre-wrap">{settings.paymentInstructions}</dd>
+            <dd className="break-words whitespace-pre-wrap">{settings.contact.paymentInstructions}</dd>
           </div>
         )}
       </dl>
