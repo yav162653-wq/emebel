@@ -13,20 +13,25 @@ not create the backup bucket: `emebel-staging-backups` remains owned by the
 separate `emebel-staging-backup-infra` stack. The bucket ARN output is a fixed
 intended ARN, not evidence that the bucket exists.
 
-The provisioner policy uses explicit CloudFormation and S3 actions, scoped to
-the named stack and bucket, plus inline-policy management scoped to
-`emebel-staging-runtime`. It grants neither `s3:DeleteBucket` nor
-`s3:PutObject`. The only resource ARN wildcard is the generated stack-ID suffix
-in the exact CloudFormation stack ARN; the Guard rule allows only that pattern.
+If the bootstrap stack was created from the earlier template, the live role
+retains its previous IAM policy until an approved CloudFormation update is
+applied and verified. Do not assume the live role has the narrower permissions
+below based on this source template alone.
 
-**Privilege warning:** `iam:PutRolePolicy` can add arbitrary permissions to the
-staging runtime role. Although the role ARN is restricted, a compromised
-authorized workflow could expand that instance role's access. Keep the GitHub
-`staging-infrastructure` environment restricted to reviewed branches and
-authorized reviewers. The explicit `s3:PutBucketPolicy` and
-`s3:PutBucketPublicAccessBlock` actions can still change access controls on the
-staging bucket. The explicit CloudFormation delete/update actions can delete or
-replace the named backup infrastructure stack.
+The provisioner policy uses explicit CloudFormation and S3 actions, scoped to
+the named stack and bucket. It cannot manage IAM roles or policies, and the
+backup stack grants runtime access through the S3 bucket policy without
+changing the existing runtime role. The provisioner grants neither
+`s3:DeleteBucket` nor `s3:PutObject`. The only resource ARN wildcard is the
+generated stack-ID suffix in the exact CloudFormation stack ARN; the Guard rule
+allows only that pattern.
+
+**Privilege warning:** `s3:PutBucketPolicy` can change access controls on the
+staging bucket. Keep the GitHub `staging-infrastructure` environment restricted
+to reviewed branches and authorized reviewers. The explicit
+`s3:PutBucketPublicAccessBlock` action can change the bucket's public-access
+controls; CloudFormation delete/update actions can alter or delete the named
+backup infrastructure stack.
 
 ## Security review: explicit actions
 
@@ -34,7 +39,8 @@ Service-wide wildcards (`cloudformation:*`, `s3:*`) are not allowed: a future
 service API action could otherwise become available without a policy review.
 The provisioner instead lists only the CloudFormation stack operations and S3
 bucket-configuration operations required for the approved infrastructure
-workflow. `s3:CreateBucket` is included because the separate infrastructure
+workflow. No IAM actions are granted because the backup stack contains no IAM
+resources. `s3:CreateBucket` is included because the separate infrastructure
 stack creates `emebel-staging-backups`; it is scoped to that exact bucket ARN.
 `s3:GetBucketOwnershipControls` and `s3:PutBucketOwnershipControls` are also
 required because that stack configures Bucket owner enforced (ACLs disabled).
@@ -151,9 +157,9 @@ Confirm the trust has both exact conditions:
 - `aud`: `sts.amazonaws.com`
 - `sub`: `repo:yav162653-wq@295563116/emebel@1464774997:environment:staging-infrastructure`
 
-Confirm the inline policy contains only the three resource-scoped permission
-sets described in the bootstrap template, and that it includes no
-`s3:DeleteBucket` or `s3:PutObject`. If the stack fails, stop and inspect
+Confirm the inline policy contains only the two resource-scoped permission
+sets described in the bootstrap template, and that it includes no IAM actions,
+`s3:DeleteBucket`, or `s3:PutObject`. If the stack fails, stop and inspect
 CloudFormation events; do not broaden permissions as a quick fix.
 
 Because the OIDC provider is retained, a failed stack creation may leave the

@@ -7,12 +7,12 @@ Metadata:
   AWSToolsMetrics:
     AWSAgentToolkit: aws-cloudformation@3
   com.aws.cloudformation.Context:
-    arch: Protected GitHub staging-infrastructure environment -> OIDC -> provisioner role -> one backup stack, bucket, and runtime role
+    arch: Protected GitHub staging-infrastructure environment -> OIDC -> provisioner role -> one backup stack and bucket
     must:
       - Trust only the immutable repository subject for the staging-infrastructure environment
       - Limit CloudFormation operations to emebel-staging-backup-infra
       - Limit S3 operations to emebel-staging-backups
-      - Limit inline-policy management to emebel-staging-runtime
+      - Do not grant IAM policy management; runtime access is granted by the bucket policy
       - Do not create or modify production resources
     ref:
       - at: docs/deployment/STAGING_BACKUP_BOOTSTRAP.md
@@ -61,10 +61,10 @@ Resources:
     Type: AWS::IAM::Role
     Metadata:
       com.aws.cloudformation.Context:
-        why: Lets the protected GitHub environment manage only staging backup infrastructure; target-scoped iam:PutRolePolicy remains privilege-sensitive.
+        why: Lets the protected GitHub environment manage only the staging backup stack and bucket; it cannot change IAM roles or policies.
         must:
           - Keep the repository and environment trust conditions exact
-          - Keep CloudFormation, S3, and runtime-role permissions scoped to the named resources
+          - Keep CloudFormation and S3 permissions scoped to the named resources
           - Use explicit actions; do not grant service-wide wildcard actions
           - Require protected-branch and reviewer controls on the GitHub environment
         mutable: review-required
@@ -132,13 +132,6 @@ Resources:
                   - s3:PutBucketTagging
                   - s3:GetBucketLocation
                 Resource: arn:aws:s3:::emebel-staging-backups
-              - Sid: ManageOnlyStagingRuntimeInlinePolicy
-                Effect: Allow
-                Action:
-                  - iam:PutRolePolicy
-                  - iam:GetRolePolicy
-                  - iam:DeleteRolePolicy
-                Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/emebel-staging-runtime"
       Tags:
         - Key: Environment
           Value: staging

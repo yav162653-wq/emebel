@@ -2,11 +2,11 @@
 
 ## Status
 
-The CloudFormation template and OIDC workflow are prepared locally but have
-**not** been applied. This stack has not created the bucket or attached its
-backup policy to the staging runtime role. The bucket remains absent; the
-workflow intentionally does nothing unless `apply` is explicitly set to
-`true`.
+The backup stack template and OIDC workflow are prepared but have **not** been
+applied. The bucket remains absent. When deployed, the stack grants the staging
+runtime role access through the bucket resource policy and does not attach or
+change any IAM policy on an existing role. The workflow intentionally does
+nothing unless `apply` is explicitly set to `true`.
 
 ## Resources
 
@@ -23,20 +23,18 @@ workflow intentionally does nothing unless `apply` is explicitly set to
   guaranteed deletion instant.
 - A bucket policy requiring TLS, allowing object reads and writes only from
   `emebel-staging-runtime` on `postgres/`, denying other principals object
-  access, limiting runtime bucket operations to `postgres/` listing, and
-  denying the runtime role object access outside that prefix.
-- An inline policy attached to the existing staging runtime role with
-  `s3:PutObject` and `s3:GetObject` on
-  `arn:aws:s3:::emebel-staging-backups/postgres/*`, plus `s3:ListBucket` on the
-  bucket ARN with `s3:prefix` restricted to `postgres/*`.
+  access, allowing that role to list only `postgres/`, and denying the runtime
+  role object access outside that prefix.
 
 ACLs are disabled, so `s3:PutObjectAcl` is deliberately not granted. The
 scoped `s3:GetObject` permission supports post-upload `HeadObject` verification
 and restores from this staging backup prefix. The staging role can list only
 the `postgres/` prefix; bucket-root listing, delete, ACL, and production-bucket
-access are not granted. Use
-`aws s3 ls s3://emebel-staging-backups/postgres/ --region ap-southeast-2` for a
-read-only listing check.
+access are not granted. These grants are resource-based bucket-policy
+permissions; this stack does not modify the existing runtime role's IAM
+policies. Explicit denies from other applicable policies still take precedence.
+For a read-only listing check, run
+`aws s3 ls s3://emebel-staging-backups/postgres/ --region ap-southeast-2`.
 Bucket-owner-enforced mode is the S3 default for new buckets and ACL requests
 other than bucket-owner-full-control fail; the backup upload should not send an
 ACL header.
@@ -51,9 +49,11 @@ than adopting it.
 The one-time admin-reviewed OIDC and provisioner bootstrap is documented in
 [`STAGING_BACKUP_BOOTSTRAP.md`](./STAGING_BACKUP_BOOTSTRAP.md). It creates
 `emebel-github-infra-provisioner`, restricted to
-`yav162653-wq/emebel`'s `staging-infrastructure` environment. That role is
-scoped to the named backup stack, bucket, and `emebel-staging-runtime` role.
-The bootstrap does not deploy this bucket stack.
+`yav162653-wq/emebel`'s `staging-infrastructure` environment. The updated
+bootstrap template scopes the provisioner to the stack and bucket only, with
+no IAM policy-management actions. If the bootstrap stack was created from the
+older template, apply and verify its reviewed update before dispatching the
+backup workflow. The bootstrap does not deploy this bucket stack.
 
 Configure `STAGING_INFRA_ROLE_ARN` only after the bootstrap output and trust
 policy have been reviewed:
@@ -67,8 +67,9 @@ The workflow
 `STAGING_INFRA_ROLE_ARN` variable and expects the
 `emebel-github-infra-provisioner` role created by the bootstrap stack. It uses
 that scoped role directly for CloudFormation operations; the bootstrap does
-not create a separate CloudFormation execution role. Do not substitute the
-read-only or application deployment roles. The workflow cannot deploy until
+not create a separate CloudFormation execution role and cannot manage IAM
+roles or policies. Do not substitute the read-only or application deployment
+roles. The workflow cannot deploy until
 the bootstrap stack has been reviewed and applied by an authorized staging
 administrator, the variable is set to the verified role ARN, and the protected
 GitHub environment is configured.
