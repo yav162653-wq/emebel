@@ -45,7 +45,7 @@ Resources:
           - Keep this log group staging-only
           - Keep retention limited to seven days
     Properties:
-      LogGroupName: /emebel/staging/readonly-checks
+      LogGroupName: /emebel/staging/readonly-check
       RetentionInDays: 7
       Tags:
         - Key: Environment
@@ -349,11 +349,11 @@ Resources:
               - Sid: ReadStagingReadOnlyCheckLogStreams
                 Effect: Allow
                 Action: logs:DescribeLogStreams
-                Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:*
+                Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-check:*
               - Sid: ReadStagingReadOnlyCheckLogEvents
                 Effect: Allow
                 Action: logs:GetLogEvents
-                Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:log-stream:*
+                Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-check:log-stream:*
       Tags:
         - Key: Environment
           Value: staging
@@ -383,15 +383,15 @@ Resources:
           - Sid: CreateOnlyStagingReadOnlyCheckLogStreams
             Effect: Allow
             Action: logs:CreateLogStream
-            Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:log-stream:*
+            Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-check:log-stream:*
           - Sid: WriteOnlyStagingReadOnlyCheckLogEvents
             Effect: Allow
             Action: logs:PutLogEvents
-            Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:log-stream:*
+            Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-check:log-stream:*
           - Sid: DescribeOnlyStagingReadOnlyCheckLogStreams
             Effect: Allow
             Action: logs:DescribeLogStreams
-            Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:*
+            Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-check:*
 
 Outputs:
   GitHubReadOnlyRoleArn:

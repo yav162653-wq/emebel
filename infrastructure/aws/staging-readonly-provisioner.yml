@@ -127,15 +127,15 @@ Resources:
                   - logs:CreateLogGroup
                   - logs:PutRetentionPolicy
                   - logs:DeleteLogGroup
-                Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks
+                Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-check
               - Sid: TagOnlyReadOnlyCheckLogGroup
                 Effect: Allow
                 Action: logs:TagResource
-                Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:*
+                Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-check:*
               - Sid: UntagOnlyReadOnlyCheckLogGroup
                 Effect: Allow
                 Action: logs:UntagResource
-                Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:*
+                Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-check:*
       Tags:
         - Key: Environment
           Value: staging
