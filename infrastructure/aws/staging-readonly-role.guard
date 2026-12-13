@@ -11,6 +11,16 @@ rule DB_CONNECTIVITY_USES_SELECT_ONE when %check_command !empty {
   >>
 }
 
+rule S3_CHECK_IS_PREFIX_SCOPED_AND_LIMITED when %check_command !empty {
+  %check_command == /(?s).*aws s3api list-objects-v2.*--bucket emebel-staging-backups.*--prefix postgres\/.*--max-keys 1.*--no-paginate.*--query 'KeyCount'.*/
+  %check_command == /(?s).*Staging backup prefix listing: OK \(KeyCount=%s\).*/
+  %check_command == /(?s).*S3 ListObjectsV2 error: %s.*/
+  %check_command != /(?s).*aws s3 ls.*/
+  <<
+    The S3 check must limit listing to one page under postgres/, avoid printing object keys, and retain AWS CLI errors.
+  >>
+}
+
 rule GITHUB_OIDC_TRUST_IS_EXACT when %trust_statements !empty {
   let github_trust = %trust_statements[Sid == "GitHubStagingReadOnlyEnvironment"]
   %github_trust.Effect == "Allow"
