@@ -152,6 +152,7 @@ Save as `policy.json`:
         "ssm:GetDocument",
         "ssm:ListTagsForResource",
         "ssm:UpdateDocument",
+        "ssm:UpdateDocumentDefaultVersion",
         "ssm:DeleteDocument"
       ],
       "Resource": "arn:aws:ssm:ap-southeast-2:203376972075:document/emebel-staging-readonly-check"
@@ -198,6 +199,9 @@ for this list action, so it can expose log-group metadata account-wide but
 cannot read log events or modify groups. The guard allows only this exact
 action as a resource-wildcard exception. See the [CloudWatch Logs service
 authorization reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_logs.html).
+`ssm:UpdateDocumentDefaultVersion` is limited to the fixed read-only check
+document so CloudFormation can select the document version it just published
+and restore its prior default during rollback.
 The role does not include `cloudformation:ValidateTemplate`; the deployment
 workflow does not call that API.
 
