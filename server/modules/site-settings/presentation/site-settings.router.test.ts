@@ -5,7 +5,7 @@ import express from "express";
 import test, { type TestContext } from "node:test";
 import type { SiteSettingsResponse } from "../../../../lib/api-zod/src";
 import { errorHandler } from "../../../middleware/errorHandler";
-import { NotFoundError } from "../../../utils/errors";
+import { AppError, NotFoundError } from "../../../utils/errors";
 import { createPublicSiteSettingsRouter } from "./site-settings.router";
 
 const responseBody: SiteSettingsResponse = {
@@ -23,11 +23,18 @@ const responseBody: SiteSettingsResponse = {
   localeOverrides: {},
 };
 
-async function createHarness(t: TestContext, unknownHost = false) {
+async function createHarness(
+  t: TestContext,
+  unknownHost = false,
+  missingSettings = false,
+) {
   const app = express();
   app.use("/api/site-settings", createPublicSiteSettingsRouter({
     async getPublic(host, locale) {
       if (unknownHost || host === "unknown.example.test") throw new NotFoundError("Site settings");
+      if (missingSettings) {
+        throw new AppError("Site settings not found", 404, "SETTINGS_NOT_FOUND");
+      }
       return { ...responseBody, locale: locale ?? "uz" };
     },
   }));
@@ -67,4 +74,14 @@ test("public route returns 404 for an unknown tenant host", async (t) => {
   });
 
   assert.equal(response.status, 404);
+});
+
+test("public route returns SETTINGS_NOT_FOUND when tenant settings are absent", async (t) => {
+  const url = await createHarness(t, false, true);
+  const response = await fetch(`${url}/api/site-settings`, {
+    headers: { host: "shop.example.test" },
+  });
+
+  assert.equal(response.status, 404);
+  assert.equal((await response.json()).code, "SETTINGS_NOT_FOUND");
 });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { SiteSettingsLocale, SiteSettingsResponse } from "../../../../lib/api-zod/src";
-import { NotFoundError } from "../../../utils/errors";
+import { AppError, NotFoundError } from "../../../utils/errors";
 import type {
   SiteSettingsRecord,
   SiteSettingsRepository,
@@ -107,26 +107,21 @@ test("resolves host and locale overrides, falling back to base values, and cache
   assert.deepEqual(JSON.parse(cacheWrites[0].value), response);
 });
 
-test("uses the organization's base locale when no locale is requested and returns empty settings when absent", async () => {
+test("returns SETTINGS_NOT_FOUND when the tenant has no settings record", async () => {
   const repository = createRepository(null, "uz");
   const service = createSiteSettingsService({
     repository,
     onCacheError: () => assert.fail("Cache is not configured"),
   });
 
-  const response = await service.getPublic("shop.example.test");
-
-  assert.equal(response.locale, "uz");
-  assert.equal(response.baseLocale, "uz");
-  assert.deepEqual(response.brand, { name: null, logoUrl: null });
-  assert.deepEqual(response.contact, {
-    phone: null,
-    email: null,
-    address: null,
-    deliveryInstructions: null,
-    paymentInstructions: null,
-  });
-  assert.equal(response.footer, null);
+  await assert.rejects(
+    () => service.getPublic("shop.example.test"),
+    (error: unknown) =>
+      error instanceof AppError &&
+      error.statusCode === 404 &&
+      error.code === "SETTINGS_NOT_FOUND",
+  );
+  assert.equal(repository.calls.settings, 1);
 });
 
 test("does not serve tenant settings for unknown or malformed hosts", async () => {

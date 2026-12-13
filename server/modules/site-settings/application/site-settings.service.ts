@@ -6,7 +6,10 @@ import {
   type SiteSettingsStoredData,
 } from "../../../../lib/api-zod/src";
 import { AppError, NotFoundError, ValidationError } from "../../../utils/errors";
-import type { SiteSettingsRepository } from "../domain/site-settings.repository";
+import type {
+  SiteSettingsRecord,
+  SiteSettingsRepository,
+} from "../domain/site-settings.repository";
 
 export const SITE_SETTINGS_CACHE_TTL_SECONDS = 300;
 
@@ -116,8 +119,8 @@ function resolveSettings(
   });
 }
 
-function readStoredData(record: Awaited<ReturnType<SiteSettingsRepository["findSettings"]>>) {
-  const data = siteSettingsStoredDataSchema.safeParse(record ?? {});
+function readStoredData(record: SiteSettingsRecord) {
+  const data = siteSettingsStoredDataSchema.safeParse(record);
   if (!data.success) {
     throw new AppError("Stored site settings are invalid", 500, "SITE_SETTINGS_INVALID");
   }
@@ -156,7 +159,12 @@ export function createSiteSettingsService({
         }
       }
 
-      const data = readStoredData(await repository.findSettings(tenant.id));
+      const record = await repository.findSettings(tenant.id);
+      if (!record) {
+        throw new AppError("Site settings not found", 404, "SETTINGS_NOT_FOUND");
+      }
+
+      const data = readStoredData(record);
       const response = resolveSettings(locale, tenant.baseLocale, data);
 
       if (cache) {

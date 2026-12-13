@@ -9,6 +9,8 @@ const EMPTY_SOCIAL_LINKS = { instagram: "", telegram: "", facebook: "" };
 export function Footer() {
   const { t } = useTranslation();
   const { data: settings } = useSiteSettings();
+  if (settings?.source === "fallback") return null;
+
   const config = settings?.footer;
   const contact = settings?.contact;
   const sections = config?.sections ?? DEFAULT_SECTIONS;

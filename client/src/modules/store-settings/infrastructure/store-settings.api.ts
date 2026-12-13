@@ -5,10 +5,10 @@ import {
   type SiteSettingsResponse,
   type StoreSettingsUpdate,
 } from "@shared/routes";
-import { apiFetchJson, apiRequestJson } from "@/api/http";
+import { ApiResponseError, apiFetchJson, apiRequestJson } from "@/api/http";
 
 export type PublicSiteSettings = SiteSettingsResponse & {
-  source: "site-settings" | "legacy";
+  source: "new" | "legacy" | "fallback";
 };
 
 export function fetchPublicStoreSettings() {
@@ -46,9 +46,35 @@ function fromLegacySettings(
   };
 }
 
+function emptySiteSettings(locale: SiteSettingsLocale | undefined): PublicSiteSettings {
+  const resolvedLocale = locale ?? "uz";
+  return {
+    source: "fallback",
+    locale: resolvedLocale,
+    baseLocale: resolvedLocale,
+    brand: { name: null, logoUrl: null },
+    contact: {
+      phone: null,
+      email: null,
+      address: null,
+      deliveryInstructions: null,
+      paymentInstructions: null,
+    },
+    footer: null,
+    theme: {
+      primaryColor: null,
+      accentColor: null,
+      backgroundColor: null,
+      textColor: null,
+    },
+    localeOverrides: {},
+  };
+}
+
 export async function fetchPublicSiteSettings(
   locale: SiteSettingsLocale | undefined,
 ): Promise<PublicSiteSettings> {
+  let settings: SiteSettingsResponse;
   try {
     const query = api.siteSettings.get.query.parse(locale ? { locale } : {});
     const searchParams = new URLSearchParams();
@@ -57,15 +83,28 @@ export async function fetchPublicSiteSettings(
     const url = queryString
       ? `${api.siteSettings.get.path}?${queryString}`
       : api.siteSettings.get.path;
-    const settings = await apiFetchJson(
+    settings = await apiFetchJson(
       url,
       api.siteSettings.get.responses[200],
     );
-    return { ...settings, source: "site-settings" };
-  } catch {
-    const legacySettings = await fetchPublicStoreSettings();
-    return fromLegacySettings(legacySettings, locale);
+  } catch (error) {
+    if (
+      !(error instanceof ApiResponseError)
+      || error.status !== 404
+      || error.code !== "SETTINGS_NOT_FOUND"
+    ) {
+      throw error;
+    }
+
+    try {
+      const legacySettings = await fetchPublicStoreSettings();
+      return fromLegacySettings(legacySettings, locale);
+    } catch {
+      return emptySiteSettings(locale);
+    }
   }
+
+  return { ...settings, source: "new" };
 }
 
 export function fetchAdminStoreSettings() {
