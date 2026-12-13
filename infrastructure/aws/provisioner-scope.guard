@@ -27,6 +27,16 @@ rule PROVISIONER_ACTIONS_HAVE_NO_WILDCARDS when %provisioner_statements !empty {
   >>
 }
 
+rule PROVISIONER_CANNOT_MANAGE_IAM when %provisioner_statements !empty {
+  let iam_statements = %provisioner_statements[
+    some Action[*] in [/^iam:/]
+  ]
+  %iam_statements empty
+  <<
+    The backup provisioner must not be able to create, update, or delete IAM roles or policies.
+  >>
+}
+
 rule PROVISIONER_RESOURCES_ARE_EXPLICIT when %provisioner_statements !empty {
   let stack_resource = %provisioner_statements[
     Sid == "ManageOnlyStagingBackupInfrastructureStack"

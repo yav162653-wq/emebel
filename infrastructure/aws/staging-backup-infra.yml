@@ -7,10 +7,11 @@ Metadata:
   AWSToolsMetrics:
     AWSAgentToolkit: aws-cloudformation@3
   com.aws.cloudformation.Context:
-    arch: Staging EC2 runtime -> S3 postgres/ prefix; CloudFormation owns bucket and scoped upload policy
+    arch: Staging EC2 runtime -> S3 postgres/ prefix; CloudFormation owns bucket and resource-based access policy
     must:
       - Never use or grant access to the production backup bucket
       - Only the staging runtime role may access backup objects
+      - Do not attach IAM policies to existing roles; grant runtime access through the bucket policy
       - Retain the bucket and its data when the stack is deleted or replaced
       - Keep ACLs disabled and require TLS
     ref:
@@ -79,10 +80,10 @@ Resources:
     UpdateReplacePolicy: Retain
     Metadata:
       com.aws.cloudformation.Context:
-        why: Allows backup uploads, reads, and prefix-limited listing for the staging runtime role; denies other principals object access, unrelated bucket actions, and non-TLS requests.
+        why: Grants backup uploads, reads, and prefix-limited listing to the staging runtime role through the bucket policy; denies other principals object access, unrelated bucket actions, and non-TLS requests.
         must:
           - Keep data access limited to the staging runtime role and postgres/ prefix
-          - Keep runtime bucket operations limited to postgres/ listing
+          - Keep runtime bucket listing limited to requests with s3:prefix postgres/*
           - Keep the aws:SecureTransport deny on bucket and objects
           - Retain the policy with the bucket so stack deletion does not widen access
     Properties:
@@ -98,6 +99,15 @@ Resources:
               - s3:PutObject
               - s3:GetObject
             Resource: !Sub "${StagingBackupBucket.Arn}/postgres/*"
+          - Sid: AllowStagingRuntimePostgresListing
+            Effect: Allow
+            Principal:
+              AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${StagingRuntimeRoleName}"
+            Action: s3:ListBucket
+            Resource: !GetAtt StagingBackupBucket.Arn
+            Condition:
+              StringLike:
+                s3:prefix: postgres/*
           - Sid: DenyOtherPrincipalsObjectAccess
             Effect: Deny
             Principal: "*"
@@ -152,36 +162,6 @@ Resources:
               Bool:
                 aws:SecureTransport: false
 
-  StagingRuntimeBackupUploadPolicy:
-    Type: AWS::IAM::Policy
-    Metadata:
-      com.aws.cloudformation.Context:
-        why: Grants the staging EC2 runtime role object upload/read on postgres/ and bucket listing only for postgres/ so backup objects can be enumerated.
-        must:
-          - Keep object access restricted to this bucket's postgres/ prefix
-          - Keep bucket listing restricted by s3:prefix to postgres/*
-          - Do not grant S3 delete, ACL, or production-bucket access
-    Properties:
-      PolicyName: !Sub "${AWS::StackName}-staging-backup-access"
-      Roles:
-        - !Ref StagingRuntimeRoleName
-      PolicyDocument:
-        Version: "2012-10-17"
-        Statement:
-          - Sid: AccessStagingPostgresBackups
-            Effect: Allow
-            Action:
-              - s3:PutObject
-              - s3:GetObject
-            Resource: !Sub "${StagingBackupBucket.Arn}/postgres/*"
-          - Sid: ListStagingPostgresBackups
-            Effect: Allow
-            Action: s3:ListBucket
-            Resource: !GetAtt StagingBackupBucket.Arn
-            Condition:
-              StringLike:
-                s3:prefix: postgres/*
-
 Outputs:
   StagingBackupBucketName:
     Description: Name of the staging-only PostgreSQL backup bucket.
@@ -190,5 +170,5 @@ Outputs:
     Description: ARN of the staging-only PostgreSQL backup bucket.
     Value: !GetAtt StagingBackupBucket.Arn
   StagingRuntimeRoleArn:
-    Description: Existing staging EC2 runtime role receiving prefix-scoped backup upload, read, and listing permissions.
+    Description: Existing staging EC2 runtime role granted prefix-scoped access by the bucket policy; its IAM policies are unchanged.
     Value: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${StagingRuntimeRoleName}"
