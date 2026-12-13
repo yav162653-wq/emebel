@@ -33,8 +33,18 @@ the `postgres/` prefix; bucket-root listing, delete, ACL, and production-bucket
 access are not granted. These grants are resource-based bucket-policy
 permissions; this stack does not modify the existing runtime role's IAM
 policies. Explicit denies from other applicable policies still take precedence.
-For a read-only listing check, run
-`aws s3 ls s3://emebel-staging-backups/postgres/ --region ap-southeast-2`.
+For a read-only listing check that does not print object keys, run:
+
+```sh
+aws s3api list-objects-v2 \
+  --bucket emebel-staging-backups \
+  --prefix postgres/ \
+  --max-keys 1 \
+  --no-paginate \
+  --query 'KeyCount' \
+  --output text \
+  --region ap-southeast-2
+```
 Bucket-owner-enforced mode is the S3 default for new buckets and ACL requests
 other than bucket-owner-full-control fail; the backup upload should not send an
 ACL header.

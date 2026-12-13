@@ -45,8 +45,10 @@ The SSM document accepts only these values:
   databases other than `emebel_staging`, maps `host.docker.internal` to
   `127.0.0.1` for host-side commands only, and runs `SELECT 1` without reading
   application tables.
-- `s3_access`: verifies the staging runtime role and lists only
-  `s3://emebel-staging-backups/postgres/`.
+- `s3_access`: verifies the staging runtime role and makes a single-page
+  `ListObjectsV2` request limited to the `postgres/` prefix. It reports only
+  the returned item count on success (not object keys) and includes the AWS CLI
+  error text on failure.
 - `all`: runs those checks in sequence.
 
 The checks do not deploy, migrate, seed, create a backup, or change host or

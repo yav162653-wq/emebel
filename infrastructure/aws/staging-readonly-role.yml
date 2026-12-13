@@ -17,10 +17,10 @@ Metadata:
       - Do not create or modify production resources
     ref:
       - at: docs/deployment/STAGING_READONLY_CHECK.md
-        has: scope, prerequisites, output flow, and operational limits
+        has: scope, prerequisites, output flow, bounded S3 listing, and diagnostic limits
         scope: this stack
       - at: infrastructure/aws/staging-readonly-role.guard
-        has: IAM action and resource scope checks
+        has: IAM scope and bounded S3 diagnostic checks
         scope: this stack
 
 Parameters:
@@ -64,6 +64,7 @@ Resources:
           - Never print database credentials or the full DATABASE_URL
           - Map host.docker.internal to 127.0.0.1 only in the host-side check; leave the app URL unchanged
           - Use SELECT 1 only for database connectivity; never dump or query application tables
+          - Limit S3 listing to one page under postgres/; report only the item count on success and the AWS CLI error on failure
           - Use NewVersion for content updates to retain the fixed document name
     Properties:
       Name: emebel-staging-readonly-check
@@ -259,9 +260,17 @@ Resources:
                       return
                     fi
 
-                    if aws s3 ls s3://emebel-staging-backups/postgres/ --region ap-southeast-2; then
-                      printf '%s\n' "Staging backup prefix listing: OK"
+                    if s3_listing_result="$(aws s3api list-objects-v2 \
+                      --bucket emebel-staging-backups \
+                      --prefix postgres/ \
+                      --max-keys 1 \
+                      --no-paginate \
+                      --query 'KeyCount' \
+                      --output text \
+                      --region ap-southeast-2 2>&1)"; then
+                      printf 'Staging backup prefix listing: OK (KeyCount=%s)\n' "$s3_listing_result"
                     else
+                      printf 'S3 ListObjectsV2 error: %s\n' "$s3_listing_result"
                       report_failure "Could not list the staging postgres/ backup prefix."
                     fi
                   }
