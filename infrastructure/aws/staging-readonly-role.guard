@@ -1,0 +1,87 @@
+let role_statements = Resources.GitHubReadOnlyRole.Properties.Policies[*].PolicyDocument.Statement[*]
+let trust_statements = Resources.GitHubReadOnlyRole.Properties.AssumeRolePolicyDocument.Statement[*]
+let host_statements = Resources.StagingRuntimeReadOnlyCheckLogPolicy.Properties.PolicyDocument.Statement[*]
+
+rule GITHUB_OIDC_TRUST_IS_EXACT when %trust_statements !empty {
+  let github_trust = %trust_statements[Sid == "GitHubStagingReadOnlyEnvironment"]
+  %github_trust.Effect == "Allow"
+  %github_trust.Principal.Federated.Ref == "GitHubOidcProviderArn"
+  %github_trust.Action == "sts:AssumeRoleWithWebIdentity"
+  %github_trust.Condition.StringEquals."token.actions.githubusercontent.com:aud" == "sts.amazonaws.com"
+  %github_trust.Condition.StringEquals."token.actions.githubusercontent.com:sub" == "repo:yav162653-wq@295563116/emebel@1464774997:environment:staging-readonly"
+  <<
+    The role must trust only the repository's staging-readonly GitHub OIDC environment.
+  >>
+}
+
+rule GITHUB_ROLE_ACTIONS_HAVE_NO_WILDCARDS when %role_statements !empty {
+  let violations = %role_statements[
+    some Action[*] in ["*", /.*\*/]
+  ]
+  %violations empty
+  <<
+    The GitHub read-only role must use explicit actions only.
+  >>
+}
+
+rule GITHUB_ROLE_SEND_COMMAND_SCOPE_IS_EXACT when %role_statements !empty {
+  let document_send = %role_statements[Sid == "SendOnlyFixedStagingCheckDocument"]
+  let instance_send = %role_statements[Sid == "SendOnlyToStagingInstance"]
+  let other_send_statements = %role_statements[
+    Action == "ssm:SendCommand"
+    Sid != "SendOnlyFixedStagingCheckDocument"
+    Sid != "SendOnlyToStagingInstance"
+  ]
+  %document_send.Action == "ssm:SendCommand"
+  %document_send.Resource == "arn:aws:ssm:ap-southeast-2:203376972075:document/emebel-staging-readonly-check"
+  %instance_send.Action == "ssm:SendCommand"
+  %instance_send.Resource == "arn:aws:ec2:ap-southeast-2:203376972075:instance/i-032f85b01a837622e"
+  %other_send_statements empty
+  <<
+    SendCommand must be limited to the fixed read-only document and exact staging instance.
+  >>
+}
+
+rule GITHUB_ROLE_LOG_READ_SCOPE_IS_EXACT when %role_statements !empty {
+  let describe_streams = %role_statements[Sid == "ReadStagingReadOnlyCheckLogStreams"]
+  let read_events = %role_statements[Sid == "ReadStagingReadOnlyCheckLogEvents"]
+  let other_log_statements = %role_statements[
+    some Action[*] in [/^logs:/]
+    Sid != "ReadStagingReadOnlyCheckLogStreams"
+    Sid != "ReadStagingReadOnlyCheckLogEvents"
+  ]
+  %describe_streams.Action == "logs:DescribeLogStreams"
+  %describe_streams.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:*"
+  %read_events.Action == "logs:GetLogEvents"
+  %read_events.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:log-stream:*"
+  %other_log_statements empty
+  <<
+    GitHub log reads must remain limited to the dedicated staging check log group.
+  >>
+}
+
+rule HOST_LOG_WRITE_SCOPE_IS_EXACT when %host_statements !empty {
+  let describe_groups = %host_statements[Sid == "DescribeLogGroupsForSsmOutput"]
+  let create_streams = %host_statements[Sid == "CreateOnlyStagingReadOnlyCheckLogStreams"]
+  let write_events = %host_statements[Sid == "WriteOnlyStagingReadOnlyCheckLogEvents"]
+  let describe_streams = %host_statements[Sid == "DescribeOnlyStagingReadOnlyCheckLogStreams"]
+  let other_wildcard_resources = %host_statements[
+    Sid != "DescribeLogGroupsForSsmOutput"
+    Sid != "CreateOnlyStagingReadOnlyCheckLogStreams"
+    Sid != "WriteOnlyStagingReadOnlyCheckLogEvents"
+    Sid != "DescribeOnlyStagingReadOnlyCheckLogStreams"
+    some Resource[*] in [/.*\*/]
+  ]
+  %describe_groups.Action == "logs:DescribeLogGroups"
+  %describe_groups.Resource == "*"
+  %create_streams.Action == "logs:CreateLogStream"
+  %create_streams.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:log-stream:*"
+  %write_events.Action == "logs:PutLogEvents"
+  %write_events.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:log-stream:*"
+  %describe_streams.Action == "logs:DescribeLogStreams"
+  %describe_streams.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:*"
+  %other_wildcard_resources empty
+  <<
+    The staging host may write only to the dedicated check log group; the only Resource "*" is the AWS-required DescribeLogGroups permission.
+  >>
+}

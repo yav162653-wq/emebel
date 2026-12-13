@@ -1,0 +1,98 @@
+name: Provision Staging Read-Only Role
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply the reviewed staging read-only role CloudFormation stack
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: provision-staging-readonly-role
+  cancel-in-progress: false
+
+jobs:
+  provision:
+    if: inputs.apply == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging-infrastructure
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ap-southeast-2
+      AWS_ACCOUNT_ID: "203376972075"
+      AWS_ROLE_ARN: ${{ vars.STAGING_READONLY_PROVISIONER_ROLE_ARN }}
+      STACK_NAME: emebel-staging-readonly-role
+    steps:
+      - name: Require main branch and the approved staging provisioner role
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::The staging read-only role may only be provisioned from main."
+            exit 1
+          fi
+          if [[ "$AWS_ROLE_ARN" != "arn:aws:iam::203376972075:role/emebel-github-readonly-provisioner" ]]; then
+            echo "::error::STAGING_READONLY_PROVISIONER_ROLE_ARN must be the approved read-only stack provisioner role."
+            exit 1
+          fi
+          if [[ "$STACK_NAME" != "emebel-staging-readonly-role" ]]; then
+            echo "::error::This workflow is restricted to the staging read-only role stack."
+            exit 1
+          fi
+
+      - name: Check out the reviewed commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Configure AWS credentials with OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: emebel-staging-readonly-provision-${{ github.run_id }}
+
+      - name: Verify the staging AWS identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          account="$(aws sts get-caller-identity --query Account --output text)"
+          arn="$(aws sts get-caller-identity --query Arn --output text)"
+          if [[ "$account" != "$AWS_ACCOUNT_ID" ||
+                "$arn" != arn:aws:sts::203376972075:assumed-role/emebel-github-readonly-provisioner/* ]]; then
+            echo "::error::GitHub Actions assumed an unexpected staging provisioning identity."
+            exit 1
+          fi
+
+      - name: Deploy only the staging read-only role stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          aws cloudformation deploy \
+            --template-file infrastructure/aws/staging-readonly-role.yml \
+            --stack-name "$STACK_NAME" \
+            --region "$AWS_REGION" \
+            --capabilities CAPABILITY_NAMED_IAM \
+            --no-fail-on-empty-changeset \
+            --parameter-overrides \
+              GitHubOidcProviderArn=arn:aws:iam::203376972075:oidc-provider/token.actions.githubusercontent.com \
+              StagingRuntimeRoleName=emebel-staging-runtime
+
+      - name: Report the staging stack outputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          aws cloudformation describe-stacks \
+            --stack-name "$STACK_NAME" \
+            --region "$AWS_REGION" \
+            --query 'Stacks[0].Outputs[*].[OutputKey,OutputValue]' \
+            --output table

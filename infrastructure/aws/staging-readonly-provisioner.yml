@@ -1,0 +1,141 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Creates an isolated staging GitHub provisioner — limits CloudFormation and
+  resource-management permissions to the read-only check stack and its assets.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    arch: Protected GitHub staging-infrastructure environment -> dedicated OIDC provisioner -> read-only check stack only
+    must:
+      - Trust only yav162653-wq/emebel via the staging-infrastructure environment
+      - Do not grant access to the staging backup stack or production resources
+      - Limit stack operations to emebel-staging-readonly-role
+      - Limit IAM changes to emebel-github-readonly and emebel-staging-runtime
+      - Keep CloudWatch and SSM document access limited to read-only check resources
+      - Protect changes to the staging-infrastructure GitHub environment with reviewers
+    ref:
+      - at: docs/deployment/STAGING_READONLY_PROVISIONER.md
+        has: manual bootstrap, permissions, and evidence checklist
+        scope: this stack
+      - at: infrastructure/aws/staging-readonly-provisioner.guard
+        has: exact trust, action, and resource boundaries
+        scope: this stack
+
+Parameters:
+  GitHubOidcProviderArn:
+    Type: String
+    Default: arn:aws:iam::203376972075:oidc-provider/token.actions.githubusercontent.com
+    AllowedPattern: "^arn:aws:iam::203376972075:oidc-provider/token\\.actions\\.githubusercontent\\.com$"
+    Description: Existing GitHub Actions OIDC provider ARN; this template does not create or manage the provider.
+
+Resources:
+  GitHubReadOnlyProvisionerRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Isolates provisioning of the staging read-only check stack from backup and deployment roles; fixed resource ARNs keep its management boundary narrow.
+        must:
+          - Keep trust limited to the exact repository and staging-infrastructure environment
+          - Keep stack management limited to emebel-staging-readonly-role
+          - Keep IAM management limited to the read-only GitHub role and staging runtime role
+          - Never add wildcard actions or production resources
+        mutable: review-required
+        mutability:
+          RoleName: must-never-change
+          AssumeRolePolicyDocument: must-never-change
+          Policies: review-required
+    Properties:
+      RoleName: emebel-github-readonly-provisioner
+      Description: Dedicated OIDC role for provisioning only the staging read-only check stack.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: GitHubStagingInfrastructureEnvironment
+            Effect: Allow
+            Principal:
+              Federated: !Ref GitHubOidcProviderArn
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:yav162653-wq@295563116/emebel@1464774997:environment:staging-infrastructure
+      Policies:
+        - PolicyName: ManageReadOnlyRoleStack
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ManageOnlyStagingReadOnlyRoleStack
+                Effect: Allow
+                Action:
+                  - cloudformation:CreateStack
+                  - cloudformation:UpdateStack
+                  - cloudformation:DeleteStack
+                  - cloudformation:DescribeStacks
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:DescribeStackResources
+                  - cloudformation:GetTemplate
+                  - cloudformation:CreateChangeSet
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:DeleteChangeSet
+                  - cloudformation:ListStackResources
+                  - cloudformation:GetTemplateSummary
+                Resource: arn:aws:cloudformation:ap-southeast-2:203376972075:stack/emebel-staging-readonly-role/*
+              - Sid: ManageOnlyReadOnlyGitHubRole
+                Effect: Allow
+                Action:
+                  - iam:CreateRole
+                  - iam:UpdateRole
+                  - iam:UpdateAssumeRolePolicy
+                  - iam:GetRole
+                  - iam:DeleteRole
+                  - iam:TagRole
+                  - iam:UntagRole
+                Resource: arn:aws:iam::203376972075:role/emebel-github-readonly
+              - Sid: ManageOnlyReadOnlyGitHubRoleInlinePolicy
+                Effect: Allow
+                Action:
+                  - iam:PutRolePolicy
+                  - iam:GetRolePolicy
+                  - iam:DeleteRolePolicy
+                  - iam:ListRolePolicies
+                Resource: arn:aws:iam::203376972075:role/emebel-github-readonly
+              - Sid: ManageOnlyStagingRuntimeInlinePolicy
+                Effect: Allow
+                Action:
+                  - iam:PutRolePolicy
+                  - iam:GetRolePolicy
+                  - iam:DeleteRolePolicy
+                  - iam:ListRolePolicies
+                  - iam:GetRole
+                Resource: arn:aws:iam::203376972075:role/emebel-staging-runtime
+              - Sid: ManageOnlyReadOnlyCheckDocument
+                Effect: Allow
+                Action:
+                  - ssm:CreateDocument
+                  - ssm:GetDocument
+                  - ssm:UpdateDocument
+                  - ssm:DeleteDocument
+                Resource: arn:aws:ssm:ap-southeast-2:203376972075:document/emebel-staging-readonly-check
+              - Sid: ManageOnlyReadOnlyCheckLogGroup
+                Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:PutRetentionPolicy
+                  - logs:DeleteLogGroup
+                  - logs:TagResource
+                  - logs:UntagResource
+                Resource: arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks
+      Tags:
+        - Key: Environment
+          Value: staging
+        - Key: Purpose
+          Value: read-only-stack-provisioner
+
+Outputs:
+  GitHubReadOnlyProvisionerRoleArn:
+    Description: ARN to set as the STAGING_READONLY_PROVISIONER_ROLE_ARN GitHub Actions variable.
+    Value: !GetAtt GitHubReadOnlyProvisionerRole.Arn
