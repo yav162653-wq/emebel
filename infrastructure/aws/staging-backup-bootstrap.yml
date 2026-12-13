@@ -9,7 +9,7 @@ Metadata:
   com.aws.cloudformation.Context:
     arch: Protected GitHub staging-infrastructure environment -> OIDC -> provisioner role -> one backup stack, bucket, and runtime role
     must:
-      - Trust only yav162653-wq/emebel via the staging-infrastructure environment
+      - Trust only the immutable repository subject for the staging-infrastructure environment
       - Limit CloudFormation operations to emebel-staging-backup-infra
       - Limit S3 operations to emebel-staging-backups
       - Limit inline-policy management to emebel-staging-runtime
@@ -89,7 +89,7 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: repo:yav162653-wq/emebel:environment:staging-infrastructure
+                token.actions.githubusercontent.com:sub: repo:yav162653-wq@295563116/emebel@1464774997:environment:staging-infrastructure
       Policies:
         - PolicyName: emebel-staging-infra-provisioner
           PolicyDocument:
