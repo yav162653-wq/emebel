@@ -268,9 +268,16 @@ export const siteSettingsResponseSchema = z.object({
   localeOverrides: siteSettingsLocaleOverridesSchema,
 }).strict();
 
+export const siteSettingsAdminUpdateSchema = siteSettingsStoredDataSchema;
+export const siteSettingsAdminResponseSchema = z.object({
+  baseLocale: siteSettingsLocaleSchema,
+  settings: siteSettingsStoredDataSchema,
+}).strict();
+
 export type SiteSettingsLocale = z.infer<typeof siteSettingsLocaleSchema>;
 export type SiteSettingsResponse = z.infer<typeof siteSettingsResponseSchema>;
 export type SiteSettingsStoredData = z.infer<typeof siteSettingsStoredDataSchema>;
+export type SiteSettingsAdminResponse = z.infer<typeof siteSettingsAdminResponseSchema>;
 
 export const storeSettingsUpdateSchema = z.object({
   storeName: z.string().trim().max(120),

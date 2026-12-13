@@ -1,7 +1,9 @@
 import {
   siteSettingsResponseSchema,
+  siteSettingsAdminResponseSchema,
   siteSettingsStoredDataSchema,
   type SiteSettingsLocale,
+  type SiteSettingsAdminResponse,
   type SiteSettingsResponse,
   type SiteSettingsStoredData,
 } from "../../../../lib/api-zod/src";
@@ -16,6 +18,7 @@ export const SITE_SETTINGS_CACHE_TTL_SECONDS = 300;
 export interface SiteSettingsCache {
   get(key: string): Promise<string | null>;
   set(key: string, value: string, ttlSeconds: number): Promise<void>;
+  delete(key: string): Promise<void>;
 }
 
 type SettingsOverride = NonNullable<SiteSettingsStoredData["localeOverrides"]["uz"]>;
@@ -24,7 +27,7 @@ type FooterOverride = SettingsOverride["footer"];
 export interface SiteSettingsServiceDependencies {
   repository: SiteSettingsRepository;
   cache?: SiteSettingsCache;
-  onCacheError: (operation: "read" | "write" | "decode", error: unknown) => void;
+  onCacheError: (operation: "read" | "write" | "delete" | "decode", error: unknown) => void;
 }
 
 function normalizeHost(hostHeader: string | undefined): string {
@@ -133,6 +136,49 @@ export function createSiteSettingsService({
   onCacheError,
 }: SiteSettingsServiceDependencies) {
   return {
+    async getAdmin(
+      hostHeader: string | undefined,
+      userId: number,
+    ): Promise<SiteSettingsAdminResponse> {
+      const domain = normalizeHost(hostHeader);
+      const tenant = await repository.findAdminTenantByDomain(domain, userId);
+      if (!tenant) throw new NotFoundError("Site settings");
+
+      const record = await repository.findSettings(tenant.id);
+      return siteSettingsAdminResponseSchema.parse({
+        baseLocale: tenant.baseLocale,
+        settings: record ? readStoredData(record) : {},
+      });
+    },
+
+    async saveAdmin(
+      hostHeader: string | undefined,
+      userId: number,
+      input: SiteSettingsStoredData,
+    ): Promise<SiteSettingsAdminResponse> {
+      const domain = normalizeHost(hostHeader);
+      const tenant = await repository.findAdminTenantByDomain(domain, userId);
+      if (!tenant) throw new NotFoundError("Site settings");
+
+      const settings = siteSettingsStoredDataSchema.parse(input);
+      const record = await repository.upsertSettings(tenant.id, settings);
+
+      if (cache) {
+        for (const locale of ["uz", "ru", "en"] as const) {
+          try {
+            await cache.delete(`${encodeURIComponent(tenant.id)}:${locale}`);
+          } catch (error) {
+            onCacheError("delete", error);
+          }
+        }
+      }
+
+      return siteSettingsAdminResponseSchema.parse({
+        baseLocale: tenant.baseLocale,
+        settings: readStoredData(record),
+      });
+    },
+
     async getPublic(
       hostHeader: string | undefined,
       requestedLocale?: SiteSettingsLocale,

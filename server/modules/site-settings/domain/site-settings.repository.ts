@@ -1,4 +1,7 @@
-import type { SiteSettingsLocale } from "../../../../lib/api-zod/src";
+import type {
+  SiteSettingsLocale,
+  SiteSettingsStoredData,
+} from "../../../../lib/api-zod/src";
 
 export interface SiteSettingsTenant {
   id: string;
@@ -15,5 +18,10 @@ export interface SiteSettingsRecord {
 
 export interface SiteSettingsRepository {
   findTenantByDomain(domain: string): Promise<SiteSettingsTenant | null>;
+  findAdminTenantByDomain(domain: string, userId: number): Promise<SiteSettingsTenant | null>;
   findSettings(organizationId: string): Promise<SiteSettingsRecord | null>;
+  upsertSettings(
+    organizationId: string,
+    settings: SiteSettingsStoredData,
+  ): Promise<SiteSettingsRecord>;
 }

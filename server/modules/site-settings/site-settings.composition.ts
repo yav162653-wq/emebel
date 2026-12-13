@@ -2,7 +2,10 @@ import { logger } from "../../config/logger";
 import { PrismaSiteSettingsRepository } from "./infrastructure/prisma-site-settings.repository";
 import { siteSettingsCache } from "./infrastructure/valkey-site-settings-cache";
 import { createSiteSettingsService } from "./application/site-settings.service";
-import { createPublicSiteSettingsRouter } from "./presentation/site-settings.router";
+import {
+  createAdminSiteSettingsRouter,
+  createPublicSiteSettingsRouter,
+} from "./presentation/site-settings.router";
 
 export const siteSettingsService = createSiteSettingsService({
   repository: new PrismaSiteSettingsRepository(),
@@ -19,3 +22,4 @@ export const siteSettingsService = createSiteSettingsService({
 });
 
 export const publicSiteSettingsRouter = createPublicSiteSettingsRouter(siteSettingsService);
+export const adminSiteSettingsRouter = createAdminSiteSettingsRouter(siteSettingsService);

@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { useTranslation } from "react-i18next";
 import { useSiteSettings } from "@/modules/store-settings/application/use-store-settings";
+import { NotConfiguredWarning } from "./NotConfiguredWarning";
 import { StoreBrandName } from "./StoreBrandName";
 
 const DEFAULT_SECTIONS = { links: true, contact: true, social: false };
@@ -20,6 +21,7 @@ export function Footer() {
     { key: "telegram", href: socialLinks.telegram },
     { key: "facebook", href: socialLinks.facebook },
   ].filter((social) => social.href);
+  const hasContact = Boolean(contact?.phone || contact?.email || contact?.address);
 
   return (
     <footer className="border-t bg-background" data-testid="site-footer">
@@ -43,31 +45,31 @@ export function Footer() {
           </nav>
         )}
 
-        {sections.contact && contact && (contact.phone || contact.email || contact.address) && (
+        {sections.contact && (hasContact ? (
           <section aria-labelledby="footer-contact-title" className="space-y-3">
             <h2 id="footer-contact-title" className="font-medium">{t("footer.contact")}</h2>
-            <address className="space-y-2 text-sm not-italic text-muted-foreground">
-              {contact.phone && <a className="inline-flex min-h-11 items-center" href={`tel:${contact.phone}`}>{contact.phone}</a>}
-              {contact.email && <a className="inline-flex min-h-11 items-center" href={`mailto:${contact.email}`}>{contact.email}</a>}
-              {contact.address && <p>{contact.address}</p>}
-            </address>
+              <address className="space-y-2 text-sm not-italic text-muted-foreground">
+                {contact?.phone && <a className="inline-flex min-h-11 items-center" href={`tel:${contact.phone}`}>{contact.phone}</a>}
+                {contact?.email && <a className="inline-flex min-h-11 items-center" href={`mailto:${contact.email}`}>{contact.email}</a>}
+                {contact?.address && <p>{contact.address}</p>}
+              </address>
           </section>
-        )}
+        ) : <NotConfiguredWarning field="contact" />)}
 
-        {sections.social && socials.length > 0 && (
+        {sections.social && (socials.length > 0 ? (
           <nav aria-label={t("footer.social")} className="space-y-3">
             <h2 className="font-medium">{t("footer.social")}</h2>
-            <ul className="space-y-2 text-sm text-muted-foreground">
-              {socials.map(({ key, href }) => (
-                <li key={key}>
-                  <a className="inline-flex min-h-11 items-center" href={href} target="_blank" rel="noreferrer">
-                    {t(`footer.${key}`)}
-                  </a>
-                </li>
-              ))}
-            </ul>
+              <ul className="space-y-2 text-sm text-muted-foreground">
+                {socials.map(({ key, href }) => (
+                  <li key={key}>
+                    <a className="inline-flex min-h-11 items-center" href={href} target="_blank" rel="noreferrer">
+                      {t(`footer.${key}`)}
+                    </a>
+                  </li>
+                ))}
+              </ul>
           </nav>
-        )}
+        ) : <NotConfiguredWarning field="social" />)}
       </div>
     </footer>
   );

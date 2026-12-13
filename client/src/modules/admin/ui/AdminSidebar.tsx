@@ -14,7 +14,8 @@ export type AdminTab =
   | "orders"
   | "settings"
   | "storeSetup"
-  | "siteContent";
+  | "siteContent"
+  | "siteSettings";
 
 const NAV_ITEMS: { id: AdminTab; icon: React.ElementType }[] = [
   { id: "overview", icon: BarChart3 },
@@ -27,6 +28,7 @@ const NAV_ITEMS: { id: AdminTab; icon: React.ElementType }[] = [
   { id: "settings", icon: Settings },
   { id: "storeSetup", icon: Store },
   { id: "siteContent", icon: FileText },
+  { id: "siteSettings", icon: Settings },
 ];
 
 const NAV_LABEL_KEYS: Record<AdminTab, string> = {
@@ -40,6 +42,7 @@ const NAV_LABEL_KEYS: Record<AdminTab, string> = {
   settings: "admin.navSettings",
   storeSetup: "storeSetup.title",
   siteContent: "siteContent.heading",
+  siteSettings: "siteSettingsAdmin.title",
 };
 
 const TAB_PERMISSIONS: Partial<Record<AdminTab, string>> = {
@@ -52,6 +55,7 @@ const TAB_PERMISSIONS: Partial<Record<AdminTab, string>> = {
   orders: "order.read",
   storeSetup: "store.settings.manage",
   siteContent: "store.settings.manage",
+  siteSettings: "store.settings.manage",
 };
 
 export function getVisibleAdminTabs(permissions: string[]): AdminTab[] {

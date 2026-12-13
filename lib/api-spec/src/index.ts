@@ -22,6 +22,8 @@ import {
   adminStaffResponseSchema,
   adminStatsResponseSchema,
   adminStoreSettingsResponseSchema,
+  siteSettingsAdminResponseSchema,
+  siteSettingsAdminUpdateSchema,
   adminUserListResponseSchema,
   apiErrorSchema,
   cartAddSchema,
@@ -430,6 +432,30 @@ export const apiSpec = {
     },
   },
   admin: {
+    siteSettings: {
+      get: {
+        method: "GET" as const,
+        path: "/api/admin/site-settings",
+        responses: {
+          200: siteSettingsAdminResponseSchema,
+          401: apiErrorSchema,
+          403: apiErrorSchema,
+          404: apiErrorSchema,
+        },
+      },
+      update: {
+        method: "PUT" as const,
+        path: "/api/admin/site-settings",
+        input: siteSettingsAdminUpdateSchema,
+        responses: {
+          200: siteSettingsAdminResponseSchema,
+          400: apiErrorSchema,
+          401: apiErrorSchema,
+          403: apiErrorSchema,
+          404: apiErrorSchema,
+        },
+      },
+    },
     storeSettings: {
       method: "GET" as const,
       path: "/api/admin/settings",

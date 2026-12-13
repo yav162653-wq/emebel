@@ -40,7 +40,10 @@ import {
   adminSitePagesRouter,
   publicSitePagesRouter,
 } from "./modules/site-content/site-content.composition";
-import { publicSiteSettingsRouter } from "./modules/site-settings/site-settings.composition";
+import {
+  adminSiteSettingsRouter,
+  publicSiteSettingsRouter,
+} from "./modules/site-settings/site-settings.composition";
 import {
   externalAuthService,
   identitySessionService,
@@ -176,6 +179,7 @@ export function createApp() {
   );
   app.use("/api/identity", createIdentityLinkRouter({ identityService, otpService }));
   app.use("/api/admin", createAdminStoreSettingsRouter(storeSettingsService));
+  app.use("/api/admin", adminSiteSettingsRouter);
   app.use("/api/admin", adminSitePagesRouter);
   app.use(
     "/api/identity/recovery",

@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
+import { NotConfiguredWarning } from "@/shared/components/NotConfiguredWarning";
 import { useAdminSitePages, useDeleteAdminSitePage, useSaveAdminSitePage } from "../application/use-site-content";
 
 type Locale = "uz" | "ru" | "en";
@@ -104,6 +105,9 @@ export function SitePagesEditor() {
 
       {pagesQuery.isLoading && <p role="status">{t("common.loading")}</p>}
       {pagesQuery.isError && <QueryErrorState onRetry={() => void pagesQuery.refetch()} />}
+      {!pagesQuery.isLoading && !pagesQuery.isError && pagesQuery.data?.length === 0 && (
+        <NotConfiguredWarning field="page" />
+      )}
       {pagesQuery.data && pagesQuery.data.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {pagesQuery.data.map((page) => (
@@ -227,6 +231,22 @@ export function SitePagesEditor() {
           )}
         </div>
       </form>
+
+      <section
+        className="space-y-3 rounded-md border border-border p-5"
+        aria-label={t("siteSettingsAdmin.preview")}
+        data-testid="site-page-preview"
+      >
+        <h3 className="font-display text-xl">{t("siteSettingsAdmin.preview")}</h3>
+        <h4 className="font-display text-2xl">
+          {translation.title || t("siteSettingsAdmin.notConfigured.page")}
+        </h4>
+        {translation.content && (
+          <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
+            {translation.content}
+          </p>
+        )}
+      </section>
     </section>
   );
 }

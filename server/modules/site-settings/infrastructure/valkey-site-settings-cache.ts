@@ -6,6 +6,7 @@ import type { SiteSettingsCache } from "../application/site-settings.service";
 interface ValkeyCommands {
   get(key: string): Promise<string | null>;
   set(key: string, value: string, options: { EX: number }): Promise<string | null>;
+  del(key: string): Promise<number>;
 }
 
 export function createValkeySiteSettingsCache(
@@ -19,6 +20,9 @@ export function createValkeySiteSettingsCache(
     async set(key, value, ttlSeconds) {
       const result = await client.set(`${namespace}:${key}`, value, { EX: ttlSeconds });
       if (result !== "OK") throw new Error("Valkey did not acknowledge the site settings cache write");
+    },
+    async delete(key) {
+      await client.del(`${namespace}:${key}`);
     },
   };
 }
@@ -57,6 +61,10 @@ const commands: ValkeyCommands | undefined = client
       set: async (key, value, options) => {
         await ensureConnected();
         return client.set(key, value, options);
+      },
+      del: async (key) => {
+        await ensureConnected();
+        return client.del(key);
       },
     }
   : undefined;

@@ -15,6 +15,7 @@ const CheckoutPage = lazy(() => import("@/pages/Checkout/CheckoutPage"));
 const AccountPage = lazy(() => import("@/pages/Account/AccountPage"));
 const SecuritySettingsPage = lazy(() => import("@/pages/Settings/SecuritySettingsPage"));
 const AdminDashboard = lazy(() => import("@/pages/Admin/AdminDashboard"));
+const SiteSettingsRoute = lazy(() => import("@/pages/Admin/SiteSettingsRoute"));
 const WishlistPage = lazy(() => import("@/pages/Wishlist/WishlistPage"));
 const SitePage = lazy(() => import("@/pages/SitePage/SitePage"));
 const NotFound = lazy(() => import("@/pages/not-found"));
@@ -109,6 +110,9 @@ export function AppRouter() {
             </Route>
             <Route path="/admin/products">
               {() => <ProtectedRoute component={AdminProductsDashboard} />}
+            </Route>
+            <Route path="/admin/settings/:section">
+              {() => <ProtectedRoute component={SiteSettingsRoute} />}
             </Route>
             <Route path="/admin">
               {() => <ProtectedRoute component={AdminDashboard} />}

@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useSiteSettings } from "../application/use-store-settings";
 import { QueryErrorState } from "@/shared/components/QueryErrorState";
+import { NotConfiguredWarning } from "@/shared/components/NotConfiguredWarning";
 
 export function StorefrontStoreInfo() {
   const { t } = useTranslation();
@@ -12,6 +13,13 @@ export function StorefrontStoreInfo() {
   }
 
   const settings = settingsQuery.data;
+  const hasContact = Boolean(
+    settings?.contact.phone
+    || settings?.contact.email
+    || settings?.contact.address
+    || settings?.contact.deliveryInstructions
+    || settings?.contact.paymentInstructions,
+  );
   const hasStoreInfo = Boolean(
     settings?.brand.name
     || settings?.contact.phone
@@ -20,7 +28,9 @@ export function StorefrontStoreInfo() {
     || settings?.contact.deliveryInstructions
     || settings?.contact.paymentInstructions,
   );
-  if (!settings || !hasStoreInfo) return null;
+  if (!settings) return null;
+  if (!hasContact) return <NotConfiguredWarning field="contact" />;
+  if (!hasStoreInfo) return null;
 
   return (
     <section className="rounded-sm border border-border bg-card p-5" aria-labelledby="storefront-store-info">
