@@ -1,0 +1,27 @@
+let provisioner_statements = Resources.GitHubInfraProvisionerRole.Properties.Policies[*].PolicyDocument.Statement[*]
+
+rule PROVISIONER_ACTIONS_HAVE_NO_WILDCARDS when %provisioner_statements !empty {
+  let violations = %provisioner_statements[
+    some Action[*] in ["*", /.*\*/]
+  ]
+  %violations empty
+  <<
+    Provisioner actions must be explicit; service-wide and action wildcards are not allowed.
+  >>
+}
+
+rule PROVISIONER_RESOURCES_ARE_EXPLICIT when %provisioner_statements !empty {
+  let stack_resource = %provisioner_statements[
+    Sid == "ManageOnlyStagingBackupInfrastructureStack"
+    Resource == "arn:aws:cloudformation:ap-southeast-2:203376972075:stack/emebel-staging-backup-infra/*"
+  ]
+  let wildcard_resources = %provisioner_statements[
+    Sid != "ManageOnlyStagingBackupInfrastructureStack"
+    some Resource[*] in [/.*\*/]
+  ]
+  %stack_resource !empty
+  %wildcard_resources empty
+  <<
+    Resources must be explicit. The only approved wildcard is the generated stack-ID suffix on the named staging stack ARN.
+  >>
+}

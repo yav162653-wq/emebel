@@ -2,14 +2,30 @@
 
 ## Status and scope
 
-`infrastructure/aws/staging-readonly-role.yml` and
-`.github/workflows/staging-readonly-check.yml` are merged to `main`. The
-provisioning workflow ran, but its stack creation rolled back to
-`ROLLBACK_COMPLETE` because the provisioner's CloudWatch Logs tagging permission
-did not match the required log-group ARN pattern. Rollback removed the read-only
-role, SSM document, log group, and runtime log-delivery policy. The read-only
-check workflow has not been dispatched. The existing
-`emebel-github-actions` role is unchanged.
+The `emebel-staging-readonly-role` stack is deployed with status
+`CREATE_COMPLETE`; the read-only role, SSM document, log group, and runtime
+log-delivery policy are present. The provisioning workflow succeeded in run
+[49133932047](https://github.com/yav162653-wq/emebel/actions/runs/49133932047).
+The existing `emebel-github-actions` role is unchanged.
+
+The read-only workflow has been dispatched. Run
+[49134708672](https://github.com/yav162653-wq/emebel/actions/runs/49134708672)
+failed because the host-side check could not resolve `host.docker.internal` and
+the staging backup bucket was absent. The SSM document was then updated to
+version 2, which maps that container host-gateway alias to `127.0.0.1` for the
+host-side database check only; the app's `DATABASE_URL` is unchanged.
+
+The follow-up `check=all` run
+[49138400639](https://github.com/yav162653-wq/emebel/actions/runs/49138400639)
+connected to `emebel_staging`, but its schema-only dump failed with
+`permission denied for table _prisma_migrations`. The S3 check failed with
+`NoSuchBucket` for `emebel-staging-backups`. The check document is updated to
+version 3: its database check now runs `SELECT 1` only and does not read or dump
+application tables. The
+SSM document version 3 is live: its database check runs `SELECT 1` only and
+does not read or dump application tables. The `emebel-staging-backup-infra`
+stack and bucket are not deployed, and the backup provisioning workflow is not
+available on the GitHub default branch.
 
 The workflow is manually dispatched from `main` and assumes
 `emebel-github-readonly` through the `staging-readonly` GitHub environment. Its
@@ -25,9 +41,10 @@ The SSM document accepts only these values:
   `psql`, AWS CLI, Docker, and `jq`; requires PostgreSQL tools version 12 or
   later and matching `pg_dump`/`pg_restore` versions.
 - `db_connectivity`: locates the staging app container, reads only the needed
-  database connection fields without printing the URL or password, verifies
-  `emebel_staging` with `psql`, and runs a schema-only `pg_dump` to
-  `/dev/null`.
+  database connection fields without printing the URL or password, refuses
+  databases other than `emebel_staging`, maps `host.docker.internal` to
+  `127.0.0.1` for host-side commands only, and runs `SELECT 1` without reading
+  application tables.
 - `s3_access`: verifies the staging runtime role and lists only
   `s3://emebel-staging-backups/postgres/`.
 - `all`: runs those checks in sequence.

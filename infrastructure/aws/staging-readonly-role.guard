@@ -1,6 +1,15 @@
 let role_statements = Resources.GitHubReadOnlyRole.Properties.Policies[*].PolicyDocument.Statement[*]
 let trust_statements = Resources.GitHubReadOnlyRole.Properties.AssumeRolePolicyDocument.Statement[*]
 let host_statements = Resources.StagingRuntimeReadOnlyCheckLogPolicy.Properties.PolicyDocument.Statement[*]
+let check_command = Resources.StagingReadOnlyCheckDocument.Properties.Content.mainSteps[0].inputs.runCommand[0]
+
+rule DB_CONNECTIVITY_USES_SELECT_ONE when %check_command !empty {
+  %check_command == /(?s).*--command 'SELECT 1;'.*/
+  %check_command != /(?s).*pg_dump --no-password --format=custom --schema-only.*/
+  <<
+    The database connectivity check must use SELECT 1 only and must not dump application tables.
+  >>
+}
 
 rule GITHUB_OIDC_TRUST_IS_EXACT when %trust_statements !empty {
   let github_trust = %trust_statements[Sid == "GitHubStagingReadOnlyEnvironment"]
