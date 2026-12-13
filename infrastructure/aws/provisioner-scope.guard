@@ -1,4 +1,21 @@
 let provisioner_statements = Resources.GitHubInfraProvisionerRole.Properties.Policies[*].PolicyDocument.Statement[*]
+let trust_statements = Resources.GitHubInfraProvisionerRole.Properties.AssumeRolePolicyDocument.Statement[*]
+
+rule PROVISIONER_OIDC_TRUST_IS_EXACT when %trust_statements !empty {
+  let github_trust = %trust_statements[Sid == "GitHubStagingInfrastructureEnvironment"]
+  let other_trust_statements = %trust_statements[Sid != "GitHubStagingInfrastructureEnvironment"]
+  %github_trust.Effect == "Allow"
+  %github_trust.Action == "sts:AssumeRoleWithWebIdentity"
+  %github_trust.Condition.StringEquals."token.actions.githubusercontent.com:aud" == "sts.amazonaws.com"
+  %github_trust.Condition.StringEquals."token.actions.githubusercontent.com:sub" == "repo:yav162653-wq@295563116/emebel@1464774997:environment:staging-infrastructure"
+  %github_trust.Principal.Federated."Fn::If"[0] == "CreateGitHubOidcProvider"
+  %github_trust.Principal.Federated."Fn::If"[1]."Fn::GetAtt" == "GitHubOidcProvider.Arn"
+  %github_trust.Principal.Federated."Fn::If"[2].Ref == "ExistingGitHubOidcProviderArn"
+  %other_trust_statements empty
+  <<
+    The provisioner must trust only the exact immutable repository subject and the GitHub OIDC provider.
+  >>
+}
 
 rule PROVISIONER_ACTIONS_HAVE_NO_WILDCARDS when %provisioner_statements !empty {
   let violations = %provisioner_statements[

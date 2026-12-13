@@ -2,9 +2,9 @@
 
 ## Status and scope
 
-This runbook and `infrastructure/aws/staging-backup-bootstrap.yml` are prepared
-locally only. The stack has **not** been created, no AWS credentials or APIs
-were used, and no GitHub variable was changed.
+This runbook describes the manual, administrator-approved bootstrap. Before
+running it, verify the live stack, role, OIDC provider, and GitHub variable;
+never infer their existence from this template or its outputs.
 
 An authorized staging AWS administrator runs this one-time bootstrap after
 review and approval. It creates `emebel-github-infra-provisioner` and creates a
@@ -149,7 +149,7 @@ aws iam get-role-policy \
 Confirm the trust has both exact conditions:
 
 - `aud`: `sts.amazonaws.com`
-- `sub`: `repo:yav162653-wq/emebel:environment:staging-infrastructure`
+- `sub`: `repo:yav162653-wq@295563116/emebel@1464774997:environment:staging-infrastructure`
 
 Confirm the inline policy contains only the three resource-scoped permission
 sets described in the bootstrap template, and that it includes no
