@@ -1,0 +1,145 @@
+name: Staging Read-Only Check
+
+on:
+  workflow_dispatch:
+    inputs:
+      check:
+        description: Read-only staging check to run
+        required: true
+        type: choice
+        options:
+          - host_prereqs
+          - db_connectivity
+          - s3_access
+          - all
+        default: all
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: staging-readonly-check
+  cancel-in-progress: false
+
+jobs:
+  staging-readonly-check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging-readonly
+    steps:
+      - name: Configure AWS credentials with OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::203376972075:role/emebel-github-readonly
+          aws-region: ap-southeast-2
+          role-session-name: emebel-staging-readonly-${{ github.run_id }}
+
+      - name: Verify the assumed AWS identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          account="$(aws sts get-caller-identity --query Account --output text)"
+          arn="$(aws sts get-caller-identity --query Arn --output text)"
+          if [[ "$account" != "203376972075" ]]; then
+            echo "::error::GitHub Actions assumed an unexpected AWS identity."
+            exit 1
+          fi
+          case "$arn" in
+            arn:aws:sts::203376972075:assumed-role/emebel-github-readonly/*) ;;
+            *)
+              echo "::error::GitHub Actions assumed an unexpected AWS identity."
+              exit 1
+              ;;
+          esac
+
+      - name: Run the selected read-only staging check through SSM
+        shell: bash
+        env:
+          CHECK_TYPE: ${{ inputs.check }}
+        run: |
+          set -euo pipefail
+
+          instance_id="i-032f85b01a837622e"
+          region="ap-southeast-2"
+          document_name="emebel-staging-readonly-check"
+          log_group="/emebel/staging/readonly-check"
+          run_token="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          case "$CHECK_TYPE" in
+            host_prereqs|db_connectivity|s3_access|all) ;;
+            *)
+              echo "::error::Unsupported check type."
+              exit 2
+              ;;
+          esac
+
+          payload="$(jq -cn \
+            --arg instance "$instance_id" \
+            --arg document "$document_name" \
+            --arg check "$CHECK_TYPE" \
+            --arg token "$run_token" \
+            --arg log_group "$log_group" \
+            '{
+              InstanceIds: [$instance],
+              DocumentName: $document,
+              Parameters: {
+                Check: [$check],
+                RunToken: [$token]
+              },
+              CloudWatchOutputConfig: {
+                CloudWatchOutputEnabled: true,
+                CloudWatchLogGroupName: $log_group
+              },
+              TimeoutSeconds: 360,
+              Comment: "Staging read-only prerequisite check"
+            }')"
+
+          command_id="$(aws ssm send-command \
+            --region "$region" \
+            --cli-input-json "$payload" \
+            --query 'Command.CommandId' \
+            --output text)"
+          if [[ ! "$command_id" =~ ^[0-9a-f-]{36}$ ]]; then
+            echo "::error::SSM did not return a valid command ID."
+            exit 1
+          fi
+          echo "SSM command submitted for the fixed staging instance."
+
+          output=""
+          result_line=""
+          for attempt in $(seq 1 120); do
+            streams="$(aws logs describe-log-streams \
+              --region "$region" \
+              --log-group-name "$log_group" \
+              --log-stream-name-prefix "$command_id/" \
+              --output json)"
+            output=""
+            while IFS= read -r stream_name; do
+              [[ -n "$stream_name" ]] || continue
+              events="$(aws logs get-log-events \
+                --region "$region" \
+                --log-group-name "$log_group" \
+                --log-stream-name "$stream_name" \
+                --start-from-head \
+                --output json)"
+              stream_output="$(jq -r '.events[]?.message // empty' <<< "$events")"
+              output+=$'\n'"SSM log stream: $stream_name"$'\n'"$stream_output"
+            done < <(jq -r '.logStreams[]?.logStreamName' <<< "$streams")
+
+            result_line="$(grep -F "SSM_CHECK_RESULT:$run_token:" <<< "$output" | tail -n 1 || true)"
+            if [[ -n "$result_line" ]]; then
+              break
+            fi
+            sleep 5
+          done
+
+          printf 'SSM CloudWatch output:\n%s\n' "$output"
+          if [[ "$result_line" != *"SSM_CHECK_RESULT:$run_token:SUCCESS"* ]]; then
+            if [[ -z "$result_line" ]]; then
+              echo "::error::Timed out waiting for the staging SSM check result marker."
+            else
+              echo "::error::The staging read-only SSM check failed."
+            fi
+            exit 1
+          fi

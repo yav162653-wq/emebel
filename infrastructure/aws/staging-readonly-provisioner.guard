@@ -61,11 +61,11 @@ rule PROVISIONER_RESOURCES_ARE_EXPLICIT when %statements !empty {
   %role_policy_scope.Resource == "arn:aws:iam::203376972075:role/emebel-github-readonly"
   %runtime_scope.Resource == "arn:aws:iam::203376972075:role/emebel-staging-runtime"
   %document_scope.Resource == "arn:aws:ssm:ap-southeast-2:203376972075:document/emebel-staging-readonly-check"
-  %log_group_scope.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks"
+  %log_group_scope.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-check"
   %log_group_tag_scope.Action == "logs:TagResource"
-  %log_group_tag_scope.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:*"
+  %log_group_tag_scope.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-check:*"
   %log_group_untag_scope.Action == "logs:UntagResource"
-  %log_group_untag_scope.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:*"
+  %log_group_untag_scope.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-check:*"
   %unknown_statements empty
   %invalid_wildcards empty
   <<

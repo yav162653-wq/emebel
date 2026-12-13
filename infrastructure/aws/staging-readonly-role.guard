@@ -51,9 +51,9 @@ rule GITHUB_ROLE_LOG_READ_SCOPE_IS_EXACT when %role_statements !empty {
     Sid != "ReadStagingReadOnlyCheckLogEvents"
   ]
   %describe_streams.Action == "logs:DescribeLogStreams"
-  %describe_streams.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:*"
+  %describe_streams.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-check:*"
   %read_events.Action == "logs:GetLogEvents"
-  %read_events.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:log-stream:*"
+  %read_events.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-check:log-stream:*"
   %other_log_statements empty
   <<
     GitHub log reads must remain limited to the dedicated staging check log group.
@@ -75,11 +75,11 @@ rule HOST_LOG_WRITE_SCOPE_IS_EXACT when %host_statements !empty {
   %describe_groups.Action == "logs:DescribeLogGroups"
   %describe_groups.Resource == "*"
   %create_streams.Action == "logs:CreateLogStream"
-  %create_streams.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:log-stream:*"
+  %create_streams.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-check:log-stream:*"
   %write_events.Action == "logs:PutLogEvents"
-  %write_events.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:log-stream:*"
+  %write_events.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-check:log-stream:*"
   %describe_streams.Action == "logs:DescribeLogStreams"
-  %describe_streams.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-checks:*"
+  %describe_streams.Resource == "arn:aws:logs:ap-southeast-2:203376972075:log-group:/emebel/staging/readonly-check:*"
   %other_wildcard_resources empty
   <<
     The staging host may write only to the dedicated check log group; the only Resource "*" is the AWS-required DescribeLogGroups permission.

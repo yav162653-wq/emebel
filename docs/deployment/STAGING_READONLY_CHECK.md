@@ -34,7 +34,7 @@ The SSM document accepts only these values:
 
 The checks do not deploy, migrate, seed, create a backup, or change host or
 database state. SSM sends command output to the dedicated
-`/emebel/staging/readonly-checks` CloudWatch log group with seven-day retention.
+`/emebel/staging/readonly-check` CloudWatch log group with seven-day retention.
 The workflow reads streams only from this group and prints their output.
 
 ## IAM boundaries
