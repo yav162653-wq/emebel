@@ -130,8 +130,13 @@ test("public routes have no overflow and keep 44px touch targets across breakpoi
             const hitTargetWidth = Number.parseFloat(hitTarget.width);
             const hitTargetHeight = Number.parseFloat(hitTarget.height);
             const rect = element.getBoundingClientRect();
-            const hitTargetCenterX = rect.left + rect.width / 2;
-            const hitTargetCenterY = rect.top + rect.height / 2;
+            const isInlineHitTarget = element.classList.contains("auth-inline-hit-target");
+            const hitTargetCenterX = isInlineHitTarget
+              ? element.offsetLeft - window.scrollX + hitTargetWidth / 2
+              : rect.left + rect.width / 2;
+            const hitTargetCenterY = isInlineHitTarget
+              ? element.offsetTop - window.scrollY + Number.parseFloat(hitTarget.top)
+              : rect.top + rect.height / 2;
             const hitTargetElement = window.document.elementFromPoint(
               hitTargetCenterX,
               hitTargetCenterY,
