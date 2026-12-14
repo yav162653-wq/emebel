@@ -105,7 +105,11 @@ test("public routes have no overflow and keep 44px touch targets across breakpoi
           if (element.offsetWidth === 0 && element.offsetHeight === 0) return [];
           if (element.offsetWidth >= 44 && element.offsetHeight >= 44) return [];
           if (element.classList.contains("auth-inline-hit-target")) {
-            element.scrollIntoView({ block: "center", inline: "nearest" });
+            element.scrollIntoView({
+              block: "center",
+              inline: "nearest",
+              behavior: "instant",
+            });
             const hitTarget = window.getComputedStyle(element, "::before");
             const hitTargetWidth = Number.parseFloat(hitTarget.width);
             const hitTargetHeight = Number.parseFloat(hitTarget.height);
