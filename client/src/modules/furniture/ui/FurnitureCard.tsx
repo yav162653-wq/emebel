@@ -84,7 +84,7 @@ export function FurnitureCardView({
             onMouseLeave={handleMouseLeave}
           >
             <Link href={`/product/${product.id}`} className="block">
-              <div className="product-card__image relative aspect-square overflow-hidden rounded-sm bg-secondary/30 cursor-pointer">
+              <div className="product-card__image relative aspect-[4/5] overflow-hidden rounded-sm bg-secondary/30 cursor-pointer">
                 {!imgLoaded && (
                   <div className="absolute inset-0 bg-secondary/50 animate-pulse" />
                 )}

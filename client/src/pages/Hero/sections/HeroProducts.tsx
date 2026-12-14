@@ -196,7 +196,7 @@ export function HeroProducts() {
 
       {/* Grid */}
       {isLoading ? (
-        <div className="product-grid grid grid-cols-2 gap-x-2 gap-y-6 md:gap-x-4 md:gap-y-8 xl:grid-cols-4">
+        <div className="product-grid grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
             <motion.div
               key={i}
@@ -246,7 +246,7 @@ export function HeroProducts() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2 }}
-            className="product-grid grid grid-cols-2 gap-x-2 gap-y-6 md:gap-x-4 md:gap-y-8 xl:grid-cols-4"
+            className="product-grid grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
           >
             {filtered.map((product, index) => (
               <FurnitureCard key={product.id} product={product} index={index} />

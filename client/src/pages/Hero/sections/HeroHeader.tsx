@@ -78,7 +78,7 @@ export function HeroHeader() {
             <button
               data-testid="button-mobile-menu"
               onClick={() => setMobileNavOpen(true)}
-              className="xl:hidden min-h-11 min-w-11 p-2 -ml-2 rounded-sm text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors shrink-0"
+              className="xl:hidden min-h-11 min-w-11 p-2 -ml-3 -mr-1 rounded-sm text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors shrink-0"
             >
               <Menu className="h-5 w-5" />
             </button>
@@ -86,7 +86,7 @@ export function HeroHeader() {
             <button
               data-testid="nav-logo"
               onClick={() => setCategory("All")}
-              className="min-h-11 font-display text-2xl font-bold tracking-tighter hover:opacity-80 transition-opacity shrink-0"
+              className="min-h-11 font-display text-[length:var(--header-logo-font-size)] leading-[var(--header-logo-line-height)] font-bold tracking-tighter hover:opacity-80 transition-opacity shrink-0"
             >
               {t("brand.name")}
             </button>

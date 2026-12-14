@@ -46,6 +46,18 @@ Landing header actions use 44px minimum height across all widths to satisfy
 enterprise touch targets; the remaining container, brand, padding, and layout
 geometry follows the production header.
 
+## Shop header parity baseline
+
+Read-only production measurements on `/shop` show 80px horizontal padding at
+1440px and 24px at 375px. The production brand is 24px/32px. Staging had 24px
+padding at desktop, 16px at mobile, and a 30px/45px brand at desktop. The
+staging header fix restores the production padding and brand geometry while
+retaining 44px minimum interactive targets.
+
+The drift was introduced by responsive typography on the shop brand and the
+shop-header padding override. The shop header regression test now checks the
+desktop and mobile measurements alongside the 44px mobile menu target.
+
 ## Validation
 
 - Header audit: 0 static px findings, 0 `any`, 0 missing header tokens.
