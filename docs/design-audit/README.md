@@ -72,10 +72,35 @@ Representative, directly observed differences:
 
 Both hosts returned HTTP 200 for all 11 top-level routes in the capture run, but HTTP 200 did not guarantee equivalent or successfully rendered page content.
 
+## Homepage follow-up
+
+A controlled homepage comparison captured production and staging for 3 locales
+and 8 widths (320, 375, 600, 768, 1024, 1200, 1440, 1920), at 900 CSS-pixel
+height and device scale factor 1.25. Production was read-only. A browser-only
+CSS probe on staging aligned the hero typography, 24px gutters, and CTA sizing;
+it did not modify staging source or deploy anything.
+
+For the probe, changed-pixel rates at widths 600–1920 ranged from 0.14–0.44%
+for EN, 0.22–0.69% for RU, and 0.23–0.73% for UZ. At 320 and 375px, EN was
+1.94–2.22% and UZ was 2.16–2.26%. RU remained 18.86–20.49% because its
+localized brand-line content differs and shifts the centered hero stack; this
+is content drift and was not corrected with CSS. These are probe comparisons,
+not post-deployment visual-regression results, and none demonstrates 0px
+parity.
+
+A local-only homepage source adjustment is now on branch
+`fix/landing-hero-production-parity`: hero-scoped typography tokens, the
+production 60px/96px title sizes and 768px transition, 24px gutters, and
+measured CTA dimensions. TypeScript, lint, build, and the responsive-CSS audit
+pass. It has not been pushed or deployed; the screenshots above were captured
+before this source change and must not be presented as validation of a staging
+deployment.
+
 ## Prioritized fix plan
 
-One local-only auth-panel adjustment was applied. The remaining items need
-resolution before a meaningful 0-pixel comparison:
+PR #87's desktop auth-panel adjustment is merged but has not been verified on
+the live staging revision. The remaining items need resolution before a
+meaningful 0-pixel comparison:
 
 1. **Make the audit data comparable:** align catalog fixtures and product IDs across environments; then recapture shop and product routes.
 2. **Resolve media safely:** migrate staging product images to the approved staging media origin or another approved host. Do not add `sofmebel.uz` to CSP as a shortcut.
@@ -85,6 +110,7 @@ resolution before a meaningful 0-pixel comparison:
 
 ## Not started
 
-- The desktop auth-panel height adjustment exists only in local source and has not been deployed to staging. The only live staging change remains the temporary CSP environment setting.
+- PR #87 was squash-merged as `dade75ef1aeb76dbc6f9792cf588dd0a59b8f696`. The live staging revision has not been verified against that merge.
+- The homepage adjustment is local-only and not deployed. The only live staging change recorded here remains the temporary CSP environment setting.
 - PR #85 merged the admin site-settings UI and write API to `main`; the live staging revision has not been redeployed to that commit.
 - No “Not configured” warning component. It remains a documented proposal; see [`../design-additions.md`](../design-additions.md).

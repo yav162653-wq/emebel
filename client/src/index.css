@@ -148,6 +148,17 @@
   --chart-5: 45 65% 60%;
 }
 
+/* Keep the hero's type scale fixed to production at its responsive breakpoints. */
+.landing-hero {
+  --type-10: clamp(0.625rem, 0.625rem, 0.625rem);
+  --type-compact: clamp(0.75rem, 0.75rem, 0.75rem);
+  --type-body: clamp(1rem, 1rem, 1rem);
+  --type-large: clamp(1.125rem, 1.125rem, 1.125rem);
+  --type-xl: clamp(1.25rem, 1.25rem, 1.25rem);
+  --type-6xl: clamp(3.75rem, 3.75rem, 3.75rem);
+  --type-8xl: clamp(6rem, 6rem, 6rem);
+}
+
 @layer base {
   * {
     @apply border-border;
