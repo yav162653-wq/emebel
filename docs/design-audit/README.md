@@ -74,33 +74,37 @@ Both hosts returned HTTP 200 for all 11 top-level routes in the capture run, but
 
 ## Homepage follow-up
 
-A controlled homepage comparison captured production and staging for 3 locales
-and 8 widths (320, 375, 600, 768, 1024, 1200, 1440, 1920), at 900 CSS-pixel
-height and device scale factor 1.25. Production was read-only. A browser-only
-CSS probe on staging aligned the hero typography, 24px gutters, and CTA sizing;
-it did not modify staging source or deploy anything.
+PR #88 (`6f9b90c4a70dfb2240e7df288197305c8b42c6d4`) is merged and deployed to
+staging by workflow `49183624067`; the workflow verified that exact live SHA
+and passed its smoke checks. Production was read-only.
 
-For the probe, changed-pixel rates at widths 600–1920 ranged from 0.14–0.44%
-for EN, 0.22–0.69% for RU, and 0.23–0.73% for UZ. At 320 and 375px, EN was
-1.94–2.22% and UZ was 2.16–2.26%. RU remained 18.86–20.49% because its
-localized brand-line content differs and shifts the centered hero stack; this
-is content drift and was not corrected with CSS. These are probe comparisons,
-not post-deployment visual-regression results, and none demonstrates 0px
-parity.
+After deployment, 24 homepage pairs were captured: EN/RU/UZ at 320, 375, 600,
+768, 1024, 1200, 1440, and 1920 CSS pixels (900px height, DPR 1.25). The
+strict full-viewport changed-pixel rates were:
 
-A local-only homepage source adjustment is now on branch
-`fix/landing-hero-production-parity`: hero-scoped typography tokens, the
-production 60px/96px title sizes and 768px transition, 24px gutters, and
-measured CTA dimensions. TypeScript, lint, build, and the responsive-CSS audit
-pass. It has not been pushed or deployed; the screenshots above were captured
-before this source change and must not be presented as validation of a staging
-deployment.
+| Locale | 320 | 375 | 600 | 768 | 1024 | 1200 | 1440 | 1920 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| EN | 12.9831% | 11.2879% | 5.0527% | 4.4419% | 3.3239% | 2.8389% | 2.3269% | 1.8087% |
+| RU | 29.8931% | 28.4462% | 5.5198% | 4.6080% | 3.7146% | 3.1712% | 2.5899% | 1.9821% |
+| UZ | 11.6649% | 11.3065% | 5.3830% | 4.6524% | 3.5384% | 3.0224% | 2.4781% | 1.9213% |
+
+This is not 0px parity. A live DOM comparison isolated these homepage CSS
+differences: the brand line was 18px high in staging versus 16px in production;
+staging hero buttons lacked production's 40px horizontal padding; and the
+staging primary CTA applied both a flex gap and an icon margin. The follow-up
+source change on `fix/homepage-postdeploy-parity` aligns those properties.
+
+There is also content drift that must not be hidden with CSS: production keeps
+the English brand line in RU and UZ, while staging localizes it. This changes
+the hero's wrapping and vertical position, especially on narrow screens.
+Post-fix staging screenshots and pixel comparison are still required; no
+parity claim is made until those are captured and measured.
 
 ## Prioritized fix plan
 
-PR #87's desktop auth-panel adjustment is merged but has not been verified on
-the live staging revision. The remaining items need resolution before a
-meaningful 0-pixel comparison:
+The homepage is deployed, but the follow-up adjustment still needs review,
+merge, and a staging deployment. Remaining pages need comparable data and route
+state before a meaningful CSS comparison:
 
 1. **Make the audit data comparable:** align catalog fixtures and product IDs across environments; then recapture shop and product routes.
 2. **Resolve media safely:** migrate staging product images to the approved staging media origin or another approved host. Do not add `sofmebel.uz` to CSP as a shortcut.
@@ -108,9 +112,11 @@ meaningful 0-pixel comparison:
 4. **Re-run visual comparison:** once content and route state are stable, fix evidenced layout differences in staging, prioritizing header/navigation, forms, cards, and footer. Production remains frozen.
 5. **Validate each proposed fix:** recapture matching screenshots and compare element/layout regions; whole-page pixel equality is not meaningful while data or asset availability differs.
 
-## Not started
+## Remaining work
 
-- PR #87 was squash-merged as `dade75ef1aeb76dbc6f9792cf588dd0a59b8f696`. The live staging revision has not been verified against that merge.
-- The homepage adjustment is local-only and not deployed. The only live staging change recorded here remains the temporary CSP environment setting.
-- PR #85 merged the admin site-settings UI and write API to `main`; the live staging revision has not been redeployed to that commit.
-- No “Not configured” warning component. It remains a documented proposal; see [`../design-additions.md`](../design-additions.md).
+- The residual homepage CSS adjustment is local-only; it has not been pushed,
+  reviewed, or deployed. Re-capture all 24 homepage pairs after staging deploy.
+- Shop, product, account, and admin comparisons remain blocked on equivalent
+  catalog data, assets, and approved route/auth state.
+- No “Not configured” warning component. It remains a documented proposal; see
+  [`../design-additions.md`](../design-additions.md).
