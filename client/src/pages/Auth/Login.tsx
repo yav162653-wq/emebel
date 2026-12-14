@@ -160,14 +160,14 @@ export default function Login() {
                       name="password"
                       render={({ field }) => (
                         <FormItem>
-                          <div className="flex items-center justify-between">
+                          <div className="auth-password-label-row flex items-center justify-between">
                             <FormLabel className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                               {t("auth.password")}
                             </FormLabel>
                             <button
                               type="button"
                               onClick={() => setShowMagicLink((value) => !value)}
-                              className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+                              className="auth-forgot-password text-xs text-muted-foreground hover:text-foreground transition-colors"
                             >
                               {showMagicLink ? t("auth.usePassword") : t("auth.forgotPassword")}
                             </button>

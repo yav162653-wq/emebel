@@ -44,27 +44,30 @@ The route-level labels are attached to every matching locale/viewport row in
 the CSV, so the 260 differing pairs are individually addressable. The
 categories overlap in the mixed cases. The definite visual CSS candidates are
 the home hero, login/register form layout, shop header/navigation, and admin
-overview. PR #87 (`dade75e`) is merged and deployed; it set the desktop login
-and registration branding panels to 75vh, which differed from production's
-full-height panels. A local, uncommitted auth-parity change removes that
-75vh sizing and adds auth-scoped typography, header, and button sizing rules.
-It has passed TypeScript, lint, focused auth tests, the responsive CSS audit,
-and the production build, but has not been deployed to staging.
+overview. PR #87 (`dade75e`) set the desktop login and registration branding
+panels to 75vh, which differed from production's full-height panels. PR #92
+(`1fb2894`) removed that sizing and added auth-scoped typography, header, and
+button rules. Its staging deployment is run `49344138126`; the run verified
+live SHA `1fb28944ee0abf5a9584c3bbaed2dde075742dde` and passed health,
+readiness, catalog, login, session, and logout smoke checks.
 
-Fresh production/staging DOM measurements at matched viewports confirm the
-auth drift. At 1440×1000, both staging branding panels are 750px high versus
-1000px in production; headings are 48px/72px versus 36px/40px. Login submit
-buttons are 47px versus 56px, and registration submit buttons are 44px versus
-56px. At 375×812, login topbars are 68px versus 84px and registration
-topbars are 113px versus 88px; staging headings remain larger and submit
-buttons shorter on both routes. The 75vh panel sizing directly traces to
-PR #87; typography and interactive sizing differences are in shared responsive
-styles and auth layout rules. These are geometry measurements, not a
-pixel-by-pixel screenshot diff. Do not claim 0-pixel parity until a staging
-deployment and matched screenshot comparison verify it. Telegram login and
-registration copyright remain separately documented differences; comparable
-data and route state are still required before addressing the other page
-candidates.
+Matched production/staging DOM measurements after deployment confirm the
+branding panels, headings, submit buttons, and mobile topbars now match at
+1440×1000 and 375×812. A residual vertical-flow difference remains:
+staging's login card is 28px taller because its 44px “Forgot password” target
+expands the label row; staging's registration card is 56px taller because its
+two legal links each occupy a separate 44px row. This shifts login headings
+14px up and submit buttons 14px down; registration headings and buttons are
+shifted 28px up. A temporary staging-browser CSS prototype restores the
+production text and form geometry while retaining 44px effective hit targets:
+the forgot-password target occupies the inter-field gap, and legal-link hit
+areas extend via pseudo-elements without changing inline text flow. The
+follow-up implementation passes TypeScript, lint, focused auth tests, the
+responsive CSS audit, and the production build. Full Playwright E2E has not
+run because the local Docker engine is unavailable. The change is not deployed;
+do not claim whole-page 0-pixel parity until it is reviewed, deployed, and
+verified with matched screenshots. Telegram login and registration copyright
+remain separately documented content differences.
 
 The staging CSP exception was applied after these captures. A browser check
 loaded the actual `sofmebel.uz` image (1280px natural width) with no CSP

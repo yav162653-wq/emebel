@@ -98,11 +98,38 @@ test("public routes have no overflow and keep 44px touch targets across breakpoi
         const targets = Array.from(document.querySelectorAll<HTMLElement>(
           "button,a,input,select,textarea,[role='button']",
         ));
+        const initialScrollY = window.scrollY;
         const undersized = targets.flatMap((element) => {
           const style = window.getComputedStyle(element);
           if (style.display === "none" || style.visibility === "hidden") return [];
           if (element.offsetWidth === 0 && element.offsetHeight === 0) return [];
           if (element.offsetWidth >= 44 && element.offsetHeight >= 44) return [];
+          if (element.classList.contains("auth-inline-hit-target")) {
+            element.scrollIntoView({
+              block: "center",
+              inline: "nearest",
+              behavior: "instant",
+            });
+            const hitTarget = window.getComputedStyle(element, "::before");
+            const hitTargetWidth = Number.parseFloat(hitTarget.width);
+            const hitTargetHeight = Number.parseFloat(hitTarget.height);
+            const hitTargetCenterX = element.offsetLeft - window.scrollX + hitTargetWidth / 2;
+            const hitTargetCenterY = element.offsetTop - window.scrollY
+              + Number.parseFloat(hitTarget.top);
+            const hitTargetElement = window.document.elementFromPoint(
+              hitTargetCenterX,
+              hitTargetCenterY,
+            );
+            if (
+              hitTarget.content !== "none"
+              && hitTarget.pointerEvents !== "none"
+              && hitTargetWidth >= 44
+              && hitTargetHeight >= 44
+              && (hitTargetElement === element || element.contains(hitTargetElement))
+            ) {
+              return [];
+            }
+          }
           return [{
             tag: element.tagName.toLowerCase(),
             testId: element.getAttribute("data-testid"),
@@ -111,6 +138,7 @@ test("public routes have no overflow and keep 44px touch targets across breakpoi
             height: element.offsetHeight,
           }];
         });
+        window.scrollTo(0, initialScrollY);
 
         return {
           overflow: document.body.scrollWidth > window.innerWidth,
