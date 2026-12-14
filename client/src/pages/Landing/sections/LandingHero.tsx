@@ -48,7 +48,7 @@ export function LandingHero() {
           initial={{ opacity: 0, letterSpacing: "0.5em" }}
           animate={{ opacity: 1, letterSpacing: "0.3em" }}
           transition={{ duration: 1.2, delay: 0.2 }}
-          className="text-xs font-mono uppercase text-white/50 mb-8 tracking-[0.3em]"
+          className="text-xs font-mono uppercase text-white/50 mb-8 tracking-[0.3em] leading-4"
         >
           {t("landing.brandSince")}
         </motion.p>
@@ -78,14 +78,14 @@ export function LandingHero() {
           <Link href="/register">
             <PremiumButton
               size="lg"
-              className="bg-white text-black hover:bg-white/90 shadow-2xl shadow-black/30 !min-h-[56px] min-[600px]:!px-9"
+              className="bg-white text-black hover:bg-white/90 shadow-2xl shadow-black/30 !min-h-[56px] !px-10"
               data-testid="button-hero-shop"
             >
-              {t("landing.exploreCollection")} <ArrowRight className="ml-2 h-5 w-5" />
+              {t("landing.exploreCollection")} <ArrowRight className="h-5 w-5" />
             </PremiumButton>
           </Link>
           <Link href="/login">
-            <PremiumButton size="lg" variant="ghost" className="text-white border-white/30 hover:bg-white/10 !min-h-[56px] min-[600px]:!px-9">
+            <PremiumButton size="lg" variant="ghost" className="text-white border-white/30 hover:bg-white/10 !min-h-[56px] !px-10">
               {t("landing.signIn")}
             </PremiumButton>
           </Link>
