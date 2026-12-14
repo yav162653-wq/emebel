@@ -194,7 +194,7 @@ test("shared containers match the configured max width and responsive horizontal
   }
 });
 
-test("product cards use a two-column square-image grid at 320px and clamp titles", async ({ page }) => {
+test("product cards use a one-column 4:5 image grid at 320px and clamp titles", async ({ page }) => {
   test.setTimeout(30_000);
   const suffix = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
   const password = "Enterprise!123";
@@ -255,8 +255,8 @@ test("product cards use a two-column square-image grid at 320px and clamp titles
   });
 
   expect(productLayout).not.toBeNull();
-  expect(productLayout?.columns).toBe(2);
-  expect(productLayout?.imageRatio).toBe("1 / 1");
+  expect(productLayout?.columns).toBe(1);
+  expect(productLayout?.imageRatio).toBe("4 / 5");
   expect(productLayout?.imageObjectFit).toBe("cover");
   expect(
     productLayout?.overflow,
@@ -281,6 +281,39 @@ test("shop header labels do not wrap or overlap in English, Uzbek, or Russian", 
   await page.getByTestId("input-confirm-password").fill(password);
   await page.getByTestId("button-submit-register").click();
   await expect(page).toHaveURL(/\/shop$/);
+
+  const desktopHeader = await page.getByTestId("nav-logo").evaluate((logo) => {
+    const header = logo.closest<HTMLElement>(".hero-header__inner");
+    const style = window.getComputedStyle(logo);
+    return {
+      fontSize: style.fontSize,
+      lineHeight: style.lineHeight,
+      minHeight: style.minHeight,
+      horizontalPadding: header ? window.getComputedStyle(header).paddingInlineStart : null,
+    };
+  });
+  expect(desktopHeader).toEqual({
+    fontSize: "24px",
+    lineHeight: "32px",
+    minHeight: "44px",
+    horizontalPadding: "80px",
+  });
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  const mobileHeader = await page.getByTestId("nav-logo").evaluate((logo) => {
+    const header = logo.closest<HTMLElement>(".hero-header__inner");
+    const menu = logo.ownerDocument.querySelector<HTMLElement>('[data-testid="button-mobile-menu"]');
+    return {
+      logoLeft: logo.getBoundingClientRect().left,
+      menuHeight: menu?.getBoundingClientRect().height ?? null,
+      horizontalPadding: header ? window.getComputedStyle(header).paddingInlineStart : null,
+    };
+  });
+  expect(mobileHeader).toEqual({
+    logoLeft: 64,
+    menuHeight: 44,
+    horizontalPadding: "24px",
+  });
 
   const widths = [320, 375, 600, 768, 1024, 1200, 1440];
   for (const locale of ["en", "uz", "ru"] as const) {

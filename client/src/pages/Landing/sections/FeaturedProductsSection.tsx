@@ -50,7 +50,7 @@ export function FeaturedProductsSection() {
           </motion.div>
         </div>
 
-        <div className="product-grid grid grid-cols-2 gap-2 md:gap-4 xl:grid-cols-4">
+        <div className="product-grid grid grid-cols-2 gap-6 md:gap-8 lg:grid-cols-4">
           {productsLoading
             ? Array.from({ length: 4 }).map((_, i) => (
                 <div key={i} className="space-y-3">
@@ -70,8 +70,8 @@ export function FeaturedProductsSection() {
                   transition={{ delay: i * 0.12, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
                   className="group cursor-pointer"
                 >
-                  <Link href="/register">
-                    <div className="product-card__image relative aspect-square overflow-hidden rounded-sm bg-secondary/20 mb-4">
+                  <Link href="/register" className="block w-full">
+                    <div className="product-card__image relative aspect-[3/4] overflow-hidden rounded-sm bg-secondary/20 mb-4">
                       {item.image && (
                         <img
                           src={item.image}
