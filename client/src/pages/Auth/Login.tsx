@@ -50,9 +50,9 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen grid lg:grid-cols-2">
+    <div className="auth-page min-h-screen grid lg:grid-cols-2" data-auth-page="login">
       {/* Left — Branding Panel */}
-      <div className="hidden lg:flex lg:h-[75vh] flex-col justify-between p-12 bg-primary text-primary-foreground relative overflow-hidden">
+      <div className="hidden lg:flex flex-col justify-between p-12 bg-primary text-primary-foreground relative overflow-hidden">
         <div className="absolute inset-0">
           <img
             src="https://images.unsplash.com/photo-1618220179428-22790b461013?auto=format&fit=crop&q=80&w=1200"
@@ -62,7 +62,7 @@ export default function Login() {
           <div className="absolute inset-0 bg-gradient-to-br from-primary/90 to-primary/60" />
         </div>
         <div className="relative z-10">
-          <Link href="/" className="inline-flex min-h-11 min-w-11 items-center">
+          <Link href="/" className="auth-brand">
             <span className="font-display text-3xl font-bold tracking-tighter cursor-pointer"><StoreBrandName /></span>
           </Link>
         </div>
@@ -87,24 +87,24 @@ export default function Login() {
       {/* Right — Form Panel */}
       <div className="flex flex-col min-h-screen bg-background">
         {/* Top Bar */}
-        <div className="flex items-center justify-between gap-2 p-3 sm:p-6 flex-wrap">
-          <Link href="/" className="lg:hidden inline-flex min-h-11 min-w-11 items-center">
+        <div className="auth-topbar flex items-center justify-between p-6">
+          <Link href="/" className="lg:hidden auth-brand">
             <span className="font-display text-xl font-bold tracking-tighter"><StoreBrandName /></span>
           </Link>
-          <div className="lg:ml-auto flex items-center gap-2 ml-auto">
+          <div className="lg:ml-auto flex items-center gap-2">
             <LanguageSwitcher />
             <button
               onClick={toggleTheme}
               data-testid="button-theme-toggle"
               aria-label={theme === "dark" ? t("common.switchToLightTheme") : t("common.switchToDarkTheme")}
               type="button"
-              className="min-h-11 min-w-11 p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
+              className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
             >
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
             <span className="text-sm text-muted-foreground">
               {t("auth.noAccount")}{" "}
-              <Link href="/register" className="inline-flex min-h-11 min-w-11 items-center font-semibold text-foreground hover:text-accent transition-colors">
+              <Link href="/register" className="font-semibold text-foreground hover:text-accent transition-colors">
                 {t("auth.signUp")}
               </Link>
             </span>
@@ -117,7 +117,7 @@ export default function Login() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
-            className="w-full max-w-sm space-y-8"
+            className="auth-login-content relative w-full max-w-sm space-y-8"
           >
             <div className="space-y-2">
               <h1 className="font-display text-4xl font-bold text-foreground">{t("auth.welcomeBack")}</h1>
@@ -213,7 +213,7 @@ export default function Login() {
                   type="button"
                   onClick={() => setShowTelegramOtp(true)}
                   aria-expanded={showTelegramOtp}
-                  className="w-full text-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                  className="auth-page__addition w-full text-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                 >
                   {t("auth.telegramLogin")}
                 </button>

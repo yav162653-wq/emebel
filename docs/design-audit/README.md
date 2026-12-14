@@ -44,13 +44,27 @@ The route-level labels are attached to every matching locale/viewport row in
 the CSV, so the 260 differing pairs are individually addressable. The
 categories overlap in the mixed cases. The definite visual CSS candidates are
 the home hero, login/register form layout, shop header/navigation, and admin
-overview. A local-only CSS/layout change now sets the desktop login and
-registration branding panels to 75vh;
-temporary screenshot comparisons showed improvement at login/1024px and
-register/1920px. Copy, imagery, Telegram login, and mobile layouts are
-unchanged. This is not deployed to staging, and comparable data and route
-state are still required before claiming design parity or addressing the
-other candidates.
+overview. PR #87 (`dade75e`) is merged and deployed; it set the desktop login
+and registration branding panels to 75vh, which differed from production's
+full-height panels. A local, uncommitted auth-parity change removes that
+75vh sizing and adds auth-scoped typography, header, and button sizing rules.
+It has passed TypeScript, lint, focused auth tests, the responsive CSS audit,
+and the production build, but has not been deployed to staging.
+
+Fresh production/staging DOM measurements at matched viewports confirm the
+auth drift. At 1440×1000, both staging branding panels are 750px high versus
+1000px in production; headings are 48px/72px versus 36px/40px. Login submit
+buttons are 47px versus 56px, and registration submit buttons are 44px versus
+56px. At 375×812, login topbars are 68px versus 84px and registration
+topbars are 113px versus 88px; staging headings remain larger and submit
+buttons shorter on both routes. The 75vh panel sizing directly traces to
+PR #87; typography and interactive sizing differences are in shared responsive
+styles and auth layout rules. These are geometry measurements, not a
+pixel-by-pixel screenshot diff. Do not claim 0-pixel parity until a staging
+deployment and matched screenshot comparison verify it. Telegram login and
+registration copyright remain separately documented differences; comparable
+data and route state are still required before addressing the other page
+candidates.
 
 The staging CSP exception was applied after these captures. A browser check
 loaded the actual `sofmebel.uz` image (1280px natural width) with no CSP
