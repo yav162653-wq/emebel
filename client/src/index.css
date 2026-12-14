@@ -386,6 +386,20 @@ textarea,
   height: 32px;
 }
 
+@media (max-width: 839px) {
+  .auth-page .auth-topbar-actions > span {
+    font-size: clamp(0.75rem, calc(0.7rem + 0.3vw), 0.8125rem);
+    line-height: 1.25rem;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 374px) {
+  .auth-page .auth-topbar-prompt {
+    display: none;
+  }
+}
+
 .auth-page[data-auth-page="register"] .auth-topbar {
   height: 88px;
 }

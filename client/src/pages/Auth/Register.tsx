@@ -94,7 +94,7 @@ export default function Register() {
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
             <span className="text-sm text-muted-foreground">
-              {t("auth.haveAccount")}{" "}
+              <span className="auth-topbar-prompt">{t("auth.haveAccount")}{" "}</span>
               <Link href="/login" className="auth-inline-hit-target font-semibold text-foreground hover:text-accent transition-colors">
                 {t("auth.signIn")}
               </Link>

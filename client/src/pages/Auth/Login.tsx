@@ -103,7 +103,7 @@ export default function Login() {
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
             <span className="text-sm text-muted-foreground">
-              {t("auth.noAccount")}{" "}
+              <span className="auth-topbar-prompt">{t("auth.noAccount")}{" "}</span>
               <Link href="/register" className="auth-inline-hit-target font-semibold text-foreground hover:text-accent transition-colors">
                 {t("auth.signUp")}
               </Link>
