@@ -41,7 +41,7 @@ export function LandingHero() {
       </motion.div>
 
       <motion.div
-        className="relative z-20 max-w-5xl mx-auto px-6 text-center text-white"
+        className="relative z-20 w-full min-w-0 max-w-5xl mx-auto px-6 text-center text-white"
         style={{ y: heroY }}
       >
         <motion.p
@@ -75,7 +75,7 @@ export function LandingHero() {
           transition={{ duration: 0.6, delay: 1.1 }}
           className="flex gap-4 justify-center flex-wrap"
         >
-          <Link href="/register">
+          <Link href="/register" className="!min-w-0 max-w-full">
             <PremiumButton
               size="lg"
               className="bg-white text-black hover:bg-white/90 shadow-2xl shadow-black/30 !min-h-[56px] !px-10"
@@ -84,7 +84,7 @@ export function LandingHero() {
               {t("landing.exploreCollection")} <ArrowRight className="h-5 w-5" />
             </PremiumButton>
           </Link>
-          <Link href="/login">
+          <Link href="/login" className="!min-w-0 max-w-full">
             <PremiumButton size="lg" variant="ghost" className="text-white border-white/30 hover:bg-white/10 !min-h-[56px] !px-10">
               {t("landing.signIn")}
             </PremiumButton>
