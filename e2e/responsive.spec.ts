@@ -98,12 +98,14 @@ test("public routes have no overflow and keep 44px touch targets across breakpoi
         const targets = Array.from(document.querySelectorAll<HTMLElement>(
           "button,a,input,select,textarea,[role='button']",
         ));
+        const initialScrollY = window.scrollY;
         const undersized = targets.flatMap((element) => {
           const style = window.getComputedStyle(element);
           if (style.display === "none" || style.visibility === "hidden") return [];
           if (element.offsetWidth === 0 && element.offsetHeight === 0) return [];
           if (element.offsetWidth >= 44 && element.offsetHeight >= 44) return [];
           if (element.classList.contains("auth-inline-hit-target")) {
+            element.scrollIntoView({ block: "center", inline: "nearest" });
             const hitTarget = window.getComputedStyle(element, "::before");
             const hitTargetWidth = Number.parseFloat(hitTarget.width);
             const hitTargetHeight = Number.parseFloat(hitTarget.height);
@@ -132,6 +134,7 @@ test("public routes have no overflow and keep 44px touch targets across breakpoi
             height: element.offsetHeight,
           }];
         });
+        window.scrollTo(0, initialScrollY);
 
         return {
           overflow: document.body.scrollWidth > window.innerWidth,
