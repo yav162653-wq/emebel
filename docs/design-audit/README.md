@@ -74,37 +74,43 @@ Both hosts returned HTTP 200 for all 11 top-level routes in the capture run, but
 
 ## Homepage follow-up
 
-PR #88 (`6f9b90c4a70dfb2240e7df288197305c8b42c6d4`) is merged and deployed to
-staging by workflow `49183624067`; the workflow verified that exact live SHA
-and passed its smoke checks. Production was read-only.
+PR #88 (`6f9b90c4a70dfb2240e7df288197305c8b42c6d4`) and the first measured
+hero follow-up, PR #89 (`ac5fa6116e8dcfc90d14baf564b4305aa67b03a1`), are merged.
+Staging deployment workflow `49187324207` verified PR #89's exact live SHA and
+passed health, readiness, catalog, login, session, and logout smoke checks.
+Production was read-only.
 
-After deployment, 24 homepage pairs were captured: EN/RU/UZ at 320, 375, 600,
-768, 1024, 1200, 1440, and 1920 CSS pixels (900px height, DPR 1.25). The
-strict full-viewport changed-pixel rates were:
+After PR #89's deployment, 24 homepage pairs were captured: EN/RU/UZ at 320,
+375, 600, 768, 1024, 1200, 1440, and 1920 CSS pixels (900px height, DPR 1.25).
+All 48 pages returned HTTP 200; the hero image loaded and no request failures
+were recorded. Strict full-viewport changed-pixel rates were:
 
 | Locale | 320 | 375 | 600 | 768 | 1024 | 1200 | 1440 | 1920 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| EN | 12.9831% | 11.2879% | 5.0527% | 4.4419% | 3.3239% | 2.8389% | 2.3269% | 1.8087% |
-| RU | 29.8931% | 28.4462% | 5.5198% | 4.6080% | 3.7146% | 3.1712% | 2.5899% | 1.9821% |
-| UZ | 11.6649% | 11.3065% | 5.3830% | 4.6524% | 3.5384% | 3.0224% | 2.4781% | 1.9213% |
+| EN | 23.2589% | 1.2990% | 0.4683% | 0.3657% | 0.2744% | 0.2341% | 0.1951% | 0.1464% |
+| RU | 0.9920% | 1.3076% | 0.8132% | 0.6352% | 0.4765% | 0.4065% | 0.3388% | 0.2541% |
+| UZ | 1.0191% | 1.4277% | 0.8604% | 0.6722% | 0.5042% | 0.4303% | 0.3585% | 0.2690% |
 
-This is not 0px parity. A live DOM comparison isolated these homepage CSS
-differences: the brand line was 18px high in staging versus 16px in production;
-staging hero buttons lacked production's 40px horizontal padding; and the
-staging primary CTA applied both a flex gap and an icon margin. The follow-up
-source change on `fix/homepage-postdeploy-parity` aligns those properties.
+This is not 0px parity. PR #89 aligned the brand line-height (16px), the
+buttons' 40px horizontal padding, and the primary CTA's duplicate icon gap.
+The recapture then exposed a 320px layout regression: the staging hero content
+wrapper expanded to 333.53px (with 285.53px of content) instead of staying
+within the 320px viewport (272px of content). This explains the large EN
+320px diff. The current follow-up constrains that wrapper and its links; staging
+must be recaptured after it is reviewed, merged, and deployed.
 
 There is also content drift that must not be hidden with CSS: production keeps
 the English brand line in RU and UZ, while staging localizes it. This changes
 the hero's wrapping and vertical position, especially on narrow screens.
-Post-fix staging screenshots and pixel comparison are still required; no
-parity claim is made until those are captured and measured.
+No 0px parity claim is made until post-fix screenshots are captured and
+measured. The capture manifest and screenshots are retained in the session
+evidence folder `homepage-parity-postdeploy-fix-20261214`.
 
 ## Prioritized fix plan
 
-The homepage is deployed, but the follow-up adjustment still needs review,
-merge, and a staging deployment. Remaining pages need comparable data and route
-state before a meaningful CSS comparison:
+The hero typography/CTA correction is deployed; its 320px container constraint
+still needs review, merge, and a staging deployment. Remaining pages need
+comparable data and route state before a meaningful CSS comparison:
 
 1. **Make the audit data comparable:** align catalog fixtures and product IDs across environments; then recapture shop and product routes.
 2. **Resolve media safely:** migrate staging product images to the approved staging media origin or another approved host. Do not add `sofmebel.uz` to CSP as a shortcut.
@@ -114,7 +120,7 @@ state before a meaningful CSS comparison:
 
 ## Remaining work
 
-- The residual homepage CSS adjustment is local-only; it has not been pushed,
+- The 320px homepage constraint is local-only; it has not been pushed,
   reviewed, or deployed. Re-capture all 24 homepage pairs after staging deploy.
 - Shop, product, account, and admin comparisons remain blocked on equivalent
   catalog data, assets, and approved route/auth state.
