@@ -51,22 +51,23 @@ button rules. Its staging deployment is run `49344138126`; the run verified
 live SHA `1fb28944ee0abf5a9584c3bbaed2dde075742dde` and passed health,
 readiness, catalog, login, session, and logout smoke checks.
 
-Matched production/staging DOM measurements after deployment confirm the
-branding panels, headings, submit buttons, and mobile topbars now match at
-1440×1000 and 375×812. A residual vertical-flow difference remains:
-staging's login card is 28px taller because its 44px “Forgot password” target
-expands the label row; staging's registration card is 56px taller because its
-two legal links each occupy a separate 44px row. This shifts login headings
-14px up and submit buttons 14px down; registration headings and buttons are
-shifted 28px up. A temporary staging-browser CSS prototype restores the
-production text and form geometry while retaining 44px effective hit targets:
-the forgot-password target occupies the inter-field gap, and legal-link hit
-areas extend via pseudo-elements without changing inline text flow. The
-follow-up implementation passes TypeScript, lint, focused auth tests, the
-responsive CSS audit, and the production build. Full Playwright E2E has not
-run because the local Docker engine is unavailable. The change is not deployed;
-do not claim whole-page 0-pixel parity until it is reviewed, deployed, and
-verified with matched screenshots. Telegram login and registration copyright
+After PR #93, the 44px global minimum still enlarged the mobile login/register
+topbar controls, changing the account-action group layout. The follow-up
+`fix/auth-topbar-visual-target-parity` keeps compact control dimensions and
+uses 44px pseudo-element hit areas; it is local and not deployed yet. Production
+remains read-only, and visual parity must be rechecked after staging deployment.
+
+Post-PR #93 measurements confirm login/register form geometry matches
+production at 1440×1000 and 375×812, including headings, fields, submit
+buttons, and legal text. The overall topbar heights also match (84px login,
+88px registration). At 375px, however, production's topbar controls are
+32–36px high and the account-action group is 36–40px high; staging's global
+44px minimum makes the controls 44px and the group 64px high. This is the
+remaining layout issue addressed by the local follow-up above. TypeScript,
+lint, the responsive CSS audit, localization tests, and production build pass.
+The isolated Playwright suite could not start because Docker Desktop's engine
+is unavailable; the follow-up is not deployed or visually verified. Do not
+claim whole-page 0-pixel parity. Telegram login and registration copyright
 remain separately documented content differences.
 
 The staging CSP exception was applied after these captures. A browser check

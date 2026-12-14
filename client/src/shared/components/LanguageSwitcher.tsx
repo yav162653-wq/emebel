@@ -26,7 +26,7 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
           size={compact ? "icon" : "sm"}
           data-testid="button-language-switcher"
           aria-label={`${current.code} - ${t("common.changeLanguage")}`}
-          className="gap-1.5"
+          className="auth-hit-target gap-1.5"
         >
           <Globe className="h-4 w-4" />
           {!compact && (

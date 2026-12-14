@@ -357,6 +357,33 @@ textarea,
   height: 84px;
 }
 
+.auth-page .auth-topbar-actions > .auth-hit-target {
+  position: relative;
+  min-height: 32px !important;
+  min-width: 32px !important;
+}
+
+.auth-page .auth-topbar-actions > button.auth-hit-target::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  content: "";
+  pointer-events: auto;
+  transform: translate(-50%, -50%);
+}
+
+.auth-page .auth-topbar-actions > .btn[data-testid="button-language-switcher"] {
+  min-height: 36px !important;
+  overflow: visible;
+}
+
+.auth-page .auth-topbar-actions > button[data-testid="button-theme-toggle"] {
+  width: 32px;
+  height: 32px;
+}
+
 .auth-page[data-auth-page="register"] .auth-topbar {
   height: 88px;
 }
