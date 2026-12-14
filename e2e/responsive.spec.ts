@@ -98,13 +98,29 @@ test("public routes have no overflow and keep 44px touch targets across breakpoi
         const targets = Array.from(document.querySelectorAll<HTMLElement>(
           "button,a,input,select,textarea,[role='button']",
         ));
+        const authActions = document.querySelector(".auth-topbar-actions");
+        const authControls = Array.from(document.querySelectorAll<HTMLElement>(
+          ".auth-topbar-actions .auth-hit-target",
+        )).map((element) => {
+          const rect = element.getBoundingClientRect();
+          const hitTarget = window.getComputedStyle(element, "::before");
+          return {
+            testId: element.getAttribute("data-testid"),
+            height: rect.height,
+            hitWidth: Number.parseFloat(hitTarget.width),
+            hitHeight: Number.parseFloat(hitTarget.height),
+          };
+        });
         const initialScrollY = window.scrollY;
         const undersized = targets.flatMap((element) => {
           const style = window.getComputedStyle(element);
           if (style.display === "none" || style.visibility === "hidden") return [];
           if (element.offsetWidth === 0 && element.offsetHeight === 0) return [];
           if (element.offsetWidth >= 44 && element.offsetHeight >= 44) return [];
-          if (element.classList.contains("auth-inline-hit-target")) {
+          if (
+            element.classList.contains("auth-inline-hit-target")
+            || element.classList.contains("auth-hit-target")
+          ) {
             element.scrollIntoView({
               block: "center",
               inline: "nearest",
@@ -113,9 +129,14 @@ test("public routes have no overflow and keep 44px touch targets across breakpoi
             const hitTarget = window.getComputedStyle(element, "::before");
             const hitTargetWidth = Number.parseFloat(hitTarget.width);
             const hitTargetHeight = Number.parseFloat(hitTarget.height);
-            const hitTargetCenterX = element.offsetLeft - window.scrollX + hitTargetWidth / 2;
-            const hitTargetCenterY = element.offsetTop - window.scrollY
-              + Number.parseFloat(hitTarget.top);
+            const rect = element.getBoundingClientRect();
+            const isInlineHitTarget = element.classList.contains("auth-inline-hit-target");
+            const hitTargetCenterX = isInlineHitTarget
+              ? element.offsetLeft - window.scrollX + hitTargetWidth / 2
+              : rect.left + rect.width / 2;
+            const hitTargetCenterY = isInlineHitTarget
+              ? element.offsetTop - window.scrollY + Number.parseFloat(hitTarget.top)
+              : rect.top + rect.height / 2;
             const hitTargetElement = window.document.elementFromPoint(
               hitTargetCenterX,
               hitTargetCenterY,
@@ -143,6 +164,8 @@ test("public routes have no overflow and keep 44px touch targets across breakpoi
         return {
           overflow: document.body.scrollWidth > window.innerWidth,
           undersized,
+          authActionHeight: authActions?.getBoundingClientRect().height ?? null,
+          authControls,
         };
       });
 
@@ -151,6 +174,23 @@ test("public routes have no overflow and keep 44px touch targets across breakpoi
         layout.undersized.length,
         `${route} has undersized targets at ${width}px: ${JSON.stringify(layout.undersized)}`,
       ).toBe(0);
+      if (route === "/login" || route === "/register") {
+        const languageControl = layout.authControls.find(
+          (control) => control.testId === "button-language-switcher",
+        );
+        const themeControl = layout.authControls.find(
+          (control) => control.testId === "button-theme-toggle",
+        );
+        expect(languageControl?.height, `${route} language control height at ${width}px`).toBeCloseTo(36, 0);
+        expect(themeControl?.height, `${route} theme control height at ${width}px`).toBeCloseTo(32, 0);
+        for (const control of [languageControl, themeControl]) {
+          expect(control?.hitWidth, `${route} ${control?.testId} hit width at ${width}px`).toBeGreaterThanOrEqual(44);
+          expect(control?.hitHeight, `${route} ${control?.testId} hit height at ${width}px`).toBeGreaterThanOrEqual(44);
+        }
+        if (width === 375) {
+          expect(layout.authActionHeight, `${route} action group height at 375px`).toBeCloseTo(36, 0);
+        }
+      }
       routeChecks.set(width, (routeChecks.get(width) ?? 0) + 1);
     }
   }

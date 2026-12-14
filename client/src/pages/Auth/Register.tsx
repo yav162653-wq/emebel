@@ -82,20 +82,20 @@ export default function Register() {
           <Link href="/" className="lg:hidden auth-brand">
             <span className="font-display text-xl font-bold tracking-tighter"><StoreBrandName /></span>
           </Link>
-          <div className="lg:ml-auto flex items-center gap-2">
+          <div className="auth-topbar-actions lg:ml-auto flex items-center gap-2">
             <LanguageSwitcher />
             <button
               onClick={toggleTheme}
               data-testid="button-theme-toggle"
               aria-label={theme === "dark" ? t("common.switchToLightTheme") : t("common.switchToDarkTheme")}
               type="button"
-              className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
+              className="auth-hit-target p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
             >
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
             <span className="text-sm text-muted-foreground">
-              {t("auth.haveAccount")}{" "}
-              <Link href="/login" className="font-semibold text-foreground hover:text-accent transition-colors">
+              <span className="auth-topbar-prompt">{t("auth.haveAccount")}{" "}</span>
+              <Link href="/login" className="auth-inline-hit-target font-semibold text-foreground hover:text-accent transition-colors">
                 {t("auth.signIn")}
               </Link>
             </span>
