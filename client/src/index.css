@@ -346,3 +346,93 @@ textarea,
   min-height: 44px !important;
   min-width: 44px !important;
 }
+
+.auth-page .auth-brand {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.auth-page .auth-topbar {
+  flex: none;
+  height: 84px;
+}
+
+.auth-page[data-auth-page="register"] .auth-topbar {
+  height: 88px;
+}
+
+.auth-page .text-xs {
+  font-size: clamp(0.75rem, 0.75rem, 0.75rem);
+  line-height: 1rem;
+}
+
+.auth-page .text-sm {
+  font-size: clamp(0.875rem, 0.875rem, 0.875rem);
+  line-height: 1.25rem;
+}
+
+.auth-page .text-base {
+  font-size: clamp(1rem, 1rem, 1rem);
+  line-height: 1.5rem;
+}
+
+.auth-page .text-lg {
+  font-size: clamp(1.125rem, 1.125rem, 1.125rem);
+  line-height: 1.75rem;
+}
+
+.auth-page .text-xl {
+  font-size: clamp(1.25rem, 1.25rem, 1.25rem);
+  line-height: 1.75rem;
+}
+
+.auth-page .text-2xl {
+  font-size: clamp(1.5rem, 1.5rem, 1.5rem);
+  line-height: 2rem;
+}
+
+.auth-page .text-3xl {
+  font-size: clamp(1.875rem, 1.875rem, 1.875rem);
+  line-height: 2.25rem;
+}
+
+.auth-page .text-3xl.leading-snug,
+.auth-page .text-4xl.leading-snug {
+  line-height: 1.375;
+}
+
+.auth-page .text-4xl {
+  font-size: clamp(2.25rem, 2.25rem, 2.25rem);
+  line-height: 2.5rem;
+}
+
+.auth-page .btn[data-testid="button-language-switcher"] {
+  height: 2.25rem;
+  padding: 0 1rem;
+}
+
+.auth-page .btn[data-testid="button-submit-login"],
+.auth-page .btn[data-testid="button-submit-register"] {
+  height: 3.5rem;
+  padding: 0 2.5rem;
+}
+
+.auth-page .auth-login-content > .auth-page__addition {
+  position: absolute;
+  top: calc(100% + 2rem);
+  inset-inline: 0;
+  margin-top: 0;
+}
+
+@media (min-width: 600px) {
+  .auth-page input[class~="md:text-sm"] {
+    font-size: clamp(0.875rem, 0.875rem, 0.875rem);
+    line-height: 1.25rem;
+  }
+}
+
+@media (min-width: 840px) {
+  .auth-page[data-auth-page="register"] .auth-topbar {
+    height: 84px;
+  }
+}
