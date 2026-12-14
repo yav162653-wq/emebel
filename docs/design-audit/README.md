@@ -74,43 +74,49 @@ Both hosts returned HTTP 200 for all 11 top-level routes in the capture run, but
 
 ## Homepage follow-up
 
-PR #88 (`6f9b90c4a70dfb2240e7df288197305c8b42c6d4`) and the first measured
-hero follow-up, PR #89 (`ac5fa6116e8dcfc90d14baf564b4305aa67b03a1`), are merged.
-Staging deployment workflow `49187324207` verified PR #89's exact live SHA and
-passed health, readiness, catalog, login, session, and logout smoke checks.
-Production was read-only.
+PR #88 (`6f9b90c4a70dfb2240e7df288197305c8b42c6d4`), PR #89
+(`ac5fa6116e8dcfc90d14baf564b4305aa67b03a1`), and the mobile constraint fix,
+PR #90 (`b7972c400b2481bd72fb14266f5d7f30677ebfbe`), are merged. Staging
+deployment workflow `49190285791` verified PR #90's exact live SHA and passed
+health, readiness, catalog, login, session, and logout smoke checks. Production
+was read-only.
 
-After PR #89's deployment, 24 homepage pairs were captured: EN/RU/UZ at 320,
+After PR #90's deployment, 24 homepage pairs were captured: EN/RU/UZ at 320,
 375, 600, 768, 1024, 1200, 1440, and 1920 CSS pixels (900px height, DPR 1.25).
 All 48 pages returned HTTP 200; the hero image loaded and no request failures
 were recorded. Strict full-viewport changed-pixel rates were:
 
 | Locale | 320 | 375 | 600 | 768 | 1024 | 1200 | 1440 | 1920 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| EN | 23.2589% | 1.2990% | 0.4683% | 0.3657% | 0.2744% | 0.2341% | 0.1951% | 0.1464% |
-| RU | 0.9920% | 1.3076% | 0.8132% | 0.6352% | 0.4765% | 0.4065% | 0.3388% | 0.2541% |
-| UZ | 1.0191% | 1.4277% | 0.8604% | 0.6722% | 0.5042% | 0.4303% | 0.3585% | 0.2690% |
+| EN | 1.6273% | 1.2990% | 0.4683% | 0.3657% | 0.2744% | 0.2341% | 0.1951% | 0.1464% |
+| RU | 29.7667% | 22.9790% | 0.8132% | 0.6352% | 0.4765% | 0.4065% | 0.3388% | 0.2541% |
+| UZ | 25.1044% | 1.4277% | 0.8604% | 0.6722% | 0.5042% | 0.4303% | 0.3585% | 0.2690% |
 
-This is not 0px parity. PR #89 aligned the brand line-height (16px), the
-buttons' 40px horizontal padding, and the primary CTA's duplicate icon gap.
-The recapture then exposed a 320px layout regression: the staging hero content
-wrapper expanded to 333.53px (with 285.53px of content) instead of staying
-within the 320px viewport (272px of content). This explains the large EN
-320px diff. The current follow-up constrains that wrapper and its links; staging
-must be recaptured after it is reviewed, merged, and deployed.
+This is not 0px parity: zero of 24 pairs matched exactly. Hero geometry
+(brand/title/description/actions and CTA boxes) matched for 21 of 24 pairs.
+The three remaining geometry mismatches are RU/320, RU/375, and UZ/320.
 
-There is also content drift that must not be hidden with CSS: production keeps
-the English brand line in RU and UZ, while staging localizes it. This changes
-the hero's wrapping and vertical position, especially on narrow screens.
-No 0px parity claim is made until post-fix screenshots are captured and
-measured. The capture manifest and screenshots are retained in the session
-evidence folder `homepage-parity-postdeploy-fix-20261214`.
+Production keeps the English brand line in RU and UZ, while staging localizes
+it. On RU/320 and RU/375, the English line and intrinsic content expand
+production's hero wrapper to 404.8px; staging remains constrained to the
+viewport. At UZ/320, production expands to 320.61px while staging remains
+320px. This is content drift coupled to production's mobile overflow behavior.
+Resolving it requires choosing canonical brand copy and mobile behavior; a
+CSS-only change would either conceal different text or reproduce the overflow.
+No further CSS-only parity change is made without that decision.
+
+PR #89 aligned the brand line-height (16px), buttons' 40px horizontal padding,
+and primary CTA icon gap. PR #90 constrained the staging hero and CTA links to
+the viewport, matching production geometry in EN/320 and the other 20
+geometry-matching pairs. The final manifest and screenshots are retained in
+`homepage-parity-final-20261214`.
 
 ## Prioritized fix plan
 
-The hero typography/CTA correction is deployed; its 320px container constraint
-still needs review, merge, and a staging deployment. Remaining pages need
-comparable data and route state before a meaningful CSS comparison:
+The hero typography/CTA correction and 320px viewport constraint are deployed.
+The RU/UZ narrow-screen copy/overflow mismatch needs a content/design decision.
+Remaining pages need comparable data and route state before a meaningful CSS
+comparison:
 
 1. **Make the audit data comparable:** align catalog fixtures and product IDs across environments; then recapture shop and product routes.
 2. **Resolve media safely:** migrate staging product images to the approved staging media origin or another approved host. Do not add `sofmebel.uz` to CSP as a shortcut.
@@ -120,8 +126,8 @@ comparable data and route state before a meaningful CSS comparison:
 
 ## Remaining work
 
-- The 320px homepage constraint is local-only; it has not been pushed,
-  reviewed, or deployed. Re-capture all 24 homepage pairs after staging deploy.
+- No further homepage CSS-only work is pending until the RU/UZ brand copy and
+  mobile overflow behavior are resolved.
 - Shop, product, account, and admin comparisons remain blocked on equivalent
   catalog data, assets, and approved route/auth state.
 - No “Not configured” warning component. It remains a documented proposal; see
