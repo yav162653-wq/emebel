@@ -424,6 +424,42 @@ textarea,
   margin-top: 0;
 }
 
+.auth-page .auth-password-label-row {
+  position: relative;
+  min-height: 1rem;
+}
+
+.auth-page .auth-forgot-password {
+  position: absolute;
+  top: -20px;
+  right: 0;
+  display: flex;
+  height: 44px;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 0 0 8px;
+  line-height: 1rem;
+}
+
+.auth-page .auth-inline-hit-target {
+  position: relative;
+  display: inline;
+  min-height: 0 !important;
+  min-width: 0 !important;
+}
+
+.auth-page .auth-inline-hit-target::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 44px;
+  min-width: 44px;
+  content: "";
+  pointer-events: auto;
+  transform: translateY(-50%);
+}
+
 @media (min-width: 600px) {
   .auth-page input[class~="md:text-sm"] {
     font-size: clamp(0.875rem, 0.875rem, 0.875rem);

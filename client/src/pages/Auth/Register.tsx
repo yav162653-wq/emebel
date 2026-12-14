@@ -239,11 +239,11 @@ export default function Register() {
 
                 <p className="text-center text-xs text-muted-foreground">
                   {t("auth.termsText")}{" "}
-                  <a href="#" className="underline underline-offset-2 hover:text-foreground transition-colors">
+                  <a href="#" className="auth-inline-hit-target underline underline-offset-2 hover:text-foreground transition-colors">
                     {t("auth.termsOfService")}
                   </a>{" "}
                   {t("auth.and")}{" "}
-                  <a href="#" className="underline underline-offset-2 hover:text-foreground transition-colors">
+                  <a href="#" className="auth-inline-hit-target underline underline-offset-2 hover:text-foreground transition-colors">
                     {t("auth.privacyPolicy")}
                   </a>.
                 </p>
