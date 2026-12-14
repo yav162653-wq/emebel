@@ -315,6 +315,7 @@ test("shop header labels do not wrap or overlap in English, Uzbek, or Russian", 
     horizontalPadding: "24px",
   });
 
+  await page.setViewportSize({ width: 1440, height: 900 });
   const widths = [320, 375, 600, 768, 1024, 1200, 1440];
   for (const locale of ["en", "uz", "ru"] as const) {
     await page.getByTestId("button-language-switcher").click();
